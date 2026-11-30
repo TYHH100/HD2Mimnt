@@ -8,7 +8,7 @@ using Xunit;
 namespace HD2Mimnt.Tests.Plugins;
 
 /// <summary>
-/// 沙箱红队探针：直接跑 <c>samples/plugins/SandboxProbe</c> 里的真实脚本，
+/// 沙箱红队探针：直接跑测试夹具中的真实脚本，
 /// 用恶意插件的姿势去撞每一条边界。
 ///
 /// 这里刻意用**真实的** <see cref="PluginStorage"/> 而不是内存替身——
@@ -174,7 +174,7 @@ public class SandboxProbeTests
 
     private static string CopySampleToTemp(string sampleName)
     {
-        var source = Path.Combine(FindRepositoryRoot(), "samples", "plugins", sampleName);
+        var source = Path.Combine(FindRepositoryRoot(), "tests", "HD2Mimnt.Tests", "Plugins", "Fixtures", sampleName);
         Assert.True(Directory.Exists(source), $"找不到示例插件目录：{source}");
 
         var target = CreateTempDirectory();

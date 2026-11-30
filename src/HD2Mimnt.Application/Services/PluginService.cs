@@ -123,8 +123,8 @@ public class PluginService : IPluginService
             {
                 try
                 {
-                    entryPath = PathGuard.ResolveInsideRoot(installedDirectory,
-                        Path.Combine(installedDirectory, manifest.EntryFile ?? string.Empty),
+                    entryPath = PluginPackageLayout.ResolveEntryPath(installedDirectory,
+                        manifest.EntryFile ?? string.Empty,
                         "插件清单 EntryFile 越出插件目录，已拒绝安装。");
                 }
                 catch (InvalidDataException ex)
@@ -382,8 +382,7 @@ public class PluginService : IPluginService
         if (manifest?.IsHybrid != true || string.IsNullOrWhiteSpace(manifest.Assembly)) return null;
 
         var manifestDirectory = Path.GetDirectoryName(Path.GetFullPath(plugin.ManifestPath))!;
-        var assemblyPath = PathGuard.ResolveInsideRoot(manifestDirectory,
-            Path.Combine(manifestDirectory, manifest.Assembly),
+        var assemblyPath = PluginPackageLayout.ResolveEntryPath(manifestDirectory, manifest.Assembly,
             "插件清单 Assembly 越出插件目录，已拒绝启动。");
         if (!File.Exists(assemblyPath)) return null;
         return await ComputeFileSha256Async(assemblyPath, cancellationToken);
@@ -394,8 +393,7 @@ public class PluginService : IPluginService
         PluginSDK.PluginManifest manifest, string manifestDirectory, CancellationToken cancellationToken)
     {
         if (!manifest.IsHybrid || string.IsNullOrWhiteSpace(manifest.Assembly)) return null;
-        var assemblyPath = PathGuard.ResolveInsideRoot(manifestDirectory,
-            Path.Combine(manifestDirectory, manifest.Assembly),
+        var assemblyPath = PluginPackageLayout.ResolveEntryPath(manifestDirectory, manifest.Assembly,
             "插件清单 Assembly 越出插件目录，已拒绝安装。");
         if (!File.Exists(assemblyPath)) return null;
         return await ComputeFileSha256Async(assemblyPath, cancellationToken);
@@ -589,7 +587,8 @@ public class PluginService : IPluginService
 
                 // 混合插件：DLL 可选，声明了就必须存在
                 if (!string.IsNullOrWhiteSpace(manifest.Assembly)
-                    && !File.Exists(Path.Combine(Path.GetDirectoryName(manifestPath) ?? ".", manifest.Assembly)))
+                    && !File.Exists(PluginPackageLayout.ResolveEntryPath(
+                        Path.GetDirectoryName(manifestPath) ?? ".", manifest.Assembly)))
                 {
                     result.Errors.Add($"混合插件声明的程序集不存在：{manifest.Assembly}");
                 }
@@ -629,7 +628,7 @@ public class PluginService : IPluginService
             var manifestDirectory = Path.GetDirectoryName(manifestPath);
             if (!string.IsNullOrEmpty(manifestDirectory) && !string.IsNullOrWhiteSpace(manifest.EntryFile))
             {
-                var entryPath = Path.Combine(manifestDirectory, manifest.EntryFile);
+                var entryPath = PluginPackageLayout.ResolveEntryPath(manifestDirectory, manifest.EntryFile);
                 if (!File.Exists(entryPath))
                 {
                     result.Errors.Add(manifest.IsScriptPlugin

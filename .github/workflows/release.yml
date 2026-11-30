@@ -33,6 +33,10 @@ jobs:
         shell: pwsh
         run: Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$($env:GITHUB_REF_NAME -replace '^[vV]', '')"
 
+      - name: Package plugin SDK
+        shell: pwsh
+        run: dotnet pack src/HD2Mimnt.PluginSDK/HD2Mimnt.PluginSDK.csproj -c Release "-p:Version=$env:VERSION" --output dist/plugin-sdk
+
       # 与 Release.pubxml 一致：win-x64、框架依赖、非单文件。
       # 四个入口（UI/Cli/PluginHost/Worker）的 exe、入口 dll、runtimeconfig 由项目引用输出到根目录，
       # 其余托管程序集由 UI csproj 的 MoveManagedAssembliesToLib 收进发布目录的 lib/；
@@ -138,4 +142,4 @@ jobs:
           if [ "$HAS_TAG_NOTES" = "true" ]; then
             notes_args=(--notes-file dist/release-notes.md)
           fi
-          gh release create "$GITHUB_REF_NAME" --title "Release $GITHUB_REF_NAME" "${notes_args[@]}" dist/*.zip
+          gh release create "$GITHUB_REF_NAME" --title "Release $GITHUB_REF_NAME" "${notes_args[@]}" dist/*.zip dist/plugin-sdk/*.nupkg

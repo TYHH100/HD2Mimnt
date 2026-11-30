@@ -15,7 +15,7 @@ public static class PluginId
     /// </summary>
     public static bool IsValid(string? id)
     {
-        if (string.IsNullOrWhiteSpace(id) || id.Length > MaxLength)
+        if (id is null || string.IsNullOrWhiteSpace(id) || id.Length > MaxLength)
         {
             return false;
         }
@@ -27,7 +27,7 @@ public static class PluginId
 
         foreach (var c in id)
         {
-            if (!(char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c is '.' or '_' or '-'))
             {
                 return false;
             }

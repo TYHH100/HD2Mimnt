@@ -22,12 +22,12 @@ public static class PluginSdkInfo
     /// </summary>
     public static bool IsCompatible(string? apiVersion)
     {
-        if (string.IsNullOrWhiteSpace(apiVersion))
+        if (apiVersion is null || string.IsNullOrWhiteSpace(apiVersion))
         {
             return true;
         }
 
-        var majorPart = apiVersion.Split('.', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
+        var majorPart = apiVersion.Split(new[] { '.' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault();
         return int.TryParse(majorPart, out var major) && major <= MajorVersion;
     }
 }

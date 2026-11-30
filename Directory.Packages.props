@@ -19,6 +19,8 @@
     <PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
 
     <!-- 运行时与数据 -->
+    <PackageVersion Include="System.Text.Json" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" />
     <PackageVersion Include="Microsoft.Extensions.Hosting" Version="10.0.11" />
     <PackageVersion Include="ModelContextProtocol" Version="2.4.0" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="10.0.11" />
