@@ -11,7 +11,7 @@ Helldivers 2（绝地潜兵 2）模组管理器，基于 .NET 10 与 Avalonia �
 - **多种部署方式**：Copy、符号链接、硬链接
 - **后台任务**：扫描、导入、部署异步执行，支持进度查看与取消
 - **插件系统**：提供 SDK 与独立宿主进程，插件隔离运行；支持 .NET 10 / .NET Framework 4.8 DLL、Lua 脚本、纯网页以及混合插件
-- **插件开发**：.NET 模板、API 与 AI 开发说明、示例插件维护在独立仓库 [HD2Mimnt-Plugin-Template]({{TEMPLATE_REPOSITORY_URL}})
+- **插件开发**：.NET 模板、API 与 AI 开发说明、示例插件维护在独立仓库 [HD2Mimnt-Plugin-Template](https://github.com/TYHH100/HD2Mimnt-Plugin-Template)
 
 ## 技术栈
 
