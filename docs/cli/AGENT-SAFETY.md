@@ -2,6 +2,8 @@
 
 本文写给代替用户操作管理器的 AI 智能体（ZCode、Claude Code 等）。CLI 会在管理器运行时把命令转交给 UI 进程执行，未运行时经 Agent 守护进程（或一次性进程）执行，两种方式都会真实修改数据，**没有撤销功能**——执行前想清楚，执行后验证结果。
 
+MCP 使用同一套命令目录与安全守卫：破坏性工具必须经 elicitation 获得用户确认，`arguments` 里自行传入 `--yes` 不构成授权。客户端不支持 elicitation 时只能调用只读工具；长任务用 `runInBackground=true` 提交，再通过 `task_show` / `task_wait` 跟进，不要因 MCP 调用超时盲目重试。
+
 ## 铁律
 
 1. **破坏性命令必须先向用户复述并获得明确同意**，再带 `--yes` 执行。破坏性命令清单（与 catalog 的 `requiresYes` 一致，`schema --json` 可查）：

@@ -16,6 +16,7 @@ HD2Mimnt 是基于 .NET 10、Avalonia 和 SQLite 的 Helldivers 2 模组管理�
 | `HD2Mimnt.UI` | Avalonia View、ViewModel、DI 注册 |
 | `HD2Mimnt.Cli` | 命令行入口：转发到运行中的 UI，或在 UI 未运行时无头执行 |
 | `HD2Mimnt.PluginSDK` / `PluginHost` / `PluginLua` | 插件接口、独立进程宿主与 IPC、Lua 脚本运行时（MoonSharp，只在宿主进程引用） |
+| `HD2Mimnt.Agent` | CLI 托管服务端（`serve`/`run-once`）与 stdio MCP 协议前端（`mcp`，实际命令仍转发给 CLI） |
 | `HD2Mimnt.Worker` | 后台工作进程 |
 
 - UI 入口：`src/HD2Mimnt.UI/Program.cs`；DI 注册检查 `App.axaml.cs` 中的 `ConfigureServices`，尤其手动构造工厂。

@@ -225,6 +225,54 @@
   <data name="UI.Tools" xml:space="preserve">
     <value>Tools</value>
   </data>
+  <data name="UI.McpSupport" xml:space="preserve">
+    <value>MCP support</value>
+  </data>
+  <data name="UI.McpSupportDescription" xml:space="preserve">
+    <value>Expose the manager's commandable features to MCP clients. The server starts with the client and does not need to stay running.</value>
+  </data>
+  <data name="UI.McpSupportStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="UI.McpSupportAvailable" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="UI.McpSupportUnavailable" xml:space="preserve">
+    <value>MCP server executable not found</value>
+  </data>
+  <data name="UI.McpSupportTransport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="UI.McpSupportToolCount" xml:space="preserve">
+    <value>{0} tools</value>
+  </data>
+  <data name="UI.McpSupportConfirmationToolCount" xml:space="preserve">
+    <value>{0} operations require confirmation</value>
+  </data>
+  <data name="UI.McpSupportServerPath" xml:space="preserve">
+    <value>Server executable</value>
+  </data>
+  <data name="UI.McpSupportConfiguration" xml:space="preserve">
+    <value>Client configuration</value>
+  </data>
+  <data name="UI.McpSupportConfigurationHint" xml:space="preserve">
+    <value>Merge this JSON into your client's mcpServers configuration. Paths reflect the current installation.</value>
+  </data>
+  <data name="UI.McpSupportCopyConfiguration" xml:space="preserve">
+    <value>Copy configuration</value>
+  </data>
+  <data name="UI.McpSupportConfirmationHint" xml:space="preserve">
+    <value>Writes, deletions, deployments, downloads and other destructive operations require MCP elicitation confirmation. Clients without confirmation support can only use read-only tools.</value>
+  </data>
+  <data name="UI.McpSupportGuiHint" xml:space="preserve">
+    <value>File pickers, browser OAuth and other UI-only interactions still need to be completed in the manager.</value>
+  </data>
+  <data name="UI.McpConfigurationCopied" xml:space="preserve">
+    <value>MCP configuration copied</value>
+  </data>
+  <data name="UI.McpCopyFailed" xml:space="preserve">
+    <value>Copy failed: {0}</value>
+  </data>
   <data name="UI.OpenTaskCenter" xml:space="preserve">
     <value>Open task center</value>
   </data>

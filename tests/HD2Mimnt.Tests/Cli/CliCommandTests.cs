@@ -154,6 +154,19 @@ public class CliCommandHandlerTests : IDisposable
     }
 
     [Fact]
+    public async Task ModList_Limit_ShouldBeConsumedBeforeUnknownFlags()
+    {
+        await CreateModAsync("限制测试A");
+        await CreateModAsync("限制测试B");
+
+        var response = await Dispatch("mod", "list", "--limit", "1");
+
+        Assert.Equal(0, response.ExitCode);
+        var data = Assert.IsAssignableFrom<System.Collections.IEnumerable>(response.Data);
+        Assert.Single(data.Cast<object>());
+    }
+
+    [Fact]
     public async Task ModShow_SupportsIdAndUniqueName()
     {
         var mod = await CreateModAsync("独特名字模组");

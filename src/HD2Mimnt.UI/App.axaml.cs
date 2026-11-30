@@ -547,6 +547,10 @@ public partial class App : Avalonia.Application
         services.AddSingleton<IBrowserLauncher, SystemBrowserLauncher>();
 
         // 应用层
+        services.AddSingleton(sp => new McpSupportService(
+            Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.Agent.exe"),
+            Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
+        services.AddTransient<McpSupportViewModel>();
         services.AddSingleton(sp => new ModService(
             sp.GetRequiredService<IModRepository>(),
             modsStoragePath,
@@ -930,6 +934,7 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<MmdAdaptationViewModel>(),
             sp.GetRequiredService<MmdSourceInfoPromptService>(),
             sp.GetRequiredService<ModBinarySearchViewModel>(),
-            sp.GetRequiredService<PluginWebView2Environment>()));
+            sp.GetRequiredService<PluginWebView2Environment>(),
+            sp.GetRequiredService<McpSupportViewModel>()));
     }
 }

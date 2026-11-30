@@ -225,6 +225,54 @@
   <data name="UI.Tools" xml:space="preserve">
     <value>工具</value>
   </data>
+  <data name="UI.McpSupport" xml:space="preserve">
+    <value>MCP 支持</value>
+  </data>
+  <data name="UI.McpSupportDescription" xml:space="preserve">
+    <value>把管理器可命令化的功能开放给 MCP 客户端。服务随客户端启动，不需要常驻运行。</value>
+  </data>
+  <data name="UI.McpSupportStatus" xml:space="preserve">
+    <value>状态</value>
+  </data>
+  <data name="UI.McpSupportAvailable" xml:space="preserve">
+    <value>服务已就绪</value>
+  </data>
+  <data name="UI.McpSupportUnavailable" xml:space="preserve">
+    <value>未找到 MCP 服务程序</value>
+  </data>
+  <data name="UI.McpSupportTransport" xml:space="preserve">
+    <value>传输方式</value>
+  </data>
+  <data name="UI.McpSupportToolCount" xml:space="preserve">
+    <value>{0} 个工具</value>
+  </data>
+  <data name="UI.McpSupportConfirmationToolCount" xml:space="preserve">
+    <value>{0} 个操作需要确认</value>
+  </data>
+  <data name="UI.McpSupportServerPath" xml:space="preserve">
+    <value>服务程序</value>
+  </data>
+  <data name="UI.McpSupportConfiguration" xml:space="preserve">
+    <value>客户端配置</value>
+  </data>
+  <data name="UI.McpSupportConfigurationHint" xml:space="preserve">
+    <value>将以下 JSON 合并到客户端的 mcpServers 配置中。路径已按当前安装位置生成。</value>
+  </data>
+  <data name="UI.McpSupportCopyConfiguration" xml:space="preserve">
+    <value>复制配置</value>
+  </data>
+  <data name="UI.McpSupportConfirmationHint" xml:space="preserve">
+    <value>写入、删除、部署、下载等破坏性操作会通过 MCP elicitation 请求确认；不支持确认的客户端只能调用只读工具。</value>
+  </data>
+  <data name="UI.McpSupportGuiHint" xml:space="preserve">
+    <value>文件选择、浏览器 OAuth 等纯界面交互仍需在管理器中完成。</value>
+  </data>
+  <data name="UI.McpConfigurationCopied" xml:space="preserve">
+    <value>MCP 配置已复制</value>
+  </data>
+  <data name="UI.McpCopyFailed" xml:space="preserve">
+    <value>复制失败：{0}</value>
+  </data>
   <data name="UI.OpenTaskCenter" xml:space="preserve">
     <value>打开任务中心</value>
   </data>

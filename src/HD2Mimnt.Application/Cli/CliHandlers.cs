@@ -73,6 +73,7 @@ internal static partial class CliHandlers
         {
             var args = new CliArgs(context.Request.Arguments);
             var search = args.Option("--search");
+            var limit = args.Option("--limit");
             if (args.UnknownFlags() is { Count: > 0 } unknown)
                 return CliCommandResponse.Usage("未知选项: " + string.Join(' ', unknown));
 
@@ -82,7 +83,7 @@ internal static partial class CliHandlers
                 ? await mods.GetAllModsAsync(ct)
                 : await mods.SearchModsAsync(search, ct);
             var ordered = source.OrderBy(mod => mod.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            if (int.TryParse(args.Option("--limit"), out var limit) && limit > 0) ordered = ordered.Take(limit).ToList();
+            if (int.TryParse(limit, out var limitCount) && limitCount > 0) ordered = ordered.Take(limitCount).ToList();
 
             var data = ordered.Select(mod => new
             {

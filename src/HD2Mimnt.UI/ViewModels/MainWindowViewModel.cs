@@ -170,6 +170,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public ManagerMigrationViewModel? ManagerMigrationViewModel { get; }
     public AppUpdateViewModel? AppUpdateViewModel { get; }
     public HellForgeViewModel? HellForgeViewModel { get; }
+    public McpSupportViewModel McpSupportViewModel { get; }
 
     public MainWindowViewModel(
         LibraryViewModel libraryViewModel,
@@ -208,8 +209,12 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         MmdAdaptationViewModel? mmdAdaptationViewModel = null,
         MmdSourceInfoPromptService? mmdSourceInfoPrompt = null,
         ModBinarySearchViewModel? modBinarySearchViewModel = null,
-        PluginWebView2Environment? pluginWebViewEnvironment = null)
+        PluginWebView2Environment? pluginWebViewEnvironment = null,
+        McpSupportViewModel? mcpSupportViewModel = null)
     {
+        McpSupportViewModel = mcpSupportViewModel ?? new McpSupportViewModel(new McpSupportService(
+            Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.Agent.exe"),
+            Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
         _pluginService = pluginService;
         _pluginWebViewEnvironment = pluginWebViewEnvironment;
         Hd2ClViewModel = hd2ClViewModel;

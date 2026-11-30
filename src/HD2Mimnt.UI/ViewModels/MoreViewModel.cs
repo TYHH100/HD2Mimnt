@@ -7,12 +7,13 @@ namespace HD2Mimnt.UI.ViewModels;
 /// </summary>
 public partial class MoreViewModel : ObservableObject
 {
-    public string[] Categories { get; } = { "直链下载", "插件", "备份与恢复", "管理器迁移", "音效修复", "模组二分排查", "日志", "外部工具", "HD2CL 角色库", "开发工具", "HD2IAS 管理", "HD2IAS 系统" };
+    public string[] Categories { get; } = { "直链下载", "插件", "MCP 支持", "备份与恢复", "管理器迁移", "音效修复", "模组二分排查", "日志", "外部工具", "HD2CL 角色库", "开发工具", "HD2IAS 管理", "HD2IAS 系统" };
 
     [ObservableProperty]
     private string _selectedCategory = "插件";
 
     public bool IsPluginsVisible => SelectedCategory == "插件";
+    public bool IsMcpVisible => SelectedCategory == "MCP 支持";
     public bool IsBackupVisible => SelectedCategory == "备份与恢复";
     public bool IsLogsVisible => SelectedCategory == "日志";
     public bool IsExternalToolsVisible => SelectedCategory == "外部工具";
@@ -28,6 +29,7 @@ public partial class MoreViewModel : ObservableObject
     partial void OnSelectedCategoryChanged(string value)
     {
         OnPropertyChanged(nameof(IsPluginsVisible));
+        OnPropertyChanged(nameof(IsMcpVisible));
         OnPropertyChanged(nameof(IsBackupVisible));
         OnPropertyChanged(nameof(IsLogsVisible));
         OnPropertyChanged(nameof(IsExternalToolsVisible));
