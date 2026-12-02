@@ -114,6 +114,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _compatibilityEnableBatchRepair;
     [ObservableProperty] private bool _compatibilityAutoCheckImport;
     [ObservableProperty] private bool _forceManifestV1 = true;
+    /// <summary>实验功能总开关之一：模组库右键的纹理降采样工具，默认关闭。</summary>
+    [ObservableProperty] private bool _textureDownscaleEnabled;
     [ObservableProperty] private string _selectedCategory = "游戏";
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _statusMessage = string.Empty;
@@ -186,6 +188,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsStorageCategoryVisible => IsSectionVisible("存储位置");
     public bool IsAccountCategoryVisible => IsSectionVisible("账号");
     public bool IsAiCategoryVisible => IsSectionVisible("AI 服务");
+    public bool IsExperimentalCategoryVisible => IsSectionVisible("实验功能");
     public AiTranslationSettingsViewModel? AiTranslation { get; }
 
     public SettingsViewModel(SettingsService settingsService, GameDetectionService gameDetectionService, NotificationService notificationService, IImageCacheService imageCacheService,
@@ -331,6 +334,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsStorageCategoryVisible));
         OnPropertyChanged(nameof(IsAccountCategoryVisible));
         OnPropertyChanged(nameof(IsAiCategoryVisible));
+        OnPropertyChanged(nameof(IsExperimentalCategoryVisible));
         OnPropertyChanged(nameof(IsEntriesCategoryVisible));
         OnPropertyChanged(nameof(IsAboutCategoryVisible));
         OnPropertyChanged(nameof(IsSaveBarVisible));
@@ -378,6 +382,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             UpdateSameGuidOnImport = await _settingsService.GetSettingAsync(SettingKeys.UpdateSameGuidOnImport, true);
             LuaAutoExtract = await _settingsService.GetSettingAsync(SettingKeys.LuaAutoExtract, false);
             ForceManifestV1 = await _settingsService.GetSettingAsync(SettingKeys.ForceManifestV1, true);
+            TextureDownscaleEnabled = await _settingsService.GetSettingAsync(SettingKeys.TextureDownscaleEnabled, false);
             LoadCompatibilitySettings();
             AutoCheckConflictsChanged?.Invoke(this, AutoCheckConflicts);
             var method = await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentMethod, DeploymentMethod.Copy.ToString());
@@ -509,6 +514,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                         [SettingKeys.CompatibilityCheckOnStartup] = CompatibilityCheckOnStartup,
                         [SettingKeys.CompatibilityEnableBatchRepair] = CompatibilityEnableBatchRepair,
                         [SettingKeys.CompatibilityAutoCheckImport] = CompatibilityAutoCheckImport
+                    },
+                    "实验功能" => new Dictionary<string, object>
+                    {
+                        [SettingKeys.TextureDownscaleEnabled] = TextureDownscaleEnabled
                     },
                     _ => throw new InvalidOperationException("请选择有效的设置分类。")
                 };
@@ -703,6 +712,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 "模组库" => new[] { "Library", "Search" },
                 "下载" => new[] { "Download" },
                 "兼容性" => new[] { "Compatibility" },
+                "实验功能" => new[] { "Experimental" },
                 "日志" => new[] { "Diagnostics" },
                 _ => throw new InvalidOperationException("请选择有效的设置分类。")
             };

@@ -4206,6 +4206,10 @@
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>匯入無清單的模組時，自動產生 V1 清單格式而非舊版 Legacy 格式。啟用後，庫中沒有清單的模組也可自動升級為 V1。</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>顯示 GPU 資源量</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>在模組庫與設定檔頁卡片上顯示靜態 GPU 資源量。統計需要背景讀取模組資源檔案，可能短暫影響介面流暢度，預設關閉。</value></data>
+  <data name="Settings.Experimental.Title" xml:space="preserve"><value>實驗功能</value></data>
+  <data name="Settings.Experimental.Help" xml:space="preserve"><value>這裡的功能仍在驗證中，預設關閉。它們可能隨時調整、表現異常或在後續版本中移除，請僅在願意承擔測試風險時開啟。</value></data>
+  <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>紋理降取樣工具</value></data>
+  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>在模組庫右鍵選單中增加「紋理降取樣到 2K…」。它會改寫模組 patch 包內的紋理，把高解析度貼圖替換為降取樣副本並重建 mip 鏈。改寫前會備份模組，單張失敗會回滾，但畫質與實際遊戲內表現仍需驗證。預設關閉。</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>本機版本</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>可從壓縮包更新此模組，或切換已保留的版本。目前版本見下方模組資訊。</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>使用壓縮包更新…</value></data>

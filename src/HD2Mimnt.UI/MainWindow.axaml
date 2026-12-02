@@ -187,6 +187,7 @@
     </Border>
     <controls:ModelPreviewOverlay x:Name="ModelPreviewOverlay" Grid.RowSpan="3" DataContext="{Binding ModelPreview}" ZIndex="370"/>
     <controls:AudioPreviewOverlay x:Name="AudioPreviewOverlay" Grid.RowSpan="3" DataContext="{Binding AudioPreview}" ZIndex="375"/>
+    <controls:TextureDownscaleOverlay x:Name="TextureDownscaleOverlay" Grid.RowSpan="3" DataContext="{Binding TextureDownscale}" ZIndex="380"/>
     <controls:ModCompatibilityOverlay x:Name="CompatibilityOverlay" Grid.RowSpan="3" DataContext="{Binding Compatibility}" ZIndex="360"/>
     <controls:ModImportOverlay x:Name="ModImportOverlay" Grid.RowSpan="3" DataContext="{Binding LibraryViewModel}" ZIndex="350"/>
     <Border x:Name="ImportDragHint" Grid.RowSpan="3" Background="{DynamicResource OverlayScrimBrush}"

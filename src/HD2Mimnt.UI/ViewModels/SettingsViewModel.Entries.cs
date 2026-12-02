@@ -42,6 +42,7 @@ public partial class SettingsViewModel
         new EntryVisibilityOption("settings.appearance", "外观"),
         new EntryVisibilityOption("settings.cache", "缓存"),
         new EntryVisibilityOption("settings.logs", "日志"),
+        new EntryVisibilityOption("settings.experimental", "实验功能"),
         new EntryVisibilityOption("settings.about", "关于")
     };
 

@@ -158,6 +158,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public ImagePreviewService ImagePreview => _imagePreview;
     public ModelPreviewViewModel? ModelPreview => _libraryViewModel.ModelPreview;
     public AudioPreviewViewModel? AudioPreview => _libraryViewModel.AudioPreview;
+    public TextureDownscaleViewModel? TextureDownscale => _libraryViewModel.TextureDownscale;
     public BrowseModsViewModel? BrowseModsViewModel { get; }
     public DirectDownloadViewModel? DirectDownloadViewModel { get; }
     public ModCreationViewModel? ModCreationViewModel { get; }
@@ -252,6 +253,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _profileViewModel = profileViewModel;
         if (ModelPreview is { } preview) preview.PropertyChanged += OnModelPreviewChanged;
         if (AudioPreview is { } audioPreview) audioPreview.PropertyChanged += OnAudioPreviewChanged;
+        if (TextureDownscale is { } downscale) downscale.PropertyChanged += OnTextureDownscaleChanged;
         _conflictsViewModel = conflictsViewModel;
         _gameDetectionService = gameDetectionService;
         _notificationService = notificationService;
@@ -934,7 +936,18 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         NavigateToHellForgeCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanNavigate() => Compatibility?.IsOpen != true && ModelPreview?.IsOpen != true && AudioPreview?.IsOpen != true;
+    private void OnTextureDownscaleChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName != nameof(TextureDownscaleViewModel.IsOpen)) return;
+        NavigateToProfilesCommand.NotifyCanExecuteChanged(); NavigateToLibraryCommand.NotifyCanExecuteChanged();
+        NavigateToConflictsCommand.NotifyCanExecuteChanged(); NavigateToToolsCommand.NotifyCanExecuteChanged();
+        NavigateToSettingsCommand.NotifyCanExecuteChanged(); NavigateToBrowseCommand.NotifyCanExecuteChanged();
+        NavigateToModCreationCommand.NotifyCanExecuteChanged();
+        NavigateToHellForgeCommand.NotifyCanExecuteChanged();
+    }
+
+    private bool CanNavigate() => Compatibility?.IsOpen != true && ModelPreview?.IsOpen != true
+        && AudioPreview?.IsOpen != true && TextureDownscale?.IsOpen != true;
 
     [RelayCommand(CanExecute = nameof(CanNavigate))]
     private void NavigateToProfiles()
@@ -1073,6 +1086,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         if (ModelPreview?.IsOpen == true) { ModelPreview.CloseCommand.Execute(null); return; }
         if (AudioPreview?.IsOpen == true) { AudioPreview.CloseCommand.Execute(null); return; }
+        if (TextureDownscale?.IsOpen == true) { TextureDownscale.CloseOverlayCommand.Execute(null); return; }
         if (Compatibility?.IsOpen == true) { Compatibility.CloseCommand.Execute(null); return; }
         if (_libraryViewModel.ModOnline?.IsOpen == true)
         {

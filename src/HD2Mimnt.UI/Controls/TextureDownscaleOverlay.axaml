@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:controls="using:HD2Mimnt.UI.Controls"
+             x:Class="HD2Mimnt.UI.Controls.TextureDownscaleOverlay" x:DataType="vm:TextureDownscaleViewModel"
+             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+  <Border Background="{DynamicResource OverlayScrimBrush}">
+    <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="24" Padding="18" MaxWidth="900">
+      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="3">
+            <TextBlock Text="纹理降采样到 2K" Classes="section-title"/>
+            <TextBlock Text="{Binding Title}" Classes="muted" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+          <Button Grid.Column="1" Classes="icon-button" Command="{Binding CloseOverlayCommand}" ToolTip.Tip="关闭">
+            <controls:UtilityIcon Kind="Close"/>
+          </Button>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Spacing="8">
+          <TextBlock Text="扫描模组内的高分辨率纹理，选择后按目标尺寸逐张降采样。原文件会备份，失败自动回滚。"
+                     TextWrapping="Wrap" Classes="muted"/>
+          <WrapPanel Orientation="Horizontal">
+            <TextBlock Text="目标尺寸：" VerticalAlignment="Center" Margin="0,0,6,0"/>
+            <ComboBox ItemsSource="{Binding TargetSizes}" SelectedItem="{Binding SelectedTargetSize}" Width="100" IsEnabled="{Binding CanEdit}"/>
+            <Button Content="全选可压缩" Command="{Binding SelectAllCommand}" IsEnabled="{Binding CanEdit}" Margin="12,0,6,0"/>
+            <Button Content="清除选择" Command="{Binding SelectNoneCommand}" IsEnabled="{Binding CanEdit}" Margin="0,0,6,0"/>
+            <Button Content="执行降采样" Command="{Binding DownscaleCommand}" Classes="accent" IsEnabled="{Binding CanDownscale}"/>
+            <Button Content="取消" Command="{Binding CancelCommand}"/>
+          </WrapPanel>
+          <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap"/>
+          <TextBlock Text="{Binding TotalSavedText}" TextWrapping="Wrap" Classes="muted" IsVisible="{Binding TotalSavedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+          <StackPanel Spacing="4" IsVisible="{Binding IsBusy}">
+            <ProgressBar Value="{Binding ProgressValue}" Minimum="0" Maximum="100" Height="8"/>
+            <TextBlock Text="{Binding ProgressText}" Classes="muted" TextTrimming="CharacterEllipsis"/>
+          </StackPanel>
+        </StackPanel>
+
+        <ListBox Grid.Row="2" ItemsSource="{Binding Textures}" IsEnabled="{Binding CanEdit}" MinHeight="180">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:TextureDownscaleRow">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="2,4">
+                <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanDownscale}" VerticalAlignment="Center"/>
+                <StackPanel Grid.Column="1" Spacing="2">
+                  <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold"/>
+                  <StackPanel Orientation="Horizontal" Spacing="10">
+                    <TextBlock Text="{Binding IdText}" Classes="muted"/>
+                    <TextBlock Text="{Binding FormatText}" Classes="muted"/>
+                    <TextBlock Text="{Binding MipText}" Classes="muted"/>
+                    <TextBlock Text="{Binding PatchText}" Classes="muted" TextTrimming="CharacterEllipsis"/>
+                  </StackPanel>
+                  <TextBlock Text="{Binding ResultText}" Foreground="{DynamicResource AccentBrush}" TextWrapping="Wrap"
+                             IsVisible="{Binding IsDone}"/>
+                  <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                             IsVisible="{Binding HasError}"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+
+        <TextBlock Grid.Row="3" Text="提示：仅支持 2D 单阵列纹理；分辨率本身不超过目标的纹理会自动跳过。改写仅作用于当前模组文件，不影响已部署的 Profile。"
+                   TextWrapping="Wrap" Classes="muted"/>
+      </Grid>
+    </Border>
+  </Border>
+</UserControl>

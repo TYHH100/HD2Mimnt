@@ -456,7 +456,7 @@ public partial class LibraryViewModel : ObservableObject
         LuaExtractionService? luaExtraction = null, IPluginService? pluginService = null,
         TaskService? taskService = null, HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService? hd2Cl = null,
         IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null,
-        HellForgeModSyncService? hellForgeSync = null)
+        HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null)
     {
         _gpuUsageService = gpuUsageService;
         _taskService = taskService;
@@ -466,6 +466,7 @@ public partial class LibraryViewModel : ObservableObject
         ModelPreview = modelPreview;
         AudioPreview = audioPreview;
         Compatibility = compatibility;
+        TextureDownscale = textureDownscale;
         _luaExtraction = luaExtraction;
         _modService = modService;
         _modService?.NoticeDismissed += OnModNoticeDismissed;

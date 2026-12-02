@@ -513,6 +513,11 @@
             <fa:FASettingsExpanderItem.Footer><Grid ColumnDefinitions="180,48" ColumnSpacing="12"><Slider Minimum="20" Maximum="100" Value="{Binding CardOpacity}"/><TextBlock Grid.Column="1" Text="{Binding CardOpacity, StringFormat='{}{0:0}%'}" VerticalAlignment="Center" Classes="muted"/></Grid></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
+        <fa:FASettingsExpander x:Name="ExperimentalSettings" Header="{loc:Loc Settings.Experimental.Title}" IconSource="Repair" IsExpanded="False" IsVisible="{Binding IsExperimentalCategoryVisible}" Description="{loc:Loc Settings.Experimental.Help}">
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Experimental.TextureDownscale}" Description="{loc:Loc Settings.Experimental.TextureDownscaleHelp}">
+            <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="TextureDownscaleToggle" IsChecked="{Binding TextureDownscaleEnabled, Mode=TwoWay}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
+        </fa:FASettingsExpander>
         <fa:FASettingsExpander x:Name="AboutSettings" Header="{loc:Loc UI.AboutHDMimnt}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsAboutCategoryVisible}">
           <fa:FASettingsExpanderItem>
             <StackPanel Spacing="10">

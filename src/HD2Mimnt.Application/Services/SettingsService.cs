@@ -426,6 +426,10 @@ public static class SettingKeys
 
     // 清单相关
     public const string ForceManifestV1 = "Manifest.ForceV1";
+
+    // 实验功能：默认全部关闭，开启后才在对应界面出现入口。
+    /// <summary>模组库的纹理降采样工具；改写 patch 包内纹理，属实验能力。</summary>
+    public const string TextureDownscaleEnabled = "Experimental.TextureDownscale";
 }
 
 /// <summary>

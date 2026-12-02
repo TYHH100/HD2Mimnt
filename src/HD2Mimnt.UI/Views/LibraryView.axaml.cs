@@ -307,7 +307,7 @@ public partial class LibraryView : UserControl
 
     private static async Task ShowModContextMenuAsync(Control card, ModItemViewModel mod, LibraryViewModel vm)
     {
-        if (vm.ModelPreview?.IsOpen == true || vm.AudioPreview?.IsOpen == true || vm.Compatibility?.IsOpen == true || vm.ModOnline?.IsOpen == true) return;
+        if (vm.ModelPreview?.IsOpen == true || vm.AudioPreview?.IsOpen == true || vm.Compatibility?.IsOpen == true || vm.ModOnline?.IsOpen == true || vm.TextureDownscale?.IsOpen == true) return;
 
         // 每次弹出前刷新一次，安装/启用插件后无需重启即可看到新入口
         await vm.RefreshPluginCommandsAsync();
@@ -323,6 +323,8 @@ public partial class LibraryView : UserControl
             entries.Add(new ContextMenuItem("转换为 HD2CL 角色库…", vm.ConvertModToHd2ClCommand, "Package") { CommandParameter = mod });
         if (vm.AudioPreview != null) entries.Add(new ContextMenuItem("音频预览", vm.PreviewAudioCommand, "Package") { CommandParameter = mod });
         if (vm.Compatibility != null) entries.Add(new ContextMenuItem("兼容性检查与修复", vm.CheckModCompatibilityCommand, "Repair") { CommandParameter = mod });
+        // 实验功能：开关关闭时不提供入口，避免用户误以为这是稳定能力。
+        if (vm.TextureDownscale != null && vm.IsTextureDownscaleEnabled) entries.Add(new ContextMenuItem("纹理降采样到 2K…", vm.DownscaleTexturesCommand, "Package") { CommandParameter = mod });
         if (mod.HasPlatformLink)
             entries.Add(new ContextMenuItem("打开来源网页", mod.OpenSourcePageCommand, "Globe"));
         if (mod.HasAuthorPage)

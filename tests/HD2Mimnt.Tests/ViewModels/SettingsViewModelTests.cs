@@ -196,8 +196,9 @@ public sealed class SettingsViewModelTests : IDisposable
     public async Task MergedCategories_ShouldKeepSectionVisibilityAndLegacyEntryIds()
     {
         using var vm = CreateViewModel("invalid-game-path");
-        Assert.Equal(12, vm.SettingsCategories.Count());
+        Assert.Equal(13, vm.SettingsCategories.Count());
         Assert.Contains("关于", vm.SettingsCategories);
+        Assert.Contains("实验功能", vm.SettingsCategories);
         foreach (var (previous, current) in new[] { ("部署", "配置文件"), ("搜索", "模组库"), ("缓存", "存储位置") })
         {
             Assert.DoesNotContain(previous, vm.SettingsCategories);
@@ -216,6 +217,29 @@ public sealed class SettingsViewModelTests : IDisposable
         await vm.LoadAsync();
         Assert.DoesNotContain("模组库", vm.SettingsCategories);
         Assert.Equal("入口自定义", vm.SelectedCategory);
+    }
+
+    [Fact]
+    public async Task ExperimentalCategory_ShouldDefaultOffAndPersistToggle()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        await vm.LoadAsync();
+        vm.SelectedCategory = "实验功能";
+        Assert.True(vm.IsExperimentalCategoryVisible);
+        // 实验功能默认关闭，界面入口不应在首次启动时出现。
+        Assert.False(vm.TextureDownscaleEnabled);
+        Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+
+        vm.TextureDownscaleEnabled = true;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.True(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+
+        await vm.ResetCommand.ExecuteAsync(null);
+        Assert.False(vm.TextureDownscaleEnabled);
+        // 重置后回到默认值：开关关闭，入口不再出现。
+        Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        // 重置只清实验分类，不牵动其它设置。
+        Assert.True(vm.IsExperimentalCategoryVisible);
     }
 
     [Theory]

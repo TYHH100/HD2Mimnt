@@ -598,6 +598,11 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<HD2Mimnt.Infrastructure.SoundFix.SoundFixInspector>(), sp.GetRequiredService<SettingsService>(),
             Path.Combine(storageLocations.AppDataPath, "SoundFixBackups")));
         services.AddTransient<SoundFixViewModel>();
+        services.AddSingleton(sp => new HD2Mimnt.Infrastructure.Textures.TextureDownscaleService());
+        services.AddSingleton(sp => new TextureDownscaleService(sp.GetRequiredService<IModRepository>(),
+            sp.GetRequiredService<ModService>(), sp.GetRequiredService<ModGpuUsageService>(),
+            Path.Combine(storageLocations.AppDataPath, "TextureDownscaleBackups")));
+        services.AddSingleton<TextureDownscaleViewModel>();
         services.AddTransient<ModBinarySearchViewModel>();
         services.AddSingleton<ModCompatibilityService>();
         services.AddSingleton<ILuaExtractionStore, LuaExtractionRepository>();
@@ -779,7 +784,7 @@ public partial class App : Avalonia.Application
             sp.GetRequiredService<LuaExtractionService>(), sp.GetRequiredService<IPluginService>(),
             sp.GetRequiredService<TaskService>(), sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService>(),
             sp.GetRequiredService<IHd2ClVariantPrompt>(), sp.GetRequiredService<ModGpuUsageService>(),
-            sp.GetRequiredService<HellForgeModSyncService>()));
+            sp.GetRequiredService<HellForgeModSyncService>(), sp.GetRequiredService<TextureDownscaleViewModel>()));
 
         services.AddTransient(sp => new ProfileViewModel(
             sp.GetRequiredService<ProfileService>(),
