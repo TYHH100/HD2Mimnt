@@ -38,6 +38,10 @@ public sealed partial class FluentAvaloniaUiTests
             var library = view.FindControl<FASettingsExpander>("LibrarySettings")!;
             var toggle = view.FindControl<ToggleSwitch>("LuaAutoExtractToggle")!;
             Assert.True(library.IsEffectivelyVisible);
+            // 分组默认折叠，先展开再验证开关可见性与交互。
+            library.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
             // 默认关闭：加载与控件状态一致。
             Assert.False(vm.LuaAutoExtract);
             Assert.False(toggle.IsChecked);

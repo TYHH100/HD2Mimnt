@@ -2,12 +2,39 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace HD2Mimnt.UI.ViewModels;
 
+/// <summary>工具页左侧分类：<paramref name="Id"/> 用于入口自定义持久化，<paramref name="Name"/> 同时是列表显示文本与本地化源文本。</summary>
+public sealed record ToolCategoryOption(string Id, string Name);
+
 /// <summary>
 /// 工具页左侧分类导航的状态（纯 UI 状态，内容仍由各子 ViewModel 提供）。
+/// 分类可见性由「设置 → 入口自定义」控制，隐藏项只从列表移除，不改变页面与命令。
 /// </summary>
 public partial class MoreViewModel : ObservableObject
 {
-    public string[] Categories { get; } = { "直链下载", "插件", "MCP 支持", "备份与恢复", "管理器迁移", "音效修复", "模组二分排查", "日志", "外部工具", "HD2CL 角色库", "开发工具", "HD2IAS 管理", "HD2IAS 系统" };
+    /// <summary>全部工具分类，顺序即列表显示顺序；新增分类必须同时补稳定英文 Id，避免隐藏设置失效。</summary>
+    public static IReadOnlyList<ToolCategoryOption> AllCategories { get; } = new[]
+    {
+        new ToolCategoryOption("tools.direct-download", "直链下载"),
+        new ToolCategoryOption("tools.plugins", "插件"),
+        new ToolCategoryOption("tools.mcp", "MCP 支持"),
+        new ToolCategoryOption("tools.backup", "备份与恢复"),
+        new ToolCategoryOption("tools.migration", "管理器迁移"),
+        new ToolCategoryOption("tools.sound-fix", "音效修复"),
+        new ToolCategoryOption("tools.mod-binary-search", "模组二分排查"),
+        new ToolCategoryOption("tools.logs", "日志"),
+        new ToolCategoryOption("tools.external-tools", "外部工具"),
+        new ToolCategoryOption("tools.hd2cl", "HD2CL 角色库"),
+        new ToolCategoryOption("tools.dev-tools", "开发工具"),
+        new ToolCategoryOption("tools.hd2ias-management", "HD2IAS 管理"),
+        new ToolCategoryOption("tools.hd2ias-system", "HD2IAS 系统")
+    };
+
+    private string[] _categories = AllCategories.Select(category => category.Name).ToArray();
+
+    /// <summary>当前可见分类；入口自定义保存后整体替换并通知，ListBox 按新列表重绑。</summary>
+    public string[] Categories => _categories;
+
+    public bool HasVisibleCategories => _categories.Length > 0;
 
     [ObservableProperty]
     private string _selectedCategory = "插件";
@@ -25,6 +52,29 @@ public partial class MoreViewModel : ObservableObject
     public bool IsIasSystemVisible => SelectedCategory == "HD2IAS 系统";
     public bool IsSoundFixVisible => SelectedCategory == "音效修复";
     public bool IsModBinarySearchVisible => SelectedCategory == "模组二分排查";
+
+    /// <summary>
+    /// 按入口自定义的隐藏项过滤分类。当前分类被隐藏时退回第一个可见分类；
+    /// 全部隐藏时保留空列表，由工具页显示恢复提示，导航入口本身不自动消失。
+    /// </summary>
+    public void ApplyHiddenEntries(IReadOnlyCollection<string> hiddenEntryIds)
+    {
+        var hidden = new HashSet<string>(hiddenEntryIds, StringComparer.Ordinal);
+        var visible = AllCategories.Where(category => !hidden.Contains(category.Id))
+            .Select(category => category.Name).ToArray();
+        if (visible.SequenceEqual(_categories)) return;
+
+        var selected = SelectedCategory;
+        _categories = visible;
+        OnPropertyChanged(nameof(Categories));
+        OnPropertyChanged(nameof(HasVisibleCategories));
+        // 重绑 ItemsSource 会清空 ListBox 选中项；值没变时也补一次通知，让列表重新选中当前分类。
+        var target = selected is not null && visible.Contains(selected)
+            ? selected
+            : visible.FirstOrDefault() ?? string.Empty;
+        if (!string.Equals(SelectedCategory, target, StringComparison.Ordinal)) SelectedCategory = target;
+        else OnPropertyChanged(nameof(SelectedCategory));
+    }
 
     partial void OnSelectedCategoryChanged(string value)
     {

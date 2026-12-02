@@ -888,6 +888,9 @@ public sealed partial class FluentAvaloniaUiTests
             var expander = view.GetVisualDescendants().OfType<FASettingsExpander>()
                 .Single(item => item.Header as string == "下载");
             Assert.True(expander.IsEffectivelyVisible);
+            // 设置分组默认折叠，展开后才能操作下载参数并检查展开高度。
+            expander.IsExpanded = true;
+            window.UpdateLayout();
             Assert.True(expander.Bounds.Height > 200);
             view.FindControl<NumericUpDown>("DownloadParallelInput")!.Value = 7;
             view.FindControl<NumericUpDown>("DownloadSegmentInput")!.Value = 768;
@@ -1565,6 +1568,8 @@ public sealed partial class FluentAvaloniaUiTests
             }
             Layout();
             var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 设置分组默认折叠，先展开部署分组再操作部署方式下拉。
+            view.FindControl<FASettingsExpander>("DeploymentSettings")!.IsExpanded = true; Layout();
             var input = view.FindControl<ComboBox>("DeploymentMethodInput")!;
             var save = view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "保存设置");
             foreach (var method in Enum.GetValues<HD2Mimnt.Core.Enums.DeploymentMethod>())
@@ -3056,6 +3061,8 @@ public sealed partial class FluentAvaloniaUiTests
             }
             Layout();
             var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 设置分组默认折叠，先展开配置文件分组再验证自动检查冲突开关。
+            view.FindControl<FASettingsExpander>("ProfileSettings")!.IsExpanded = true;
             var toggle = view.FindControl<ToggleSwitch>("AutoCheckConflictsToggle")!;
             main.NotificationPanelViewModel.DismissAllToasts();
             Layout();
@@ -3070,11 +3077,13 @@ public sealed partial class FluentAvaloniaUiTests
                 Assert.True(toggle.IsEffectivelyVisible && toggle.Bounds.Width > 0);
                 Capture(window, theme.ToString(), "automatic-conflict-settings");
             }
+            toggle.BringIntoView(); Layout();
             Click(toggle);
             Assert.True(settings.AutoCheckConflicts);
             await Task.Delay(900); // 修改草稿不会提前启用后台检查，保存后才生效。
             Assert.Equal(0, completed);
             var save = view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "保存设置");
+            save.BringIntoView(); Layout();
             Click(save);
             await settings.SaveCommand.ExecutionTask!;
             Assert.True(await scope.Services.GetRequiredService<SettingsService>().GetSettingAsync(SettingKeys.ProfilesAutoCheckConflicts, false));

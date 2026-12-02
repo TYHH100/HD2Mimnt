@@ -313,6 +313,41 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task ToolEntryVisibility_ShouldPersistFilterAndFallBackToFirstVisibleCategory()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        vm.SelectedCategory = "入口自定义";
+        Assert.Equal(MoreViewModel.AllCategories.Count, vm.ToolEntries.Count);
+
+        vm.ToolEntries.Single(entry => entry.Id == "tools.logs").IsVisible = false;
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.Contains("tools.logs", new SettingsService(_rootDirectory)
+            .GetSetting(SettingKeys.HiddenEntries, Array.Empty<string>()));
+
+        var more = new MoreViewModel { SelectedCategory = "日志" };
+        more.ApplyHiddenEntries(vm.HiddenEntryIds);
+        Assert.DoesNotContain("日志", more.Categories);
+        Assert.Equal("直链下载", more.SelectedCategory);
+        Assert.False(more.IsLogsVisible);
+
+        more.ApplyHiddenEntries(Array.Empty<string>());
+        Assert.Contains("日志", more.Categories);
+        Assert.Equal(MoreViewModel.AllCategories.Count, more.Categories.Length);
+    }
+
+    [Fact]
+    public void ToolCategories_AllHidden_ShouldExposeEmptyState()
+    {
+        var more = new MoreViewModel();
+        more.ApplyHiddenEntries(MoreViewModel.AllCategories.Select(category => category.Id).ToArray());
+
+        Assert.Empty(more.Categories);
+        Assert.False(more.HasVisibleCategories);
+        Assert.Equal(string.Empty, more.SelectedCategory);
+    }
+
+    [Fact]
     public async Task ProfilePreferences_ShouldDefaultOffSaveWithoutGamePathAndReset()
     {
         var vm = CreateViewModel("invalid-game-path");

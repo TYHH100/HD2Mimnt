@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
@@ -43,6 +44,8 @@ public sealed partial class FluentAvaloniaUiTests
             var target = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
             window.MouseDown(target, MouseButton.Left); window.MouseUp(target, MouseButton.Left); Layout();
             Assert.True(settings.IsAccountCategoryVisible);
+            // 账号分组默认折叠，先展开再验证配额提示与登录按钮。
+            view.FindControl<FASettingsExpander>("NexusAccountSettings")!.IsExpanded = true; Layout();
             Assert.Empty(handler.Paths); // 打开账号页不消耗 API 请求。
             void Click(string name)
             {
@@ -70,6 +73,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Equal("/v1/users/validate.json", handler.Paths[0]);
             var ayaka = view.FindControl<FluentAvalonia.UI.Controls.FASettingsExpander>("AyakaAccountSettings")!;
             Assert.True(ayaka.IsEffectivelyVisible);
+            ayaka.IsExpanded = true; Layout();
             Assert.Contains("尚未配置", view.FindControl<TextBlock>("SettingsAyakaStatus")!.Text);
             Assert.NotNull(view.FindControl<Button>("SettingsAyakaClearKeyButton")!.Command);
             var localization = scope.Services.GetRequiredService<ILocalizationService>();

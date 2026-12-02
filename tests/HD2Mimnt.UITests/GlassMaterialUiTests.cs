@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Infrastructure.Services;
 using HD2Mimnt.UI.Services;
@@ -99,6 +100,10 @@ public sealed class GlassMaterialUiTests
             };
             window = new Window { Width = 1000, Height = 760, Content = new SettingsView { DataContext = viewModel } };
             window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            // 外观分组默认折叠，先展开再检查毛玻璃滑块。
+            ((SettingsView)window.Content!).FindControl<FASettingsExpander>("AppearanceSettings")!.IsExpanded = true;
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
 

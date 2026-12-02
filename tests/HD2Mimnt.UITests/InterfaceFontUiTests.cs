@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
@@ -29,6 +30,10 @@ public sealed partial class FluentAvaloniaUiTests
         try
         {
             window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            // 外观分组默认折叠，先展开再验证字体来源控件。
+            view.FindControl<FASettingsExpander>("AppearanceSettings")!.IsExpanded = true;
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
 

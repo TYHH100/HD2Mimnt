@@ -136,6 +136,9 @@ public sealed partial class FluentAvaloniaUiTests
             Layout();
             main.NotificationPanelViewModel.DismissAllToasts();
             var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 外观分组默认折叠，先展开再操作语言下拉。
+            settings.FindControl<FASettingsExpander>("AppearanceSettings")!.IsExpanded = true;
+            Layout();
             var input = settings.FindControl<ComboBox>("LanguageInput")!;
             var label = settings.FindControl<TextBlock>("CurrentLanguageLabel")!;
             Assert.Equal("auto", input.SelectedValue);

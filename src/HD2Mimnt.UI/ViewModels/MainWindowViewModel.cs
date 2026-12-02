@@ -389,6 +389,10 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _settingsViewModel.ListDensityChanged += OnListDensityChanged;
         _settingsViewModel.AppearanceChanged += OnAppearanceChanged;
         _settingsViewModel.GameSourceChanged += OnGameSourceChanged;
+        // 入口自定义同时管理工具页分类：构造期先同步一次，之后跟随保存/恢复刷新。
+        _settingsViewModel.EntryVisibilityChanged += (_, _) =>
+            MoreViewModel.ApplyHiddenEntries(_settingsViewModel.HiddenEntryIds);
+        MoreViewModel.ApplyHiddenEntries(_settingsViewModel.HiddenEntryIds);
         _settingsViewModel.AutoCheckConflictsChanged += (_, enabled) =>
             ApplyOnUiThread(() => _conflictsViewModel.SetAutomaticChecking(enabled));
         _backupViewModel.RefreshAfterRestoreAsync = OnBackupRestoredAsync;

@@ -183,5 +183,7 @@
 
       </StackPanel>
     </ScrollViewer>
+    <TextBlock Grid.Column="1" Text="{loc:Loc Settings.Entries.ToolsEmpty}" Classes="muted" TextWrapping="Wrap"
+               VerticalAlignment="Top" IsVisible="{Binding !MoreViewModel.HasVisibleCategories}" />
   </Grid>
 </UserControl>

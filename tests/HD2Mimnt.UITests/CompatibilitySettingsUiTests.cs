@@ -77,6 +77,9 @@ public sealed partial class FluentAvaloniaUiTests
             ClickVersionControl(window, category); await vm.CompatibilityDataTask;
             Assert.True(vm.IsCompatibilityCategoryVisible);
             Assert.True(view.FindControl<FASettingsExpander>("CompatibilitySettings")!.IsEffectivelyVisible);
+            // 分组默认折叠，交互前先展开兼容性设置。
+            view.FindControl<FASettingsExpander>("CompatibilitySettings")!.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             Assert.False(vm.CompatibilityCheckOnStartup); Assert.False(vm.CompatibilityEnableBatchRepair);
             ClickVersionControl(window, view.FindControl<ToggleSwitch>("CompatibilityStartupToggle")!);
             ClickVersionControl(window, view.FindControl<ToggleSwitch>("CompatibilityBatchToggle")!);

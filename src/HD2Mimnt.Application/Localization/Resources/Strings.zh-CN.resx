@@ -3813,9 +3813,11 @@
     <value>仅用于开发测试：打开“工具 → 开发工具”，在“OAuth Client ID 测试”中填写 Nexus Mods 分配的 Client ID，点击“保存并应用 Client ID”，再返回此处登录。个人 API Key 测试也可在同一窗口的“Nexus Mods API 密钥测试”中配置。</value>
   </data>
   <data name="Settings.Entries.Title" xml:space="preserve"><value>入口自定义</value></data>
-  <data name="Settings.Entries.Help" xml:space="preserve"><value>选择要显示的顶部导航和设置分类，保存后立即生效。“设置”和“入口自定义”始终保留。隐藏入口只影响显示，相关功能仍可运行。</value></data>
+  <data name="Settings.Entries.Help" xml:space="preserve"><value>选择要显示的顶部导航、设置分类和工具分类，保存后立即生效。“设置”和“入口自定义”始终保留。隐藏入口只影响显示，相关功能仍可运行。</value></data>
   <data name="Settings.Entries.Navigation" xml:space="preserve"><value>顶部导航</value></data>
   <data name="Settings.Entries.Categories" xml:space="preserve"><value>设置分类</value></data>
+  <data name="Settings.Entries.Tools" xml:space="preserve"><value>工具分类</value></data>
+  <data name="Settings.Entries.ToolsEmpty" xml:space="preserve"><value>所有工具分类都已隐藏，可在“设置 → 入口自定义”中恢复。</value></data>
   <data name="Settings.Entries.Saved" xml:space="preserve"><value>入口显示设置已保存并生效</value></data>
   <data name="Settings.Entries.Reset" xml:space="preserve"><value>已恢复显示全部入口</value></data>
   <data name="Settings.Profiles.LockLoaders" xml:space="preserve"><value>锁定加载器</value></data>

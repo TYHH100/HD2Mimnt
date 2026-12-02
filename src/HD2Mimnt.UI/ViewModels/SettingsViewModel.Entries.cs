@@ -7,6 +7,12 @@ public partial class SettingsViewModel
 {
     private HashSet<string> _hiddenEntries = new(StringComparer.Ordinal);
 
+    /// <summary>入口可见性保存或恢复后触发；宿主据此同步工具页分类列表。</summary>
+    public event EventHandler? EntryVisibilityChanged;
+
+    /// <summary>当前隐藏项 ID 快照，供宿主过滤工具页分类。</summary>
+    public IReadOnlyCollection<string> HiddenEntryIds => _hiddenEntries.ToArray();
+
     public IReadOnlyList<EntryVisibilityOption> NavigationEntries { get; } = new[]
     {
         new EntryVisibilityOption("navigation.profiles", "配置文件"),
@@ -16,6 +22,10 @@ public partial class SettingsViewModel
         new EntryVisibilityOption("navigation.conflicts", "冲突"),
         new EntryVisibilityOption("navigation.tools", "工具")
     };
+
+    /// <summary>工具页左侧分类，ID 与 <see cref="MoreViewModel.AllCategories"/> 一一对应。</summary>
+    public IReadOnlyList<EntryVisibilityOption> ToolEntries { get; } = MoreViewModel.AllCategories
+        .Select(category => new EntryVisibilityOption(category.Id, category.Name)).ToArray();
 
     public IReadOnlyList<EntryVisibilityOption> SettingsEntries { get; } = new[]
     {
@@ -64,7 +74,7 @@ public partial class SettingsViewModel
         var selectedCategory = SelectedCategory;
         var hidden = _settingsService.GetSetting(SettingKeys.HiddenEntries, Array.Empty<string>());
         _hiddenEntries = new HashSet<string>(hidden, StringComparer.Ordinal);
-        foreach (var entry in NavigationEntries.Concat(SettingsEntries))
+        foreach (var entry in NavigationEntries.Concat(SettingsEntries).Concat(ToolEntries))
             entry.IsVisible = !_hiddenEntries.Contains(entry.Id);
         OnPropertyChanged(nameof(ShowProfilesEntry));
         OnPropertyChanged(nameof(ShowLibraryEntry));
@@ -75,11 +85,12 @@ public partial class SettingsViewModel
         OnPropertyChanged(nameof(SettingsCategories));
         NotifyCategoryVisibilityChanged();
         SelectedCategory = SettingsCategories.Contains(selectedCategory) ? selectedCategory : "入口自定义";
+        EntryVisibilityChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task SaveEntryVisibilityAsync()
     {
-        var hidden = NavigationEntries.Concat(SettingsEntries)
+        var hidden = NavigationEntries.Concat(SettingsEntries).Concat(ToolEntries)
             .Where(entry => !entry.IsVisible).Select(entry => entry.Id).ToArray();
         await _settingsService.SetSettingAsync(SettingKeys.HiddenEntries, hidden);
         LoadEntryVisibility();

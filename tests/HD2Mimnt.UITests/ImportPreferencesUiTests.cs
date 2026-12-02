@@ -5,6 +5,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using HD2Mimnt.UI;
 using Avalonia.Headless.XUnit;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
@@ -217,9 +218,14 @@ public sealed partial class FluentAvaloniaUiTests
             vm.GamePath = "invalid-game-path";
             vm.SelectedCategory = "模组库";
             window.UpdateLayout();
+            // 设置分组默认折叠，先展开模组库分组再改导入偏好。
+            view.FindControl<FASettingsExpander>("LibrarySettings")!.IsExpanded = true;
+            window.UpdateLayout();
             view.FindControl<ToggleSwitch>("ImportAutoCloseToggle")!.IsChecked = true;
             await vm.SaveCommand.ExecuteAsync(null);
             vm.SelectedCategory = "配置文件";
+            window.UpdateLayout();
+            view.FindControl<FASettingsExpander>("ProfileSettings")!.IsExpanded = true;
             window.UpdateLayout();
             view.FindControl<ToggleSwitch>("AutoAddImportedModsToggle")!.IsChecked = true;
             await vm.SaveCommand.ExecuteAsync(null);

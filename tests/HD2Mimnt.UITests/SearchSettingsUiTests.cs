@@ -40,6 +40,10 @@ public sealed partial class FluentAvaloniaUiTests
             var fuzzy = view.FindControl<ToggleSwitch>("SearchFuzzyToggle")!;
             var pinyin = view.FindControl<ToggleSwitch>("SearchPinyinToggle")!;
             Assert.True(expander.IsEffectivelyVisible);
+            // 分组默认折叠，先展开再验证控件与交互。
+            expander.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
             Assert.False(vm.SearchFuzzy);
             Assert.False(vm.SearchPinyin);
             Assert.False(fuzzy.IsChecked);

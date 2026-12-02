@@ -15,7 +15,7 @@
       </StackPanel>
       <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="12" Margin="0,0,4,0">
-        <fa:FASettingsExpander x:Name="CompatibilitySettings" Header="{loc:Loc Settings.Compatibility.Title}" IconSource="Setting" IsExpanded="True" IsVisible="{Binding IsCompatibilityCategoryVisible}">
+        <fa:FASettingsExpander x:Name="CompatibilitySettings" Header="{loc:Loc Settings.Compatibility.Title}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsCompatibilityCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Compatibility.Startup}" Description="{loc:Loc Settings.Compatibility.StartupHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="CompatibilityStartupToggle" IsChecked="{Binding CompatibilityCheckOnStartup, Mode=TwoWay}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -44,7 +44,7 @@
             </StackPanel>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander Header="{loc:Loc Logs.Recording}" IconSource="Setting" IsExpanded="True" IsVisible="{Binding IsLogCategoryVisible}">
+        <fa:FASettingsExpander x:Name="LogSettings" Header="{loc:Loc Logs.Recording}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsLogCategoryVisible}">
           <fa:FASettingsExpanderItem Description="{loc:Loc Logs.RecordingHelp}">
             <StackPanel Spacing="12">
               <ComboBox x:Name="LogRecordingLevelInput" ItemsSource="{Binding LogRecordingLevels}" SelectedItem="{Binding LogRecordingLevel, Mode=TwoWay}" MinWidth="180" HorizontalAlignment="Left">
@@ -64,7 +64,7 @@
         </fa:FASettingsExpander>
         <StackPanel IsVisible="{Binding IsEntriesCategoryVisible}" Spacing="12">
           <TextBlock Text="{loc:Loc Settings.Entries.Help}" TextWrapping="Wrap" Classes="page-subtitle"/>
-          <fa:FASettingsExpander Header="{loc:Loc Settings.Entries.Navigation}" IconSource="Setting" IsExpanded="True">
+          <fa:FASettingsExpander x:Name="EntryNavigationSettings" Header="{loc:Loc Settings.Entries.Navigation}" IconSource="Setting" IsExpanded="False">
             <fa:FASettingsExpanderItem>
               <ItemsControl x:Name="NavigationEntryOptions" ItemsSource="{Binding NavigationEntries}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:EntryVisibilityOption">
@@ -76,7 +76,7 @@
               </ItemsControl>
             </fa:FASettingsExpanderItem>
           </fa:FASettingsExpander>
-          <fa:FASettingsExpander Header="{loc:Loc Settings.Entries.Categories}" IconSource="Setting" IsExpanded="True">
+          <fa:FASettingsExpander Header="{loc:Loc Settings.Entries.Categories}" IconSource="Setting" IsExpanded="False">
             <fa:FASettingsExpanderItem>
               <ItemsControl x:Name="SettingsEntryOptions" ItemsSource="{Binding SettingsEntries}">
                 <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:EntryVisibilityOption">
@@ -88,9 +88,21 @@
               </ItemsControl>
             </fa:FASettingsExpanderItem>
           </fa:FASettingsExpander>
+          <fa:FASettingsExpander Header="{loc:Loc Settings.Entries.Tools}" IconSource="Setting" IsExpanded="False">
+            <fa:FASettingsExpanderItem>
+              <ItemsControl x:Name="ToolEntryOptions" ItemsSource="{Binding ToolEntries}">
+                <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:EntryVisibilityOption">
+                  <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="0,8">
+                    <TextBlock Text="{loc:LocalizedBinding Label}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsVisible, Mode=TwoWay}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/>
+                  </Grid>
+                </DataTemplate></ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </fa:FASettingsExpanderItem>
+          </fa:FASettingsExpander>
         </StackPanel>
         <StackPanel IsVisible="{Binding IsAccountCategoryVisible}" Spacing="12">
-          <fa:FASettingsExpander x:Name="NexusAccountSettings" Header="Nexus Mods" IsExpanded="True">
+          <fa:FASettingsExpander x:Name="NexusAccountSettings" Header="Nexus Mods" IsExpanded="False">
             <fa:FASettingsExpanderItem>
               <StackPanel DataContext="{Binding NexusAccount}" x:DataType="vm:NexusModsAccountViewModel" Spacing="12">
                 <TextBlock x:Name="SettingsNexusAccountStatus" Text="{loc:LocalizedBinding Status}" TextWrapping="Wrap"/>
@@ -117,7 +129,7 @@
               </StackPanel>
             </fa:FASettingsExpanderItem>
           </fa:FASettingsExpander>
-          <fa:FASettingsExpander x:Name="AyakaAccountSettings" Header="Ayaka Mods" IsExpanded="True">
+          <fa:FASettingsExpander x:Name="AyakaAccountSettings" Header="Ayaka Mods" IsExpanded="False">
             <fa:FASettingsExpanderItem>
               <StackPanel DataContext="{Binding AyakaAccount}" x:DataType="vm:AyakaModsAccountViewModel" Spacing="10">
                 <TextBlock x:Name="SettingsAyakaOAuthStatus" Text="{loc:LocalizedBinding OAuthStatus}" TextWrapping="Wrap"/>
@@ -136,7 +148,7 @@
             </fa:FASettingsExpanderItem>
           </fa:FASettingsExpander>
         </StackPanel>
-        <fa:FASettingsExpander Header="{loc:Loc UI.GameDirectory}" IconSource="Folder" IsExpanded="True" IsVisible="{Binding IsGameCategoryVisible}">
+        <fa:FASettingsExpander x:Name="GameSettings" Header="{loc:Loc UI.GameDirectory}" IconSource="Folder" IsExpanded="False" IsVisible="{Binding IsGameCategoryVisible}">
           <fa:FASettingsExpanderItem>
             <StackPanel Spacing="8">
               <TextBlock Text="{loc:Loc UI.GameSource}"/>
@@ -239,7 +251,7 @@
             </StackPanel>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="ProfileSettings" Header="{loc:Loc UI.Profiles}" IconSource="Document" IsExpanded="True" IsVisible="{Binding IsProfileCategoryVisible}">
+        <fa:FASettingsExpander x:Name="ProfileSettings" Header="{loc:Loc UI.Profiles}" IconSource="Document" IsExpanded="False" IsVisible="{Binding IsProfileCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Profiles.AutoAddImportedMods}" Description="{loc:Loc Settings.Profiles.AutoAddImportedModsHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="AutoAddImportedModsToggle" IsChecked="{Binding AutoAddImportedMods}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -262,7 +274,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="AutoCheckConflictsToggle" IsChecked="{Binding AutoCheckConflicts}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="DeploymentSettings" Header="{loc:Loc UI.Deployment}" IconSource="Upload" IsExpanded="True" IsVisible="{Binding IsDeploymentCategoryVisible}">
+        <fa:FASettingsExpander x:Name="DeploymentSettings" Header="{loc:Loc UI.Deployment}" IconSource="Upload" IsExpanded="False" IsVisible="{Binding IsDeploymentCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc UI.DefaultDeploymentMethod}">
             <fa:FASettingsExpanderItem.Footer><ComboBox x:Name="DeploymentMethodInput" ItemsSource="{Binding DeploymentMethods}" SelectedItem="{Binding DefaultDeploymentMethod}" Width="200"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:LocalizedBinding}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -279,7 +291,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="DeleteUnmanagedPatchesToggle" IsChecked="{Binding DeleteUnmanagedPatches}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="LibrarySettings" Header="{loc:Loc UI.Library}" IconSource="Library" IsExpanded="True" IsVisible="{Binding IsLibraryCategoryVisible}">
+        <fa:FASettingsExpander x:Name="LibrarySettings" Header="{loc:Loc UI.Library}" IconSource="Library" IsExpanded="False" IsVisible="{Binding IsLibraryCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Library.KeepVersions}" Description="{loc:Loc Settings.Library.KeepVersionsHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="KeepModVersionsToggle" IsChecked="{Binding KeepModVersions, Mode=OneWay}" Command="{Binding ToggleKeepModVersionsCommand}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -319,7 +331,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="ForceManifestV1Toggle" IsChecked="{Binding ForceManifestV1}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="SearchSettingsExpander" Header="{loc:Loc Settings.Search.Title}" IconSource="Search" IsExpanded="True" IsVisible="{Binding IsSearchCategoryVisible}">
+        <fa:FASettingsExpander x:Name="SearchSettingsExpander" Header="{loc:Loc Settings.Search.Title}" IconSource="Search" IsExpanded="False" IsVisible="{Binding IsSearchCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Search.Fuzzy}" Description="{loc:Loc Settings.Search.FuzzyHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="SearchFuzzyToggle" IsChecked="{Binding SearchFuzzy}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -327,7 +339,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="SearchPinyinToggle" IsChecked="{Binding SearchPinyin}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="AiTranslationSettings" Header="{loc:Loc Settings.AiTranslation.Title}" IconSource="Setting" IsExpanded="True" IsVisible="{Binding IsAiCategoryVisible}" Description="{loc:Loc Settings.AiTranslation.Help}">
+        <fa:FASettingsExpander x:Name="AiTranslationSettings" Header="{loc:Loc Settings.AiTranslation.Title}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsAiCategoryVisible}" Description="{loc:Loc Settings.AiTranslation.Help}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.Provider}">
             <fa:FASettingsExpanderItem.Footer><ComboBox Width="200" ItemsSource="{Binding AiTranslation.ProviderTypes}" SelectedItem="{Binding AiTranslation.ProviderType}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -383,7 +395,7 @@
             </StackPanel>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander Header="{loc:Loc UI.Downloads}" IconSource="Download" IsExpanded="True" IsVisible="{Binding IsDownloadCategoryVisible}" Description="{loc:Loc UI.SavedChangesApplyToNewOrRetriedDownloads}">
+        <fa:FASettingsExpander Header="{loc:Loc UI.Downloads}" IconSource="Download" IsExpanded="False" IsVisible="{Binding IsDownloadCategoryVisible}" Description="{loc:Loc UI.SavedChangesApplyToNewOrRetriedDownloads}">
           <fa:FASettingsExpanderItem Content="{loc:Loc UI.ConcurrentConnectionsPerFile}" Description="{loc:Loc UI.UsedWhenTheServerSupportsSegmentsFewerConnectionsAreUsedForSmallFiles}">
             <fa:FASettingsExpanderItem.Footer><NumericUpDown x:Name="DownloadParallelInput" Minimum="1" Maximum="256" Increment="1" FormatString="0" Value="{Binding DownloadParallelSegments}" Width="160"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -400,7 +412,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="DownloadResumeToggle" IsChecked="{Binding DownloadEnableResume}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="StorageSettings" Header="{loc:Loc Settings.Storage.Title}" IconSource="Folder" IsExpanded="True" IsVisible="{Binding IsStorageCategoryVisible}" Description="{loc:Loc Settings.Storage.RestartHelp}">
+        <fa:FASettingsExpander x:Name="StorageSettings" Header="{loc:Loc Settings.Storage.Title}" IconSource="Folder" IsExpanded="False" IsVisible="{Binding IsStorageCategoryVisible}" Description="{loc:Loc Settings.Storage.RestartHelp}">
           <fa:FASettingsExpanderItem>
             <Grid RowDefinitions="Auto,Auto" RowSpacing="8"><TextBlock Text="{loc:Loc Settings.Storage.AppData}"/><Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8"><TextBox x:Name="AppDataPathInput" Text="{Binding AppDataPath, UpdateSourceTrigger=PropertyChanged}"/><Button Grid.Column="1" Content="{loc:Loc UI.Choose}" Click="OnPickAppDataClicked"/></Grid></Grid>
           </fa:FASettingsExpanderItem>
@@ -414,13 +426,13 @@
             <StackPanel Spacing="6"><TextBlock Text="{loc:Loc Settings.Storage.Active}"/><TextBlock Text="{Binding ActiveStoragePaths}" Classes="caption-text" TextWrapping="Wrap"/></StackPanel>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="CacheSettings" Header="{loc:Loc UI.Cache}" IconSource="Save" IsExpanded="True" IsVisible="{Binding IsCacheCategoryVisible}">
+        <fa:FASettingsExpander x:Name="CacheSettings" Header="{loc:Loc UI.Cache}" IconSource="Save" IsExpanded="False" IsVisible="{Binding IsCacheCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc UI.ImageCache}">
             <fa:FASettingsExpanderItem.Footer><StackPanel Orientation="Horizontal" Spacing="8"><Button Content="{loc:Loc UI.RefreshInformation}" Command="{Binding RefreshCacheCommand}"/><Button Content="{loc:Loc UI.CleanUp}" Command="{Binding ClearImageCacheCommand}"/></StackPanel></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
           <fa:FASettingsExpanderItem Content="{loc:LocalizedBinding CacheStatus}"/>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander Header="{loc:Loc UI.Appearance}" IconSource="Setting" IsExpanded="True" IsVisible="{Binding IsAppearanceCategoryVisible}">
+        <fa:FASettingsExpander x:Name="AppearanceSettings" Header="{loc:Loc UI.Appearance}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsAppearanceCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Language}" Description="{loc:Loc Settings.Language.Help}">
             <fa:FASettingsExpanderItem.Footer>
               <StackPanel Spacing="6" Width="220">
@@ -480,7 +492,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch IsChecked="{Binding EnableAnimations}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander Header="{loc:Loc UI.CustomBackground}" IconSource="BrowsePhotos" Description="{loc:Loc UI.AppliesAfterSavingLowerCardOpacityToRevealTheBackgroundImage}" IsExpanded="True" IsVisible="{Binding IsAppearanceCategoryVisible}">
+        <fa:FASettingsExpander Header="{loc:Loc UI.CustomBackground}" IconSource="BrowsePhotos" Description="{loc:Loc UI.AppliesAfterSavingLowerCardOpacityToRevealTheBackgroundImage}" IsExpanded="False" IsVisible="{Binding IsAppearanceCategoryVisible}">
           <fa:FASettingsExpanderItem>
             <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
               <TextBlock Text="{loc:Loc UI.BackgroundImage}"/>
@@ -501,7 +513,7 @@
             <fa:FASettingsExpanderItem.Footer><Grid ColumnDefinitions="180,48" ColumnSpacing="12"><Slider Minimum="20" Maximum="100" Value="{Binding CardOpacity}"/><TextBlock Grid.Column="1" Text="{Binding CardOpacity, StringFormat='{}{0:0}%'}" VerticalAlignment="Center" Classes="muted"/></Grid></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="AboutSettings" Header="{loc:Loc UI.AboutHDMimnt}" IconSource="Setting" IsExpanded="True" IsVisible="{Binding IsAboutCategoryVisible}">
+        <fa:FASettingsExpander x:Name="AboutSettings" Header="{loc:Loc UI.AboutHDMimnt}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsAboutCategoryVisible}">
           <fa:FASettingsExpanderItem>
             <StackPanel Spacing="10">
               <TextBlock Text="{loc:LocalizedBinding AppVersion, FormatKey=UI.HelldiversModManagerVersionAlpha}" Classes="muted"/>
@@ -544,7 +556,7 @@
             </StackPanel>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="LicenseSettings" Header="{loc:Loc UI.ThirdPartyLicenses}" IconSource="Document" IsExpanded="True" IsVisible="{Binding IsAboutCategoryVisible}" Description="{loc:Loc UI.ThirdPartyLicensesHelp}">
+        <fa:FASettingsExpander x:Name="LicenseSettings" Header="{loc:Loc UI.ThirdPartyLicenses}" IconSource="Document" IsExpanded="False" IsVisible="{Binding IsAboutCategoryVisible}" Description="{loc:Loc UI.ThirdPartyLicensesHelp}">
           <fa:FASettingsExpanderItem>
             <ItemsControl x:Name="ThirdPartyLicenseList" ItemsSource="{Binding Licenses}">
               <ItemsControl.ItemTemplate>

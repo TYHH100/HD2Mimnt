@@ -7,6 +7,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.UI.Controls;
@@ -31,6 +32,9 @@ public sealed partial class FluentAvaloniaUiTests
         try
         {
             window.Show();
+            // 设置分组默认折叠，先展开模组库分组再操作版本开关。
+            view.FindControl<FASettingsExpander>("LibrarySettings")!.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             var keep = view.FindControl<ToggleSwitch>("KeepModVersionsToggle")!;
             var duplicates = view.FindControl<ToggleSwitch>("AllowDuplicateImportsToggle")!;
             Assert.False(vm.KeepModVersions); Assert.False(vm.AllowDuplicateImports);
