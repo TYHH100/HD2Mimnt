@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
@@ -12,6 +14,9 @@ namespace HD2Mimnt.UI.Views;
 
 public partial class ModCreationView : UserControl
 {
+    private Border? _jumpedCard;
+    private Border? _jumpedRow;
+
     public ModCreationView()
     {
         InitializeComponent();
@@ -19,6 +24,56 @@ public partial class ModCreationView : UserControl
     }
     private ModCreationViewModel? Model => DataContext as ModCreationViewModel;
     private IStorageProvider? Storage => TopLevel.GetTopLevel(this)?.StorageProvider;
+
+    // 树状列表没有 ListBox 的选中态，点击选项行即切换右侧编辑器与展开的子选项。
+    // 选项行按下会被排序逻辑捕获指针，Tapped 基本不会触发；选择与回顶的判定在 SortPressed 中完成。
+    private void OptionNode_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (Model is not { CanEdit: true } model || sender is not Control control
+            || control.DataContext is not ModCreationOptionViewModel option || !model.Options.Contains(option)) return;
+        e.Handled = true;
+        model.SelectedOption = option;
+    }
+
+    private void ScrollOptionsToTop()
+    {
+        var offset = CreationOptionsScroll.Offset;
+        if (offset.Y > 0) CreationOptionsScroll.Offset = new Vector(offset.X, 0);
+        _jumpedCard?.Classes.Remove("creation-card-focus");
+        _jumpedCard = null;
+        _jumpedRow?.Classes.Remove("active");
+        _jumpedRow = null;
+    }
+
+    // 子选项在树中只负责排序与定位：点击后滚动到右侧对应卡片并聚焦名称输入。
+    private void SubNode_Tapped(object? sender, TappedEventArgs e)
+    {
+        if (Model is not { CanEdit: true } model || sender is not Control control
+            || control.DataContext is not ModCreationSubOptionViewModel sub
+            || model.SelectedOption is not { } option || !option.SubOptions.Contains(sub)) return;
+        e.Handled = true;
+        if (!model.JumpToSubOptionCardOnClick) return;
+        var list = this.GetVisualDescendants().OfType<ItemsControl>()
+            .FirstOrDefault(items => items.Name == "CreationSubOptionList" && items.IsEffectivelyVisible);
+        if (list?.ContainerFromIndex(option.SubOptions.IndexOf(sub)) is not { } container) return;
+        if (container.GetVisualDescendants().OfType<Border>().FirstOrDefault(border => border.Classes.Contains("card")) is { } card)
+        {
+            _jumpedCard?.Classes.Remove("creation-card-focus");
+            _jumpedCard = card;
+            if (!card.Classes.Contains("creation-card-focus")) card.Classes.Add("creation-card-focus");
+        }
+        _jumpedRow?.Classes.Remove("active");
+        _jumpedRow = control as Border;
+        _jumpedRow?.Classes.Add("active");
+        container.BringIntoView();
+        // 滚动完成后再聚焦，否则 Focus 会把滚动位置拉回顶部。
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!this.IsAttachedToVisualTree()) return;
+            container.GetVisualDescendants().OfType<TextBox>().FirstOrDefault()?.Focus();
+            container.BringIntoView();
+        }, DispatcherPriority.Loaded);
+    }
 
     private async void Source_Click(object? sender, RoutedEventArgs e)
     {

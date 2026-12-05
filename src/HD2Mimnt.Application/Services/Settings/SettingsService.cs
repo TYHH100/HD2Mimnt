@@ -327,6 +327,13 @@ public static class SettingKeys
     // HD2CL 角色库：成品导出压缩包时记住上次选择的目录。
     public const string Hd2ClExportDirectory = "Hd2Cl.ExportDirectory";
 
+    // 模组创建：左侧选项树与右侧编辑器的联动，默认开启。
+    public const string CreatorJumpToSubOption = "Creator.JumpToSubOption";
+    public const string CreatorDoubleClickScrollTop = "Creator.DoubleClickScrollTop";
+    // 左侧选项列表：启用树状折叠；自动展开选中选项的子选项。关闭树状图时子选项平铺显示。
+    public const string CreatorEnableOptionTree = "Creator.EnableOptionTree";
+    public const string CreatorAutoExpandOptionTree = "Creator.AutoExpandOptionTree";
+
     // 配置文件相关
     public const string ProfilesAutoSwitchOnSelect = "Profiles.AutoSwitchOnSelect";
     public const string ProfilesAutoCheckConflicts = "Profiles.AutoCheckConflicts";

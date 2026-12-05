@@ -196,9 +196,10 @@ public sealed class SettingsViewModelTests : IDisposable
     public async Task MergedCategories_ShouldKeepSectionVisibilityAndLegacyEntryIds()
     {
         using var vm = CreateViewModel("invalid-game-path");
-        Assert.Equal(13, vm.SettingsCategories.Count());
+        Assert.Equal(14, vm.SettingsCategories.Count());
         Assert.Contains("关于", vm.SettingsCategories);
         Assert.Contains("实验功能", vm.SettingsCategories);
+        Assert.Contains("模组创建", vm.SettingsCategories);
         foreach (var (previous, current) in new[] { ("部署", "配置文件"), ("搜索", "模组库"), ("缓存", "存储位置") })
         {
             Assert.DoesNotContain(previous, vm.SettingsCategories);
@@ -240,6 +241,40 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
         // 重置只清实验分类，不牵动其它设置。
         Assert.True(vm.IsExperimentalCategoryVisible);
+    }
+
+    [Fact]
+    public async Task CreatorCategory_ShouldDefaultOnSaveTogglesAndResetOnlyCreator()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        await vm.LoadAsync();
+        vm.SelectedCategory = "模组创建";
+        Assert.True(vm.IsCreatorCategoryVisible);
+        // 两个联动默认开启：不打开设置也应该有跳转与双击回顶。
+        Assert.True(vm.CreatorJumpToSubOption);
+        Assert.True(vm.CreatorDoubleClickScrollTop);
+        Assert.True(vm.CreatorEnableOptionTree);
+        Assert.True(vm.CreatorAutoExpandOptionTree);
+
+        vm.CreatorJumpToSubOption = false;
+        vm.CreatorDoubleClickScrollTop = false;
+        vm.CreatorEnableOptionTree = false;
+        vm.CreatorAutoExpandOptionTree = false;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorJumpToSubOption, true));
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorDoubleClickScrollTop, true));
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorEnableOptionTree, true));
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorAutoExpandOptionTree, true));
+
+        await _settingsService.SetSettingAsync(SettingKeys.ShowModThumbnails, false);
+        await vm.ResetCommand.ExecuteAsync(null);
+        Assert.True(vm.CreatorJumpToSubOption);
+        Assert.True(vm.CreatorDoubleClickScrollTop);
+        Assert.True(vm.CreatorEnableOptionTree);
+        Assert.True(vm.CreatorAutoExpandOptionTree);
+        Assert.True(_settingsService.GetSetting(SettingKeys.CreatorJumpToSubOption, true));
+        // 重置只清 Creator 前缀，不牵动模组库。
+        Assert.False(_settingsService.GetSetting(SettingKeys.ShowModThumbnails, true));
     }
 
     [Theory]

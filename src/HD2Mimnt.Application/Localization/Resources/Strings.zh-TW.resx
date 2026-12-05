@@ -4149,6 +4149,7 @@
   <data name="Creator.MappingHint" xml:space="preserve"><value>每行一個相對目錄，用 . 表示根目錄；只包含目錄直屬補丁。勾選但留空表示無檔案；取消勾選則不寫 Include（父選項可由子選項提供映射，葉選項缺少映射可能回退全量部署）。</value></data>
   <data name="Creator.AddSubOption" xml:space="preserve"><value>新增子選項</value></data>
   <data name="Creator.SubOptionName" xml:space="preserve"><value>子選項名稱 *</value></data>
+  <data name="Creator.SubOptionOrderHint" xml:space="preserve"><value>在左側樹或右側卡片上拖曳手柄調整子選項順序，只能在所屬選項內排序。</value></data>
   <data name="Creator.Preview" xml:space="preserve"><value>JSON 預覽</value></data>
   <data name="Creator.Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Creator.Ready" xml:space="preserve"><value>選擇來源目錄並填寫模組資訊。</value></data>
@@ -4227,6 +4228,15 @@
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>匯入無清單的模組時，自動產生 V1 清單格式而非舊版 Legacy 格式。啟用後，庫中沒有清單的模組也可自動升級為 V1。</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>顯示 GPU 資源量</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>在模組庫與設定檔頁卡片上顯示靜態 GPU 資源量。統計需要背景讀取模組資源檔案，可能短暫影響介面流暢度，預設關閉。</value></data>
+  <data name="Settings.Creator.Title" xml:space="preserve"><value>模組建立</value></data>
+  <data name="Settings.Creator.JumpToSubOption" xml:space="preserve"><value>點擊子選項跳轉到對應卡片</value></data>
+  <data name="Settings.Creator.JumpToSubOptionHelp" xml:space="preserve"><value>點擊左側樹中的子選項時，右側編輯器捲動到對應卡片並聚焦名稱輸入框，長選項組內編輯更省事。</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTop" xml:space="preserve"><value>雙擊選項回到頂部</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTopHelp" xml:space="preserve"><value>雙擊目前已選取的選項時，右側編輯器回到頂端；單擊只做選取，不會重設捲動位置。</value></data>
+  <data name="Settings.Creator.EnableTree" xml:space="preserve"><value>在左側清單顯示子選項</value></data>
+  <data name="Settings.Creator.EnableTreeHelp" xml:space="preserve"><value>關閉後左側只列選項，子選項僅在右側卡片中編輯，也不能在樹裡拖動排序。</value></data>
+  <data name="Settings.Creator.AutoExpandTree" xml:space="preserve"><value>自動展開選取選項</value></data>
+  <data name="Settings.Creator.AutoExpandTreeHelp" xml:space="preserve"><value>選取選項時自動展開它的子選項；關閉後需點擊箭頭手動展開或收起。僅在啟用樹狀圖時有效。</value></data>
   <data name="Settings.Experimental.Title" xml:space="preserve"><value>實驗功能</value></data>
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>這裡的功能仍在驗證中，預設關閉。它們可能隨時調整、表現異常或在後續版本中移除，請僅在願意承擔測試風險時開啟。</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>紋理降取樣工具</value></data>

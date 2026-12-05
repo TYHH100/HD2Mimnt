@@ -59,6 +59,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _deleteUnmanagedPatches = true;
     [ObservableProperty] private bool _showThumbnails = true;
     [ObservableProperty] private bool _showGpuUsage;
+    // 模组创建页：点击子选项跳到右侧卡片、双击当前选项回到顶部。
+    [ObservableProperty] private bool _creatorJumpToSubOption = true;
+    [ObservableProperty] private bool _creatorDoubleClickScrollTop = true;
+    // 左侧选项列表是否启用树状折叠、是否自动展开选中项的子选项。
+    [ObservableProperty] private bool _creatorEnableOptionTree = true;
+    [ObservableProperty] private bool _creatorAutoExpandOptionTree = true;
     [ObservableProperty] private bool _searchFuzzy;
     [ObservableProperty] private bool _searchPinyin;
     [ObservableProperty]
@@ -164,6 +170,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsProfileCategoryVisible => IsSectionVisible("配置文件");
     public bool IsDeploymentCategoryVisible => IsSectionVisible("部署");
     public bool IsLibraryCategoryVisible => IsSectionVisible("模组库");
+    public bool IsCreatorCategoryVisible => IsSectionVisible("模组创建");
     public bool IsSearchCategoryVisible => IsSectionVisible("搜索");
     public bool IsCompatibilityCategoryVisible => IsSectionVisible("兼容性");
     public bool IsAppearanceCategoryVisible => IsSectionVisible("外观");
@@ -326,6 +333,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsProfileCategoryVisible));
         OnPropertyChanged(nameof(IsDeploymentCategoryVisible));
         OnPropertyChanged(nameof(IsLibraryCategoryVisible));
+        OnPropertyChanged(nameof(IsCreatorCategoryVisible));
         OnPropertyChanged(nameof(IsSearchCategoryVisible));
         OnPropertyChanged(nameof(IsCompatibilityCategoryVisible));
         OnPropertyChanged(nameof(IsAppearanceCategoryVisible));
@@ -394,6 +402,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             DeleteUnmanagedPatches = await _settingsService.GetSettingAsync(SettingKeys.DeploymentDeleteUnmanagedPatches, true);
             ShowThumbnails = await _settingsService.GetSettingAsync(SettingKeys.ShowModThumbnails, true);
             ShowGpuUsage = await _settingsService.GetSettingAsync(SettingKeys.ShowGpuUsage, false);
+            CreatorJumpToSubOption = await _settingsService.GetSettingAsync(SettingKeys.CreatorJumpToSubOption, true);
+            CreatorDoubleClickScrollTop = await _settingsService.GetSettingAsync(SettingKeys.CreatorDoubleClickScrollTop, true);
+            CreatorEnableOptionTree = await _settingsService.GetSettingAsync(SettingKeys.CreatorEnableOptionTree, true);
+            CreatorAutoExpandOptionTree = await _settingsService.GetSettingAsync(SettingKeys.CreatorAutoExpandOptionTree, true);
             SearchFuzzy = await _settingsService.GetSettingAsync(SettingKeys.SearchFuzzy, false);
             SearchPinyin = await _settingsService.GetSettingAsync(SettingKeys.SearchPinyin, false);
             Theme = await _settingsService.GetSettingAsync(SettingKeys.Theme, AppThemeService.DefaultTheme);
@@ -508,6 +520,13 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                         .ToDictionary(pair => pair.Key, pair => pair.Value),
                     "模组库" => GetLibraryPreferences().Concat(GetSearchPreferences())
                         .ToDictionary(pair => pair.Key, pair => pair.Value),
+                    "模组创建" => new Dictionary<string, object>
+                    {
+                        [SettingKeys.CreatorJumpToSubOption] = CreatorJumpToSubOption,
+                        [SettingKeys.CreatorDoubleClickScrollTop] = CreatorDoubleClickScrollTop,
+                        [SettingKeys.CreatorEnableOptionTree] = CreatorEnableOptionTree,
+                        [SettingKeys.CreatorAutoExpandOptionTree] = CreatorAutoExpandOptionTree
+                    },
                     "外观" => GetAppearancePreferences(),
                     "兼容性" => new Dictionary<string, object>
                     {
@@ -710,6 +729,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 "游戏" => new[] { "Game" },
                 "配置文件" => new[] { "Profiles", "Deployment" },
                 "模组库" => new[] { "Library", "Search" },
+                "模组创建" => new[] { "Creator" },
                 "下载" => new[] { "Download" },
                 "兼容性" => new[] { "Compatibility" },
                 "实验功能" => new[] { "Experimental" },

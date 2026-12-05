@@ -33,6 +33,7 @@ public partial class SettingsViewModel
         new EntryVisibilityOption("settings.profiles", "配置文件"),
         new EntryVisibilityOption("settings.deployment", "部署"),
         new EntryVisibilityOption("settings.library", "模组库"),
+        new EntryVisibilityOption("settings.creator", "模组创建"),
         new EntryVisibilityOption("settings.search", "搜索"),
         new EntryVisibilityOption("settings.compatibility", "兼容性"),
         new EntryVisibilityOption("settings.downloads", "下载"),
@@ -49,8 +50,7 @@ public partial class SettingsViewModel
     public bool ShowProfilesEntry => !_hiddenEntries.Contains("navigation.profiles");
     public bool ShowLibraryEntry => !_hiddenEntries.Contains("navigation.library");
     public bool ShowBrowseEntry => !_hiddenEntries.Contains("navigation.browse");
-    public bool ShowModCreationEntry => !_hiddenEntries.Contains("navigation.mod-creation");
-    public bool ShowConflictsEntry => !_hiddenEntries.Contains("navigation.conflicts");
+    public bool ShowModCreationEntry => !_hiddenEntries.Contains("navigation.mod-creation");    public bool ShowConflictsEntry => !_hiddenEntries.Contains("navigation.conflicts");
     public bool ShowToolsEntry => !_hiddenEntries.Contains("navigation.tools");
     public bool IsEntriesCategoryVisible => SelectedCategory == "入口自定义";
     public bool IsAboutCategoryVisible => IsSectionVisible("关于");

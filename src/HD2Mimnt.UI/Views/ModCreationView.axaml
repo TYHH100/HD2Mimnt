@@ -2,6 +2,39 @@
              xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:loc="using:HD2Mimnt.UI.Localization"
              xmlns:controls="using:HD2Mimnt.UI.Controls"
              x:Class="HD2Mimnt.UI.Views.ModCreationView" x:DataType="vm:ModCreationViewModel">
+  <UserControl.Styles>
+    <!-- 左侧树状列表行：与卡片底色区分，选中行用强调底色，子选项行靠缩进和竖线体现层级。 -->
+    <Style Selector="Border.creation-tree-row">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="CornerRadius" Value="4"/>
+      <Setter Property="Padding" Value="4,3"/>
+      <Setter Property="MinHeight" Value="26"/>
+      <Setter Property="Margin" Value="0,1"/>
+    </Style>
+    <Style Selector="Border.creation-tree-row:pointerover">
+      <Setter Property="Background" Value="{DynamicResource Surface3Brush}"/>
+    </Style>
+    <Style Selector="Border.creation-tree-row.selected">
+      <Setter Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
+    </Style>
+    <Style Selector="Border.creation-tree-row.selected TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+    </Style>
+    <!-- 子选项行比选项行更矮更小，配合缩进体现从属层级。 -->
+    <Style Selector="Border.creation-tree-row.child-row">
+      <Setter Property="MinHeight" Value="24"/>
+      <Setter Property="Padding" Value="4,1"/>
+    </Style>
+    <!-- 从树中点选跳转到的右侧卡片与树行：强调色标记当前定位目标。 -->
+    <Style Selector="Border.card.creation-card-focus">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+    <Style Selector="Border.creation-tree-row.active TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}"/>
+    </Style>
+    <!-- 关闭树状图时子选项不在列表出现，连接线与箭头一并隐藏，无需额外平铺样式。 -->
+  </UserControl.Styles>
   <Grid RowDefinitions="Auto,*,Auto" Margin="24" RowSpacing="12">
     <StackPanel Spacing="10">
       <TextBlock Text="{loc:Loc Creator.Title}" Classes="section-title"/>
@@ -68,22 +101,70 @@
           </WrapPanel>
           <ListBox Name="CreationLegacyOptionList" Grid.Row="2" ItemsSource="{Binding LegacyOptions}" SelectedItem="{Binding SelectedLegacyOption}"/>
         </Grid>
-        <Grid IsVisible="{Binding IsV1Manifest}" ColumnDefinitions="210,*" ColumnSpacing="16" Margin="0,12,0,0">
+        <Grid IsVisible="{Binding IsV1Manifest}" ColumnDefinitions="240,*" ColumnSpacing="16" Margin="0,12,0,0">
           <Grid RowDefinitions="Auto,*" RowSpacing="8">
             <WrapPanel>
               <Button Name="AddCreationOptionButton" Content="{loc:Loc Creator.AddOption}" Command="{Binding AddOptionCommand}" Margin="0,0,8,4"/>
               <Button Content="{loc:Loc Creator.Remove}" Command="{Binding RemoveOptionCommand}" Margin="0,0,0,4"/>
             </WrapPanel>
-            <ListBox Name="CreationOptionList" Grid.Row="1" ItemsSource="{Binding Options}" SelectedItem="{Binding SelectedOption}">
-              <ListBox.ItemTemplate><DataTemplate x:DataType="vm:ModCreationOptionViewModel">
-                <Grid ColumnDefinitions="28,*" MinHeight="28">
-                  <Border Classes="creation-sort-handle" Background="Transparent" Cursor="SizeAll" ToolTip.Tip="{loc:Loc Creator.DragToReorder}">
-                    <controls:UtilityIcon Kind="ListOrdered" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                  </Border>
-                  <TextBlock Grid.Column="1" Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding Name}"/>
-                </Grid>
-              </DataTemplate></ListBox.ItemTemplate>
-            </ListBox>
+            <!-- 左侧树状列表：选项为根节点，仅当前选中选项展开其子选项；子选项只在所属选项内排序。 -->
+            <Border Grid.Row="1" Classes="card" Padding="4" ClipToBounds="True">
+              <ScrollViewer Name="CreationOptionTreeScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ItemsControl Name="CreationOptionTree" ItemsSource="{Binding Options}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ModCreationOptionViewModel">
+                      <StackPanel>
+                        <Border Classes="creation-tree-row" Classes.selected="{Binding IsSelected}" Tapped="OptionNode_Tapped"
+                                Cursor="Hand" ToolTip.Tip="{Binding Name}">
+                          <Grid ColumnDefinitions="12,18,*" ColumnSpacing="4">
+                            <Panel Grid.Column="0" Classes="creation-tree-chevron" Background="Transparent" VerticalAlignment="Center" IsVisible="{Binding HasSubOptions}">
+                              <Panel IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowOptionChevrons}">
+                                <controls:UtilityIcon Kind="Chevron" Width="12" Height="12" Foreground="{DynamicResource TextMutedBrush}"
+                                                      IsVisible="{Binding !IsTreeExpanded}"/>
+                                <controls:UtilityIcon Kind="Chevron" Width="12" Height="12" Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}"
+                                                      IsVisible="{Binding IsTreeExpanded}">
+                                  <controls:UtilityIcon.RenderTransform>
+                                    <RotateTransform Angle="90"/>
+                                  </controls:UtilityIcon.RenderTransform>
+                                </controls:UtilityIcon>
+                              </Panel>
+                            </Panel>
+                            <Border Grid.Column="1" Classes="creation-sort-handle" Background="Transparent" Cursor="SizeAll"
+                                    ToolTip.Tip="{loc:Loc Creator.DragToReorder}">
+                              <controls:UtilityIcon Kind="ListOrdered" Width="14" Height="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Grid.Column="2" Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" ToolTip.Tip="{Binding Name}"/>
+                          </Grid>
+                        </Border>
+                        <!-- 子选项整体缩进并绕开根节点箭头列，明确从属于上方选项。 -->
+                        <Border Classes="creation-tree-branch" IsVisible="{Binding IsTreeExpanded}"
+                                BorderThickness="1,0,0,0" BorderBrush="{DynamicResource BorderStrongBrush}" Margin="14,0,0,0" Padding="18,0,0,0">
+                          <ItemsControl Name="CreationSubOptionTree" ItemsSource="{Binding SubOptions}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:ModCreationSubOptionViewModel">
+                                <Border Classes="creation-tree-row child-row" Cursor="Hand" Tapped="SubNode_Tapped" ToolTip.Tip="{Binding Name}">
+                                  <Grid ColumnDefinitions="10,16,*" ColumnSpacing="4">
+                                    <Ellipse Grid.Column="0" Width="4" Height="4" VerticalAlignment="Center" HorizontalAlignment="Center"
+                                             Fill="{DynamicResource TextMutedBrush}"/>
+                                    <Border Grid.Column="1" Classes="creation-sort-handle" Background="Transparent" Cursor="SizeAll"
+                                            ToolTip.Tip="{loc:Loc Creator.DragToReorder}">
+                                      <controls:UtilityIcon Kind="ListOrdered" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="2" Text="{Binding Name}" Classes="caption-text" TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center" ToolTip.Tip="{Binding Name}"/>
+                                  </Grid>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </Border>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </ScrollViewer>
+            </Border>
           </Grid>
           <ScrollViewer Name="CreationOptionsScroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Spacing="12" Margin="0,0,12,12">
@@ -108,13 +189,17 @@
                     </Grid>
                     <TextBlock Text="{loc:Loc Creator.MappingHint}" Classes="muted" TextWrapping="Wrap"/>
                     <Button Name="AddCreationSubOptionButton" Content="{loc:Loc Creator.AddSubOption}" Command="{Binding AddSubOptionCommand}"/>
+                    <TextBlock Text="{loc:Loc Creator.SubOptionOrderHint}" Classes="muted" TextWrapping="Wrap" IsVisible="{Binding HasSubOptions}"/>
                     <ItemsControl Name="CreationSubOptionList" ItemsSource="{Binding SubOptions}">
                       <ItemsControl.ItemTemplate><DataTemplate x:DataType="vm:ModCreationSubOptionViewModel">
                         <Border Classes="card" Padding="16" Margin="0,0,0,10">
                           <StackPanel Spacing="8">
-                            <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8">
-                              <Border Classes="creation-sort-handle" Background="Transparent" Cursor="SizeAll" ToolTip.Tip="{loc:Loc Creator.DragToReorder}">
-                                <controls:UtilityIcon Kind="ListOrdered" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                              <!-- 关闭树状图后子选项不在左侧出现，排序改由右侧卡片的这个手柄完成。 -->
+                              <Border Classes="creation-sort-handle" Background="Transparent" Cursor="SizeAll"
+                                      VerticalAlignment="Center" ToolTip.Tip="{loc:Loc Creator.DragToReorder}"
+                                      IsVisible="{ReflectionBinding $parent[UserControl].DataContext.ShowEditorSortHandles}">
+                                <controls:UtilityIcon Kind="ListOrdered" Width="14" Height="14" VerticalAlignment="Center"/>
                               </Border>
                               <TextBox Grid.Column="1" Text="{Binding Name}" PlaceholderText="{loc:Loc Creator.SubOptionName}"/>
                               <Button Grid.Column="2" Content="{loc:Loc Creator.Remove}" Command="{ReflectionBinding $parent[UserControl].DataContext.SelectedOption.RemoveSubOptionCommand}" CommandParameter="{Binding}"/>

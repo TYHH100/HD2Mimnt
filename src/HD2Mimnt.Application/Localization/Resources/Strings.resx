@@ -4149,6 +4149,7 @@ Last checked: {7}</value>
   <data name="Creator.MappingHint" xml:space="preserve"><value>One relative folder per line; use . for the root. Only patches directly in these folders are included. Checked with no paths means no files; unchecked omits Include (a parent may rely on its sub-options; unmapped leaves can deploy all files).</value></data>
   <data name="Creator.AddSubOption" xml:space="preserve"><value>Add variant</value></data>
   <data name="Creator.SubOptionName" xml:space="preserve"><value>Variant name *</value></data>
+  <data name="Creator.SubOptionOrderHint" xml:space="preserve"><value>Drag the handle in the left tree or on the variant cards to reorder; variants can only move within their own option.</value></data>
   <data name="Creator.Preview" xml:space="preserve"><value>JSON preview</value></data>
   <data name="Creator.Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Creator.Ready" xml:space="preserve"><value>Choose a source folder and fill in the mod information.</value></data>
@@ -4227,6 +4228,15 @@ Last checked: {7}</value>
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>When importing mods without manifests, automatically generate V1 format instead of legacy format. When enabled, mods without manifests in the library can also be auto-upgraded to V1.</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>Show GPU resource usage</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>Display the static GPU resource size on library and profile cards. The background scan reads mod resource files and can briefly slow the interface, so it is off by default.</value></data>
+  <data name="Settings.Creator.Title" xml:space="preserve"><value>Create Mod</value></data>
+  <data name="Settings.Creator.JumpToSubOption" xml:space="preserve"><value>Click a sub-option to jump to its card</value></data>
+  <data name="Settings.Creator.JumpToSubOptionHelp" xml:space="preserve"><value>Clicking a sub-option in the left tree scrolls the editor to the matching card and focuses its name field, so long option groups are quicker to edit.</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTop" xml:space="preserve"><value>Double-click an option to return to the top</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTopHelp" xml:space="preserve"><value>Double-clicking the option that is already selected scrolls the editor back to the top. A single click only selects, so the scroll position is not reset by accident.</value></data>
+  <data name="Settings.Creator.EnableTree" xml:space="preserve"><value>Show sub-options in the left list</value></data>
+  <data name="Settings.Creator.EnableTreeHelp" xml:space="preserve"><value>When off, the left list shows options only; sub-options are edited on the right and cannot be reordered from the tree.</value></data>
+  <data name="Settings.Creator.AutoExpandTree" xml:space="preserve"><value>Auto-expand the selected option</value></data>
+  <data name="Settings.Creator.AutoExpandTreeHelp" xml:space="preserve"><value>Expand the selected option's sub-options automatically. When off, click the arrow to expand or collapse an option manually. Only applies while the tree is enabled.</value></data>
   <data name="Settings.Experimental.Title" xml:space="preserve"><value>Experimental features</value></data>
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>Features here are still under validation. They stay off by default and may change, behave unexpectedly, or be removed in a later version. Enable only if you are willing to test them.</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>Texture downscale tool</value></data>
