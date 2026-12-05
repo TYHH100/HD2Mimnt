@@ -4,6 +4,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using Moq;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -27,7 +28,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: true));
 
         var testDir = Path.Combine(_testStoragePath, "test_mod");
@@ -58,7 +59,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: false));
 
         var testDir = Path.Combine(_testStoragePath, "test_mod");
@@ -84,7 +85,7 @@ public class ModImportServiceManifestV1Tests
         // 无子目录也要生成基础档案：整包部署由“没有选项”表达，而不是空清单
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: true));
 
         var testDir = Path.Combine(_testStoragePath, "test_mod_no_sub");
@@ -109,7 +110,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: true));
 
         var modDir = Path.Combine(_testStoragePath, "upgrade_test");
@@ -174,7 +175,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: false));
 
         var mod = new Mod
@@ -198,7 +199,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: true));
 
         var mod = new Mod
@@ -222,7 +223,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: true));
 
         var mods = new List<Mod>
@@ -257,7 +258,7 @@ public class ModImportServiceManifestV1Tests
         // Arrange
         var importService = new ModImportService(
             _mockRepository.Object,
-            _testStoragePath,
+            _testStoragePath, new SharpCompressArchiveExtractor(),
             settingsService: SeededSettingsService.Create(forceManifestV1: true));
 
         var testDir = Path.Combine(_testStoragePath, "test_metadata");

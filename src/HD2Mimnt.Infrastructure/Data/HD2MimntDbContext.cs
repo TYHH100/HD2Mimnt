@@ -1,3 +1,5 @@
+﻿using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 
 namespace HD2Mimnt.Infrastructure.Data;
@@ -6,7 +8,7 @@ namespace HD2Mimnt.Infrastructure.Data;
 /// SQLite 数据库上下文
 /// 使用 WAL 模式以提高并发性能
 /// </summary>
-public class HD2MimntDbContext : IDisposable
+public class HD2MimntDbContext : IDisposable, IAppDatabase
 {
     private readonly string _connectionString;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
@@ -47,6 +49,27 @@ public class HD2MimntDbContext : IDisposable
         try { await InitializeSchemaAsync(cancellationToken); }
         finally { _initializationGate.Release(); }
     }
+
+    /// <summary>VACUUM INTO 生成一致快照；备份包内只需要这一份自洽的数据库文件。</summary>
+    public async Task CreateSnapshotAsync(string destinationPath, CancellationToken cancellationToken = default)
+    {
+        using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "VACUUM INTO @destination";
+        command.Parameters.AddWithValue("@destination", destinationPath);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>端口实现：校验任意数据库文件的完整性。</summary>
+    public Task<bool> IsHealthyAsync(string databasePath, CancellationToken cancellationToken = default)
+        => DatabaseIntegrityGuard.IsHealthyAsync(databasePath, cancellationToken);
+
+    /// <summary>端口实现：建表补齐结构。</summary>
+    Task IAppDatabase.InitializeAsync(CancellationToken cancellationToken)
+        => InitializeDatabaseAsync(cancellationToken);
+
+    /// <summary>端口实现：打开指定文件上的设置仓储。</summary>
+    public ISettingsRepository OpenSettingsRepository(string databasePath) => new SettingsRepository(databasePath);
 
     /// <summary>
     /// 以在线备份方式把外部数据库文件的内容替换导入当前库（事务替换，不关闭其它操作的连接）。

@@ -4,6 +4,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
 using Xunit;
 using Xunit.Abstractions;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.PerformanceTests;
 
@@ -22,7 +23,7 @@ public sealed class LargeLibraryServicePerformanceTests(ITestOutputHelper output
             var ids = await LargeLibraryWorkload.SeedAsync(db, root);
             var mods = new ModRepository(db);
             var profiles = new ProfileRepository(db);
-            var modService = new ModService(mods, Path.Combine(root, "mods"));
+            var modService = new ModService(mods, Path.Combine(root, "mods"), new SharpCompressArchiveExtractor());
             var profileService = new ProfileService(profiles, mods);
             var search = new SearchService(mods);
             var profile = (await profiles.GetActiveProfileAsync())!;

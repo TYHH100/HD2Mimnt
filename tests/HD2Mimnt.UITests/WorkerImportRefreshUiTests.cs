@@ -6,6 +6,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Services;
 using HD2Mimnt.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.UITests;
 
@@ -196,7 +197,7 @@ public sealed partial class FluentAvaloniaUiTests
         var settings = services.GetRequiredService<SettingsService>();
         var workerProfiles = new ProfileService(
             services.GetRequiredService<IProfileRepository>(), mods, settings);
-        return new ModService(mods, locations.ModsPath, logger: null, deploymentService: null,
+        return new ModService(mods, locations.ModsPath, new SharpCompressArchiveExtractor(), logger: null, deploymentService: null,
             tempDirectory: locations.TempPath, settingsService: settings, profileService: workerProfiles);
     }
 }

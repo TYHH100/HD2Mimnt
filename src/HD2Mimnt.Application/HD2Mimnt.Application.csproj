@@ -6,6 +6,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HD2Mimnt.Core\HD2Mimnt.Core.csproj" />
+    <!--
+      仅为 SettingsService(string appDataPath) 便捷构造函数保留：它内部 new SettingsRepository 打开库文件。
+      类型层面的越界已收敛为空集（见 tests/HD2Mimnt.Tests/Architecture/ArchitectureRules.cs），
+      其余业务代码不得再引用 Infrastructure；改造该便捷构造函数后即可删除本条引用。
+    -->
     <ProjectReference Include="..\HD2Mimnt.Infrastructure\HD2Mimnt.Infrastructure.csproj" />
     <ProjectReference Include="..\HD2Mimnt.PluginSDK\HD2Mimnt.PluginSDK.csproj" />
   </ItemGroup>

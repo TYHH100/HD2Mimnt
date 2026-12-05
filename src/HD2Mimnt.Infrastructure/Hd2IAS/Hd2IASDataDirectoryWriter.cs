@@ -9,8 +9,9 @@ namespace HD2Mimnt.Infrastructure.Hd2IAS;
 /// <summary>生成普通 data 模组目录，不写游戏目录，不包含运行时文件。</summary>
 public static class Hd2IASDataDirectoryWriter
 {
-    public const string IdentityFile = "hd2mimnt-hd2ias.json";
-    public static readonly Guid ManifestGuid = new("03cb684e-371e-4898-b8dd-499c420c7c73");
+    /// <summary>标识与清单 GUID 定义在 Core，写入端与判定端共用一份。</summary>
+    public const string IdentityFile = Hd2IASDataDirectory.IdentityFile;
+    public static readonly Guid ManifestGuid = Hd2IASDataDirectory.ManifestGuid;
 
     public static async Task WriteAsync(string directory, Hd2IASRuntimeManifest manifest, byte[] source,
         CancellationToken token)

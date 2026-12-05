@@ -3,6 +3,7 @@ using System.Text.Json;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginSDK;
 using HD2Mimnt.UI.Services;
 

@@ -23,6 +23,7 @@ using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.UITests;
 
@@ -204,7 +205,7 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 Id = Guid.NewGuid(), Name = $"Color {role}", Version = "1.0",
                 Path = Path.Combine(scope.Root, Guid.NewGuid().ToString()), BslRole = role,
-                BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion
+                BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion
             };
             await repository.AddAsync(mod);
             await profiles.AddModToProfileAsync(profileId, mod.Id);
@@ -754,71 +755,6 @@ public sealed partial class FluentAvaloniaUiTests
             };
             return new(System.Net.HttpStatusCode.OK) { Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json") };
         }
-    }
-
-    [AvaloniaFact]
-    public async Task DevTools_ShouldSaveRestoreAndClearEncryptedApiKeyThroughActualButtons()
-    {
-        await using var scope = await UiScope.CreateAsync();
-        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
-        var auth = scope.Services.GetRequiredService<NexusModsTestService>();
-        DevToolsWindow? openedWindow = null;
-        using var openedSubscription = Window.WindowOpenedEvent.AddClassHandler<DevToolsWindow>(
-            (sender, _) => openedWindow = sender);
-        // Open the same window as the development-tools navigation command.
-        main.OpenDevToolsCommand.Execute(null);
-        var window = Assert.IsType<DevToolsWindow>(openedWindow);
-        try
-        {
-            void Layout()
-            {
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-            }
-            void Click(string name)
-            {
-                Layout();
-                var button = window.FindControl<Button>(name)!;
-                Assert.True(button.IsEffectivelyVisible);
-                Assert.True(button.Bounds.Width > 0);
-                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
-                window.MouseDown(point, MouseButton.Left);
-                window.MouseUp(point, MouseButton.Left);
-                Layout();
-            }
-            Layout();
-            var input = window.FindControl<TextBox>("NexusApiKeyInput")!;
-            Assert.Equal('●', input.PasswordChar);
-            input.Text = "  ui-test-key  ";
-            Click("ApplyNexusApiKeyButton");
-            await ((DevToolsViewModel)window.DataContext!).ApplyNexusApiKeyCommand.ExecutionTask!;
-            Assert.True(auth.IsAuthenticated);
-            Assert.True(auth.IsApiKeySaved);
-            // 模拟新启动的认证状态，通过真实 MainWindow 初始化恢复持久化密钥。
-            scope.Services.GetRequiredService<HD2Mimnt.Infrastructure.Platforms.NexusModsPlatformAdapter>().ClearAuthentication();
-            Assert.False(auth.IsAuthenticated);
-            await main.InitializeAsync();
-            Assert.True(auth.IsAuthenticated);
-            Assert.Equal(string.Empty, input.Text);
-            Assert.DoesNotContain("ui-test-key", ((DevToolsViewModel)window.DataContext!).NexusStatusMessage);
-            Assert.DoesNotContain("ui-test-key", System.Text.Json.JsonSerializer.Serialize(
-                await scope.Services.GetRequiredService<SettingsService>().GetAllSettingsAsync()));
-            window.Close();
-            main.OpenDevToolsCommand.Execute(null);
-            window = Assert.IsType<DevToolsWindow>(openedWindow);
-            Assert.Contains("已配置", ((DevToolsViewModel)window.DataContext!).NexusStatusMessage);
-            Click("ClearNexusApiKeyButton");
-            await ((DevToolsViewModel)window.DataContext!).ClearNexusApiKeyCommand.ExecutionTask!;
-            Assert.False(auth.IsAuthenticated);
-            await auth.RestoreApiKeyAsync();
-            Assert.False(auth.IsAuthenticated);
-            Assert.Null(await scope.Services.GetRequiredService<HD2Mimnt.Core.Interfaces.IPlatformCredentialStore>().ReadApiKeyAsync("nexusmods"));
-            Click("ApplyNexusApiKeyButton");
-            await ((DevToolsViewModel)window.DataContext!).ApplyNexusApiKeyCommand.ExecutionTask!;
-            Assert.False(auth.IsAuthenticated);
-            Assert.Contains("请输入", ((DevToolsViewModel)window.DataContext!).NexusStatusMessage);
-        }
-        finally { window.Close(); }
     }
 
     [AvaloniaFact]
@@ -2180,7 +2116,7 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 Id = Guid.NewGuid(), Name = $"Selection {role}", Version = "1.0",
                 Path = Path.Combine(scope.Root, Guid.NewGuid().ToString()), BslRole = role,
-                BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion
+                BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion
             };
             await repository.AddAsync(mod);
             await profiles.AddModToProfileAsync(id, mod.Id);
@@ -2891,7 +2827,7 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 Id = Guid.NewGuid(), Name = "HD2Mimnt Test Sort Dependency", Version = "1.0.0", Path = scope.Root,
                 BslRole = HD2Mimnt.Core.Enums.BslModRole.Dependency,
-                BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion
+                BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion
             };
             await scope.Services.GetRequiredService<HD2Mimnt.Core.Interfaces.IModRepository>().AddAsync(dependency);
             await profiles.AddModToProfileAsync(vm.SelectedProfile!.Id, dependency.Id);

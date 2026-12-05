@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Runtime.Versioning;
 using HD2Mimnt.Application.Services;
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginHost;
 
 namespace HD2Mimnt.Tests.Plugins;

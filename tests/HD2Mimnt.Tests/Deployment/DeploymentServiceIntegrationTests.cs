@@ -7,6 +7,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
 using Moq;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Deployment;
 
@@ -1181,7 +1182,7 @@ public class DeploymentServiceIntegrationTests : IDisposable
         var result = await service.DeployProfileAsync(profile.Id, method, order, _testTargetDir);
         Assert.Equal(DeploymentStatus.Completed, result.Status);
         var removed = mods[removedIndex];
-        var modService = new ModService(_modRepository, _testSourceDir, deploymentService: service);
+        var modService = new ModService(_modRepository, _testSourceDir, new SharpCompressArchiveExtractor(), deploymentService: service);
 
         Assert.True(await modService.DeleteModAsync(removed.Id));
 
@@ -1266,14 +1267,14 @@ public class DeploymentServiceIntegrationTests : IDisposable
         var record = Assert.Single(await _deploymentService.GetModDeploymentHistoryAsync(mod.Id));
         var failing = new DeploymentService(_profileRepository, _modRepository, _deploymentRepository,
             new[] { new FailingCleanupDeploymentMethod() });
-        var modService = new ModService(_modRepository, _testSourceDir, deploymentService: failing);
+        var modService = new ModService(_modRepository, _testSourceDir, new SharpCompressArchiveExtractor(), deploymentService: failing);
 
         await Assert.ThrowsAsync<IOException>(() => modService.DeleteModAsync(mod.Id));
 
         Assert.NotNull(await _modRepository.GetByIdAsync(mod.Id));
         Assert.True(Directory.Exists(mod.Path));
         Assert.All((await _deploymentRepository.GetByIdAsync(record.Id))!.Files, file => Assert.True(File.Exists(file.TargetPath)));
-        Assert.True(await new ModService(_modRepository, _testSourceDir, deploymentService: _deploymentService).DeleteModAsync(mod.Id));
+        Assert.True(await new ModService(_modRepository, _testSourceDir, new SharpCompressArchiveExtractor(), deploymentService: _deploymentService).DeleteModAsync(mod.Id));
         Assert.Empty(Directory.GetFiles(Path.Combine(_testTargetDir, "data")));
     }
 
@@ -1316,7 +1317,7 @@ public class DeploymentServiceIntegrationTests : IDisposable
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new ModService(_modRepository,
-            _testSourceDir, deploymentService: _deploymentService).DeleteModAsync(mod.Id, cancellation.Token));
+            _testSourceDir, new SharpCompressArchiveExtractor(), deploymentService: _deploymentService).DeleteModAsync(mod.Id, cancellation.Token));
         Assert.NotNull(await _modRepository.GetByIdAsync(mod.Id));
         var record = Assert.Single(await _deploymentService.GetModDeploymentHistoryAsync(mod.Id));
         Assert.All(record.Files, file => Assert.True(File.Exists(file.TargetPath)));

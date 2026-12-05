@@ -1,6 +1,7 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using HD2Mimnt.Core.NativeCompanion;
 
 namespace HD2Mimnt.Infrastructure.NativeCompanion;
 
@@ -18,7 +19,7 @@ public interface IEacCertificateStore
 /// 签名链中间 CA 证书（Certum Code Signing 2021 CA），先按指纹检测是否已安装（含 LocalMachine，
 /// 官方脚本 certutil -addstore CA 装的位置），已装则静默跳过，缺失才写入当前用户中间 CA 存储
 /// ——无需管理员权限，且同用户运行的游戏构建签名信任链时同样生效。找不到证书源时静默返回。</summary>
-public sealed class EacCertificateInstaller
+public sealed class EacCertificateInstaller : IEacCertificateInstaller
 {
     /// <summary>官方 Fix Kit 的中间 CA 主题片段；也是从包内 zip 提取证书时的准入守卫。</summary>
     public const string ExpectedSubjectFragment = "Certum Code Signing 2021 CA";

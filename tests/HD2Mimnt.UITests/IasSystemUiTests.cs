@@ -13,6 +13,7 @@ using HD2Mimnt.UI;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.UITests;
 
@@ -27,7 +28,7 @@ public sealed partial class FluentAvaloniaUiTests
 
         // 导入一个 IAS 模型组件（HD2IR 运行包）。
         var modsPath = scope.Services.GetRequiredService<StorageSettingsService>().Current.ModsPath;
-        var import = new ModImportService(scope.Services.GetRequiredService<IModRepository>(), modsPath,
+        var import = new ModImportService(scope.Services.GetRequiredService<IModRepository>(), modsPath, new SharpCompressArchiveExtractor(),
             tempDirectory: Path.Combine(scope.Root, "temp"));
         var rigDir = Path.Combine(scope.Root, "rig"); Directory.CreateDirectory(rigDir);
         await File.WriteAllTextAsync(Path.Combine(rigDir, "hero.rigbin"), "rig");

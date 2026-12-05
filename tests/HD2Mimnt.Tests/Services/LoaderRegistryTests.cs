@@ -3,6 +3,7 @@ using System.Text;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Infrastructure.Analysis;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 

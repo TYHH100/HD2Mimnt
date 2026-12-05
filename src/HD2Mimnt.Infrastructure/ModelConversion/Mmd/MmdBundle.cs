@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion.Mmd;
 

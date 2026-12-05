@@ -5,6 +5,7 @@ using CommunityToolkit.HighPerformance;
 using HD2Mimnt.Core.ModelPreview;
 using HD2Mimnt.Infrastructure.ModelConversion;
 using HD2Mimnt.Infrastructure.Textures;
+using HD2Mimnt.Core.Textures;
 
 namespace HD2Mimnt.Tests.Services;
 

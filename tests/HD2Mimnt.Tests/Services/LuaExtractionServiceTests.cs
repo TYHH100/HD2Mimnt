@@ -6,6 +6,8 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Services;
 using HD2Mimnt.Infrastructure.Analysis;
 using Moq;
+using HD2Mimnt.Infrastructure.Ports;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -40,7 +42,7 @@ public sealed class LuaExtractionServiceTests : IDisposable
         if (Directory.Exists(_root)) Directory.Delete(_root, true);
     }
 
-    private LuaExtractionService CreateService() => new(_mods.Object, _store.Object, _settings);
+    private LuaExtractionService CreateService() => new(_mods.Object, _store.Object, _settings, new LuaExtractorAdapter());
 
     /// <summary>写一个只含一个源码 lua 的最小 patch_0（与 LuaExtractorTests 的布局约定一致）。</summary>
     private static void WritePatchWithLua(string modDirectory)

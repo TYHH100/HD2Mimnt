@@ -5,6 +5,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Repositories;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -23,7 +24,7 @@ public sealed class ModLinkServiceTests : IDisposable
         _db = new HD2MimntDbContext(Path.Combine(_root, "mods.db"));
         await _db.InitializeDatabaseAsync();
         _repository = new ModRepository(_db);
-        _mods = new ModService(_repository, Path.Combine(_root, "storage"));
+        _mods = new ModService(_repository, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor());
         _platform.SetupGet(p => p.Id).Returns("nexusmods");
         _platform.Setup(p => p.GetModInfoAsync("16633", It.IsAny<CancellationToken>())).ReturnsAsync(new PlatformModInfo
         {

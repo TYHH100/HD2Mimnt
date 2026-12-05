@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Hd2IAS;
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interfaces;
 
 namespace HD2Mimnt.Application.Cli;

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text.Json.Nodes;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
@@ -6,6 +6,8 @@ using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Infrastructure.Ports;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -31,13 +33,13 @@ public sealed class IasCompanionLibraryIndexTests : IDisposable
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _mods = new(_db); _profiles = new(_db); _deployments = new(_db);
         var library = Path.Combine(_root, "library");
-        _import = new(_mods, library, tempDirectory: Path.Combine(_root, "temp"));
+        _import = new(_mods, library, new SharpCompressArchiveExtractor(), tempDirectory: Path.Combine(_root, "temp"));
         var settings = new SettingsService(_root);
-        var modService = new ModService(_mods, library);
+        var modService = new ModService(_mods, library, new SharpCompressArchiveExtractor());
         _deployment = new DeploymentService(_profiles, _mods, _deployments, [new CopyDeploymentMethod()]);
         _companion = new IasCompanionService(new IasSystemService(modService, settings), modService,
             _deployments, settings, Path.Combine(_root, "backup"), Path.Combine(_root, "cache"),
-            Path.Combine(_root, "obsolete.json"));
+            Path.Combine(_root, "obsolete.json"), new IasCompanionToolchainAdapter());
     }
 
     [Fact]

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -9,7 +9,7 @@ namespace HD2Mimnt.Infrastructure.Hd2IAS;
 
 /// <summary>运行时文件的独立所有权、真实旧文件及恢复日志；data 仅生成库导入目录。</summary>
 public sealed partial class Hd2IASDeploymentStore(string storagePath, string? updateCachePath = null,
-    IHd2IASPackageReader? packages = null)
+    IHd2IASPackageReader? packages = null) : IHd2IASDeploymentStore
 {
     public const string PatchPrefix = "9ba626afa44a3aa3";
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -29,6 +29,10 @@ public sealed partial class Hd2IASDeploymentStore(string storagePath, string? up
 
     private string Root(string game) => Path.Combine(storagePath, Convert.ToHexStringLower(SHA256.HashData(
         Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(Path.GetFullPath(game)).ToUpperInvariant()))));
+    /// <summary>供上层判定“是否已有托管安装”，不暴露安装记录本身。</summary>
+    public async Task<bool> IsInstalledAsync(string game, CancellationToken token = default)
+        => await ReadAsync(game, token) != null;
+
     public async Task<Installation?> ReadAsync(string game, CancellationToken token = default)
     {
         var state = await ReadStateAsync(game, token);

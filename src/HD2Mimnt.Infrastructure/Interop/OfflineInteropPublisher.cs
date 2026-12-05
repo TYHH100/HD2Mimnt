@@ -1,10 +1,11 @@
 using System.Text.Json;
 using HD2Mimnt.Core.Interop;
+using HD2Mimnt.Core.Interfaces;
 
 namespace HD2Mimnt.Infrastructure.Interop;
 
 /// <summary>固定目录中的离线协议。旧主版本始终由各自适配器重新生成。</summary>
-public sealed class OfflineInteropPublisher
+public sealed class OfflineInteropPublisher : IOfflineInteropPublisher
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

@@ -5,6 +5,7 @@ using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -25,7 +26,7 @@ public sealed class Hd2IrIntegrationTests : IDisposable
         _db = new(Path.Combine(_root, "test.db"));
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _mods = new(_db); _profiles = new(_db); _deployments = new(_db);
-        _import = new(_mods, Path.Combine(_root, "library"), tempDirectory: Path.Combine(_root, "temp"));
+        _import = new(_mods, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor(), tempDirectory: Path.Combine(_root, "temp"));
         _deployment = new(_profiles, _mods, _deployments, [new CopyDeploymentMethod()],
             iasCompanionProvider: () => _companion);
     }

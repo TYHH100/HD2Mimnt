@@ -9,6 +9,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Repositories;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -33,7 +34,7 @@ public sealed class ModOnlineServiceTests : IDisposable
         _db = new(Path.Combine(_root, "mods.db"));
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _repository = new(_db);
-        _mods = new(_repository, Path.Combine(_root, "storage"));
+        _mods = new(_repository, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor());
         _files = _platform.As<IModFileDownloadPlatform>();
         _platform.SetupGet(p => p.Id).Returns("nexusmods");
         _platform.Setup(p => p.GetModInfoAsync("16633", It.IsAny<CancellationToken>())).ReturnsAsync(new PlatformModInfo { Name = "Remote" });
@@ -113,7 +114,7 @@ public sealed class ModOnlineServiceTests : IDisposable
         await deployments.AddAsync(record);
         var deployment = new DeploymentService(profiles, _repository, deployments,
             new[] { (IDeploymentMethod)new CopyDeploymentMethod() });
-        var mods = new ModService(_repository, Path.Combine(_root, "storage"), deploymentService: deployment);
+        var mods = new ModService(_repository, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor(), deploymentService: deployment);
         var archive = Path.Combine(_root, "update.zip");
         await File.WriteAllBytesAsync(archive, _archive);
 
@@ -164,7 +165,7 @@ public sealed class ModOnlineServiceTests : IDisposable
         await deployments.AddAsync(record);
         var deployment = new DeploymentService(profiles, _repository, deployments,
             new[] { (IDeploymentMethod)new CopyDeploymentMethod() }, settingsService: settings);
-        var mods = new ModService(_repository, Path.Combine(_root, "storage"), deploymentService: deployment);
+        var mods = new ModService(_repository, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor(), deploymentService: deployment);
         var archive = Path.Combine(_root, "update.zip");
         await File.WriteAllBytesAsync(archive, _archive);
 
@@ -198,7 +199,7 @@ public sealed class ModOnlineServiceTests : IDisposable
         var failing = new Mock<IModRepository>();
         failing.Setup(p => p.GetByIdAsync(_original.Id, It.IsAny<CancellationToken>())).Returns(() => _repository.GetByIdAsync(_original.Id));
         failing.Setup(p => p.UpdateAsync(It.IsAny<Mod>(), It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("write failed"));
-        var mods = new ModService(failing.Object, Path.Combine(_root, "storage"));
+        var mods = new ModService(failing.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor());
         var archive = Path.Combine(_root, "update.zip");
         await File.WriteAllBytesAsync(archive, _archive);
         await Assert.ThrowsAsync<IOException>(() => mods.ReplaceFromArchiveAsync(_original.Id, archive, _link, _file));

@@ -4,6 +4,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
 using Moq;
 using static HD2Mimnt.Tests.Services.CompatibilityFixture;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -19,7 +20,7 @@ public sealed class CompatibilityApplicationTests : IDisposable
         repository.Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(mods);
         repository.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(mods);
         foreach (var mod in mods) repository.Setup(r => r.GetByIdAsync(mod.Id, It.IsAny<CancellationToken>())).ReturnsAsync(mod);
-        var service = new ModService(repository.Object, Path.Combine(_root, "storage"));
+        var service = new ModService(repository.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor());
         return (repository, service, new ModCompatibilityService(repository.Object, analyzer, service));
     }
 

@@ -1,26 +1,11 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using HD2Mimnt.Core.NativeCompanion;
 
 namespace HD2Mimnt.Infrastructure.NativeCompanion;
-
-public enum CompanionInstallState
-{
-    /// <summary>包内没有伴生载荷（无 BUILD.json 或源 DLL 缺失）。</summary>
-    NoPayload,
-    /// <summary>目标 DLL 与 config.json 尚未安装。</summary>
-    NotInstalled,
-    /// <summary>目标 DLL 哈希与 BUILD.json 一致，视为已安装。</summary>
-    Installed,
-    /// <summary>目标存在但哈希不符（被外部修改或版本不同）。</summary>
-    Modified,
-}
-
-public sealed record CompanionStatus(CompanionInstallState State, CompanionBuild? Build);
-
-public sealed record CompanionOperationResult(bool Success, string? Message = null);
 
 /// <summary>
 /// 复刻 MDL3 官方 install.ps1 -CompanionOnly 语义：把签名原生桥 DLL 安装到 MDL3 数据根
@@ -28,7 +13,7 @@ public sealed record CompanionOperationResult(bool Success, string? Message = nu
 /// 预创建游戏 VM 无法自建的用户目录，并写官方 schema 的 install-state.json 保证后续仍可运行官方脚本。
 /// 哈希与签名校验失败一律拒绝安装。
 /// </summary>
-public sealed class Mdl3CompanionInstaller
+public sealed class Mdl3CompanionInstaller : IMdl3CompanionInstaller
 {
     private const string ConfigFileName = "config.json";
     private const string StateFileName = "install-state.json";

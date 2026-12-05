@@ -5,6 +5,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
 using Moq;
 using static HD2Mimnt.Tests.Services.GpuUsageFixture;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 

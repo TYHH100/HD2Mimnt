@@ -348,15 +348,6 @@
   <data name="UI.DeveloperTools" xml:space="preserve">
     <value>開發工具</value>
   </data>
-  <data name="UI.NexusModsAPIKeyTesting" xml:space="preserve">
-    <value>N 網 API 密鑰（測試）</value>
-  </data>
-  <data name="UI.TheKeyIsEncryptedInTheLocalDatabaseAndRestoredAtStartupClearingItAlsoD" xml:space="preserve">
-    <value>密鑰加密儲存到本地數據庫，啟動時自動恢復。清除密鑰會同時刪除儲存的數據。</value>
-  </data>
-  <data name="UI.PasteNexusModsAPIKey" xml:space="preserve">
-    <value>粘貼 Nexus Mods API 密鑰</value>
-  </data>
   <data name="UI.SaveAndApplyKey" xml:space="preserve">
     <value>儲存并應用密鑰</value>
   </data>
@@ -1326,7 +1317,7 @@
     <value>N 網拒絕當前網頁授權。請使用同一帳戶在檔案頁面重新點擊“Mod manager download”獲取臨時連結后重試。</value>
   </data>
   <data name="UI.TheServerRejectedAuthenticationReapplyAValidAPIKeyInToolsDeveloperTool" xml:space="preserve">
-    <value>伺服器未接受當前認證。請到“更多 → 開發工具”重新填寫并應用 API 密鑰，確認密鑰有效且未被撤銷。</value>
+    <value>伺服器未接受目前認證。請到「設定 → 帳號」重新填寫並套用 API 金鑰，確認金鑰有效且未被撤銷。</value>
   </data>
   <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
     <value>下載伺服器未接受此下載連結的授權。請重新檢查更新以獲取新的下載連結后重試。</value>
@@ -1827,7 +1818,7 @@
     <value>任務“{0}”執行失敗：{1}</value>
   </data>
   <data name="UI.CouldNotReadTheSavedNexusModsKeyEnterAndSaveItAgainInDeveloperTools" xml:space="preserve">
-    <value>無法讀取已儲存的 N 網密鑰，請在開發工具重新填寫并儲存。</value>
+    <value>無法讀取已儲存的 N 網金鑰，請在「設定 → 帳號」重新填寫並儲存。</value>
   </data>
   <data name="UI.NexusModsAuthentication" xml:space="preserve">
     <value>N 網認證</value>
@@ -3653,14 +3644,47 @@
   <data name="Nexus.ManageAuthorization" xml:space="preserve">
     <value>管理授權</value>
   </data>
-  <data name="Nexus.KeyTestingHint" xml:space="preserve">
-    <value>個人 API Key 僅限開發測試或個人使用；公開發行使用已註冊的 OAuth 應用。套用測試 Key 會替換目前登入。</value>
+  <data name="Nexus.ApiKeySectionTitle" xml:space="preserve">
+    <value>個人 API 金鑰</value>
+  </data>
+  <data name="Nexus.ApiKeyHelp" xml:space="preserve">
+    <value>在 Nexus Mods 網站申請個人 API 金鑰後貼到此處。金鑰僅以加密形式儲存在本機，不會上傳；應用程式不內置任何金鑰。套用金鑰會替換目前的 N 網帳號登入。</value>
+  </data>
+  <data name="Nexus.ApiKeyApplyLink" xml:space="preserve">
+    <value>申請個人 API 金鑰</value>
+  </data>
+  <data name="Nexus.ApiKeyPlaceholder" xml:space="preserve">
+    <value>貼上你的 Nexus Mods API 金鑰</value>
+  </data>
+  <data name="Nexus.ApiKeyApplied" xml:space="preserve">
+    <value>個人 API 金鑰已儲存並套用。</value>
+  </data>
+  <data name="Nexus.ApiKeyCleared" xml:space="preserve">
+    <value>個人 API 金鑰已從本機刪除。</value>
+  </data>
+  <data name="Nexus.ApiKeyInvalid" xml:space="preserve">
+    <value>請輸入有效的 API 金鑰，不能包含換行或控制字元。</value>
+  </data>
+  <data name="Nexus.ApiKeySaveFailed" xml:space="preserve">
+    <value>金鑰儲存失敗，未變更原金鑰，請重試。</value>
+  </data>
+  <data name="Nexus.ApiKeyClearFailed" xml:space="preserve">
+    <value>金鑰清除失敗，儲存的資料仍保留，請重試。</value>
+  </data>
+  <data name="Nexus.OAuthSectionTitle" xml:space="preserve">
+    <value>N 網帳號登入（OAuth）</value>
+  </data>
+  <data name="Nexus.OAuthSectionHelp" xml:space="preserve">
+    <value>選用：需已核准的 OAuth 應用程式 Client ID；登入會開啟系統瀏覽器，權杖僅加密儲存在本機。</value>
+  </data>
+  <data name="Nexus.AuthRequiredHint" xml:space="preserve">
+    <value>尚未設定 N 網認證。可在上方填寫個人 API 金鑰，或在下方使用 N 網帳號登入。</value>
   </data>
   <data name="Nexus.SignedIn" xml:space="preserve">
     <value>已登入 N 網：{0}</value>
   </data>
   <data name="Nexus.UsingKey" xml:space="preserve">
-    <value>正在使用個人 API Key 測試。</value>
+    <value>正在使用個人 API 金鑰。</value>
   </data>
   <data name="Nexus.SignedOut" xml:space="preserve">
     <value>尚未登入 N 網。</value>
@@ -3729,13 +3753,13 @@
     <value>N 網登入狀態已變更，請重試操作。</value>
   </data>
   <data name="Nexus.LoginRequired" xml:space="preserve">
-    <value>請先在「設定 → 帳號」中登入 N 網，或在開發工具套用個人 API Key 測試。</value>
+    <value>請先在「設定 → 帳號」登入 N 網，或填寫個人 API 金鑰。</value>
   </data>
   <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>無法讀取已儲存的 N 網憑證，請在設定的帳號頁重新登入，或在開發工具重新填寫個人 Key。</value>
+    <value>無法讀取已儲存的 N 網憑證，請在「設定 → 帳號」重新登入或填寫個人 API 金鑰。</value>
   </data>
   <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>伺服器未接受目前驗證。請在「設定 → 帳號」重新登入 N 網；個人 Key 測試請在開發工具重新填寫並套用有效金鑰。</value>
+    <value>伺服器未接受目前認證。請在「設定 → 帳號」重新登入 N 網，或重新填寫有效的個人 API 金鑰。</value>
   </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>暫時連結的 N 網帳號與目前驗證帳號不同。請用同一帳號登入網頁並重新取得連結，或重新登入 N 網。</value>
@@ -3808,9 +3832,6 @@
   </data>
   <data name="Nexus.PublicKeyRequestFailed" xml:space="preserve">
     <value>N 網公鑰請求失敗（HTTP {0}），請稍後重試。</value>
-  </data>
-  <data name="Nexus.AccountTestingHint" xml:space="preserve">
-    <value>僅用於開發測試：開啟「工具 → 開發工具」，在「OAuth Client ID 測試」中填寫 Nexus Mods 分配的 Client ID，點擊「儲存並套用 Client ID」，再返回此處登入。個人 API Key 測試也可在同一視窗的「Nexus Mods API 金鑰測試」中設定。</value>
   </data>
   <data name="Settings.Entries.Title" xml:space="preserve"><value>入口自訂</value></data>
   <data name="Settings.Entries.Help" xml:space="preserve"><value>選擇要顯示的頂部導覽、設定分類和工具分類，儲存後立即生效。「設定」和「入口自訂」始終保留。隱藏入口只影響顯示，相關功能仍可執行。</value></data>

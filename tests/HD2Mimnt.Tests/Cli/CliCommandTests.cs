@@ -8,6 +8,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Cli;
 
@@ -114,10 +115,10 @@ public class CliCommandHandlerTests : IDisposable
             .AddSingleton<HD2Mimnt.Core.Interfaces.IProfileRepository>(new ProfileRepository(_dbContext))
             .AddSingleton(settingsService)
             .AddSingleton(profileService)
-            .AddSingleton(new ModService(new ModRepository(_dbContext), _storageDirectory))
+            .AddSingleton(new ModService(new ModRepository(_dbContext), _storageDirectory, new SharpCompressArchiveExtractor()))
             .AddSingleton(deploymentService)
             .AddSingleton(new ModCompatibilityService(new ModRepository(_dbContext),
-                new ModCompatibilityAnalyzer(), new ModService(new ModRepository(_dbContext), _storageDirectory)))
+                new ModCompatibilityAnalyzer(), new ModService(new ModRepository(_dbContext), _storageDirectory, new SharpCompressArchiveExtractor())))
             .BuildServiceProvider();
 
         profileService.InitializeAsync().Wait();

@@ -9,6 +9,8 @@ using HD2Mimnt.Infrastructure.Analysis;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -47,7 +49,7 @@ public sealed class BslMechanismTests : IDisposable
             archive.CreateEntry("data/9ba626afa44a3aa3.patch_0.stream");
             archive.CreateEntry("data/9ba626afa44a3aa3.patch_0.gpu_resources");
         }
-        var import = new ModImportService(_mods, Path.Combine(_root, "library"));
+        var import = new ModImportService(_mods, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor());
         var id = await import.ImportModAsync(zip);
         var mod = (await _mods.GetByIdAsync(id))!;
         Assert.Equal(BslModRole.Loader, mod.BslRole);
@@ -425,7 +427,7 @@ public sealed class BslMechanismTests : IDisposable
 
         if (deleteFiles)
         {
-            var mods = new ModService(_mods, Path.Combine(_root, "library"), settingsService: settings, profileService: service);
+            var mods = new ModService(_mods, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor(), settingsService: settings, profileService: service);
             Assert.True(await mods.DeleteModAsync(dependency.Id));
         }
         else await service.RemoveModFromProfileAsync(id, dependency.Id);

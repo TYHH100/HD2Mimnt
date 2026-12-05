@@ -2,6 +2,7 @@ using System.IO.Compression;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -20,9 +21,9 @@ public sealed class IasSystemServiceTests : IDisposable
         _db = new(Path.Combine(_root, "test.db"));
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _mods = new(_db);
-        _import = new(_mods, Path.Combine(_root, "library"), tempDirectory: Path.Combine(_root, "temp"));
+        _import = new(_mods, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor(), tempDirectory: Path.Combine(_root, "temp"));
         _settings = new(_root);
-        _modService = new ModService(_mods, Path.Combine(_root, "library"));
+        _modService = new ModService(_mods, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor());
     }
 
     private IasSystemService CreateService() => new(_modService, _settings);

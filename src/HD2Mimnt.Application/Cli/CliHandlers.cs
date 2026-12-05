@@ -2,6 +2,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Application.Cli;
 
@@ -582,11 +583,11 @@ internal static partial class CliHandlers
 
         public static Task<CliCommandResponse> LoaderListAsync(CliCommandContext context, CancellationToken ct)
         {
-            var snapshot = HD2Mimnt.Infrastructure.Analysis.LoaderRegistry.Current;
+            var snapshot = HD2Mimnt.Core.Analysis.LoaderRegistry.Current;
             var data = new
             {
                 ruleVersion = snapshot.RuleVersion,
-                initializationError = HD2Mimnt.Infrastructure.Analysis.LoaderRegistry.InitializationError,
+                initializationError = HD2Mimnt.Core.Analysis.LoaderRegistry.InitializationError,
                 loaders = snapshot.Loaders.Select(loader => new
                 {
                     id = loader.Id,

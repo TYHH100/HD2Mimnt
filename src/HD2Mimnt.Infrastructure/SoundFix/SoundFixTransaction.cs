@@ -1,11 +1,12 @@
 using HD2Mimnt.Core.IO;
 using System.Security.Cryptography;
 using System.Text.Json;
+using HD2Mimnt.Core.Interfaces;
 
 namespace HD2Mimnt.Infrastructure.SoundFix;
 
 /// <summary>逐模组提交；替换文件以断开已部署硬链接，失败恢复，备份位于应用数据目录。</summary>
-public sealed class SoundFixTransaction : IDisposable
+public sealed class SoundFixTransaction : ISoundFixTransaction
 {
     private sealed record Entry(string RelativePath, string BeforeHash, string AfterHash, long BeforeSize, long AfterSize);
     private sealed record Manifest(Guid ModId, string ModPath, bool IsRestore, Entry[] Files);

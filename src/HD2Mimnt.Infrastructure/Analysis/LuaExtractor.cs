@@ -2,11 +2,9 @@ using System.Buffers.Binary;
 using System.Text;
 using System.Text.RegularExpressions;
 using HD2Mimnt.Core.Services;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Infrastructure.Analysis;
-
-/// <summary>补丁内 Lua 提取摘要：源码脚本与字节码各多少个（同名覆盖不重复计数）。</summary>
-public readonly record struct LuaExtractionSummary(int SourceCount, int BytecodeCount);
 
 /// <summary>只读提取补丁容器内的 Lua 资源到派生审查目录，不执行脚本、不修改补丁。
 /// 源码 envelope（bodyLength + version==2）按头注释路径或资源 ID 落为 .lua；

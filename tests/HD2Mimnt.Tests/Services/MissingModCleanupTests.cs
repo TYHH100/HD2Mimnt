@@ -7,6 +7,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -163,7 +164,7 @@ public sealed class MissingModCleanupTests : IDisposable
     }
 
     private ModService CreateService(DeploymentService? deployment = null, ProfileService? profiles = null)
-        => new(_modRepository, _library, deploymentService: deployment, profileService: profiles);
+        => new(_modRepository, _library, new SharpCompressArchiveExtractor(), deploymentService: deployment, profileService: profiles);
 
     private async Task<Mod> AddModAsync(string name, string path)
     {

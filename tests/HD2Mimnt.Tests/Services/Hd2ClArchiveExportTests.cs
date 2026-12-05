@@ -1,6 +1,7 @@
 using System.Text;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Infrastructure.Ports;
 using Xunit;
 
 namespace HD2Mimnt.Tests.Services;
@@ -47,7 +48,7 @@ public sealed class Hd2ClArchiveExportTests : IDisposable
             "material patch");
         var output = Path.Combine(_root, "导出 目录");
 
-        var archive = await Hd2ClArchiveExport.WriteAsync(output, "测试:模组", artifact, null, default);
+        var archive = await Hd2ClArchiveExport.WriteAsync(output, "测试:模组", artifact, new SevenZipArchiveWriterAdapter(), null, default);
 
         Assert.Equal(Path.Combine(output, "测试_模组.7z"), archive);
         Assert.Equal(new byte[] { 0x37, 0x7a, 0xbc, 0xaf, 0x27, 0x1c },
@@ -87,7 +88,7 @@ public sealed class Hd2ClArchiveExportTests : IDisposable
         var output = Path.Combine(_root, "导出 目录");
 
         var archive = await Hd2ClArchiveExport.WriteAsync(output,
-            Hd2ClArchiveExport.WithHd2ClMarker("测试:模组"), artifact, null, default);
+            Hd2ClArchiveExport.WithHd2ClMarker("测试:模组"), artifact, new SevenZipArchiveWriterAdapter(), null, default);
 
         Assert.Equal(Path.Combine(output, "测试_模组 ▲.7z"), archive);
         var extracted = Path.Combine(_root, "unpacked-stamped");
@@ -140,7 +141,7 @@ public sealed class Hd2ClArchiveExportTests : IDisposable
         cancellation.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
-            Hd2ClArchiveExport.WriteAsync(output, "模型", artifact, null, cancellation.Token));
+            Hd2ClArchiveExport.WriteAsync(output, "模型", artifact, new SevenZipArchiveWriterAdapter(), null, cancellation.Token));
 
         Assert.Empty(Directory.GetFiles(output, "*", SearchOption.AllDirectories));
     }

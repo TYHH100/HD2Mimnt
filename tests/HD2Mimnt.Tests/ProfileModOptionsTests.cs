@@ -8,6 +8,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using System.Text;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests;
 
@@ -717,7 +718,7 @@ public class ProfileModOptionsTests : IDisposable
 
         // 模拟应用启动时的历史数据回填：推断子目录为互斥选项并落库
         // （Phase 6.8 起 ForceManifestV1 默认开启，验证旧语义需显式关闭）
-        var modService = new ModService(_modRepository, _modDirRoot,
+        var modService = new ModService(_modRepository, _modDirRoot, new SharpCompressArchiveExtractor(),
             settingsService: TestHelpers.SeededSettingsService.Create(forceManifestV1: false));
         await modService.GetModsByIdsAsync(new[] { mod.Id });
         var persistedMod = await _modRepository.GetByIdAsync(mod.Id);
@@ -795,7 +796,7 @@ public class ProfileModOptionsTests : IDisposable
         });
 
         // 模拟应用列表刷新：库中旧条目回填 Include
-        var modService = new ModService(_modRepository, _modDirRoot,
+        var modService = new ModService(_modRepository, _modDirRoot, new SharpCompressArchiveExtractor(),
             settingsService: TestHelpers.SeededSettingsService.Create(forceManifestV1: true));
         var restored = (await modService.GetModsByIdsAsync(new[] { mod.Id })).Single();
         Assert.All(restored.Manifest!.Options!, option => Assert.Equal(new[] { option.Name }, option.Include));
@@ -912,7 +913,7 @@ public class ProfileModOptionsTests : IDisposable
         };
         await _modRepository.AddAsync(mod);
 
-        var modService = new ModService(_modRepository, _modDirRoot);
+        var modService = new ModService(_modRepository, _modDirRoot, new SharpCompressArchiveExtractor());
         var loaded = (await modService.GetModsByIdsAsync(new[] { mod.Id })).Single();
 
         Assert.NotNull(loaded.Manifest);
@@ -957,7 +958,7 @@ public class ProfileModOptionsTests : IDisposable
         };
         await _modRepository.AddAsync(mod);
 
-        var modService = new ModService(_modRepository, _modDirRoot);
+        var modService = new ModService(_modRepository, _modDirRoot, new SharpCompressArchiveExtractor());
         var loaded = (await modService.GetModsByIdsAsync(new[] { mod.Id })).Single();
 
         // 自愈后 3 个子选项都在，且叶子 Include 保留

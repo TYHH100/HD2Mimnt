@@ -3,6 +3,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -23,7 +24,7 @@ public sealed class ModDeletionSafetyTests : IDisposable
         await db.InitializeDatabaseAsync();
         var repository = new ModRepository(db);
         var library = Path.Combine(_root, "library");
-        var mods = new ModService(repository, library);
+        var mods = new ModService(repository, library, new SharpCompressArchiveExtractor());
 
         var source = Path.Combine(_root, "source");
         Directory.CreateDirectory(source);
@@ -57,7 +58,7 @@ public sealed class ModDeletionSafetyTests : IDisposable
         await db.InitializeDatabaseAsync();
         var repository = new ModRepository(db);
         var library = Path.Combine(_root, "library");
-        var mods = new ModService(repository, library);
+        var mods = new ModService(repository, library, new SharpCompressArchiveExtractor());
 
         var source = Path.Combine(_root, "source");
         Directory.CreateDirectory(source);

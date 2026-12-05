@@ -7,6 +7,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
 using K4os.Compression.LZ4;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -337,7 +338,7 @@ public sealed class GameUnitReferenceReaderTests : IDisposable
         settingsRepository.Setup(r => r.ReadAll()).Returns(new Dictionary<string, string> { ["Game.Path"] = JsonSerializer.Serialize(GamePath) });
         var settings = new SettingsService(settingsRepository.Object, _root);
         return new ModCompatibilityService(repository.Object, new ModCompatibilityAnalyzer(),
-            new ModService(repository.Object, Path.Combine(_root, "storage")), reader, settings);
+            new ModService(repository.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor()), reader, settings);
     }
 
     private Mod CreateMod(ulong id, uint version)

@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 using HD2Mimnt.Core.Services;
 using HD2Mimnt.Infrastructure.Analysis;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Analysis;
 

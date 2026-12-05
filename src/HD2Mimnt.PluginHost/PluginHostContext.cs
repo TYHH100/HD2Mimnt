@@ -1,3 +1,4 @@
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginSDK;
 using HD2Mimnt.Core;
 

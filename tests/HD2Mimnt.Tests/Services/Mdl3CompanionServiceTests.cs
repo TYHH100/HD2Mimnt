@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
@@ -11,6 +11,8 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Analysis;
 using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Core.NativeCompanion;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -37,8 +39,9 @@ public sealed class Mdl3CompanionServiceTests : IDisposable
     }
 
     private Mdl3CompanionService CreateService(EacCertificateInstaller? eacCertificates = null)
-        => new(_verifier, localApplicationData: LibraryPath, eacCertificateInstaller: eacCertificates,
-            commonApplicationData: ProgramDataPath, isGameRunning: () => false);
+        => new(new Mdl3CompanionInstaller(_verifier, localApplicationData: LibraryPath,
+                commonApplicationData: ProgramDataPath, isGameRunning: () => false),
+            eacCertificates ?? new EacCertificateInstaller());
 
     private string LibraryPath => Path.Combine(_root, "localappdata");
     private string ProgramDataPath => Path.Combine(_root, "programdata");

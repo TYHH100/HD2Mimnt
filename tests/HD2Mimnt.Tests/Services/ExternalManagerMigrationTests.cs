@@ -10,6 +10,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Migration;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -33,7 +34,7 @@ public sealed class ExternalManagerMigrationTests : IAsyncLifetime
         await _db.InitializeDatabaseAsync();
         _modRepository = new ModRepository(_db);
         _profileRepository = new ProfileRepository(_db);
-        _mods = new ModService(_modRepository, Library, tempDirectory: Path.Combine(_root, "temp"));
+        _mods = new ModService(_modRepository, Library, new SharpCompressArchiveExtractor(), tempDirectory: Path.Combine(_root, "temp"));
         _profiles = new ProfileService(_profileRepository, _modRepository);
         _settings = new SettingsService(new SettingsRepository(_db.DatabasePath), _root);
         _migration = new ExternalManagerMigrationService([new Helldivers2ModManagerReader(), new EchelonReader(), new Hd2ArsenalReader()],

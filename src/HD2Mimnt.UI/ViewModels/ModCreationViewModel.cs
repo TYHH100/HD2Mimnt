@@ -79,9 +79,9 @@ public partial class ModCreationViewModel : ObservableObject
     public string StatusMessage => UiLocalization.Current.Format(_statusKey,
         _errorKey == null ? _statusArguments : [UiLocalization.Current[_errorKey]]);
 
-    public ModCreationViewModel(ModCreationService service, IConfirmationService confirmation, ImagePreviewService? imagePreview = null, SettingsService? settingsService = null)
+    public ModCreationViewModel(ModCreationService service, IConfirmationService confirmation, ImagePreviewService? imagePreview = null, SettingsService? settingsService = null, ArchivePasswordService? passwords = null)
     {
-        Passwords = new(settingsService);
+        Passwords = new(passwords);
         _imagePreview = imagePreview;
         _service = service; _confirmation = confirmation; _document = service.Create();
         LegacyOptions.CollectionChanged += (_, _) => Changed();

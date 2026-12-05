@@ -1,6 +1,7 @@
-using HD2Mimnt.Application.Services;
+﻿using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Storage;
+using HD2Mimnt.Core.Storage;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -14,7 +15,7 @@ public sealed class SettingsDatabaseStorageTests : IDisposable
     public async Task InitializeAsync_MovedStorage_ShouldUpdateDatabaseBackgroundPath(bool moveAppData)
     {
         var store = new StorageLocationStore(Path.Combine(_root, "data"));
-        var storage = new StorageSettingsService(store);
+        var storage = new StorageSettingsService(store, new StorageMigration(store));
         await storage.InitializeAsync();
         var before = storage.Current;
         Directory.CreateDirectory(before.ModsPath);

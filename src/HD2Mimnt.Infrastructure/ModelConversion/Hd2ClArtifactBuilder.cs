@@ -1,33 +1,8 @@
 using System.Text.RegularExpressions;
 using HD2Mimnt.Core.IO;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion;
-
-/// <summary>成品中的一个可选配色/部件分支；SourceDirectory 是源模组内的相对目录。</summary>
-public sealed record Hd2ClOptionChoice(string Name, string? Image, string SourceDirectory);
-
-/// <summary>成品的一个互斥选项组，对应源模组的一个 V1 选项；分支目录里只允许材质与贴图。</summary>
-public sealed record Hd2ClOptionGroup(string Name, string? Description, string? Image, bool Enabled,
-    int DefaultIndex, IReadOnlyList<Hd2ClOptionChoice> Choices);
-
-/// <summary>一次 HD2CL 产物构建所需的全部输入；路径均由主程序解析后传入。</summary>
-public sealed record Hd2ClArtifactRequest(
-    string Seed,
-    string Name,
-    string Author,
-    string Description,
-    string ModPath,
-    string GameDataRoot,
-    string OutputDirectory,
-    string? ThumbnailPath = null,
-    string? ManifestIconPath = null,
-    IReadOnlyList<string>? ComponentSelection = null,
-    IReadOnlyList<Hd2ClOptionGroup>? OptionGroups = null);
-
-/// <summary>产物身份：成品显示名与写出的成品目录（直接交给管理器导入）。</summary>
-public sealed record Hd2ClArtifactResult(string Name, string OutputDirectory);
-
-public readonly record struct Hd2ClBuildProgress(double Percent, string Stage, string? Message = null);
 
 /// <summary>
 /// HD2CL 转换的重活：扫描模组、编译私有模型、打包并压缩归档。
@@ -35,8 +10,6 @@ public readonly record struct Hd2ClBuildProgress(double Percent, string Stage, s
 /// </summary>
 public static class Hd2ClArtifactBuilder
 {
-    private static readonly Regex PatchName = new("[0-9a-fA-F]{16}\\.patch_\\d+\\z", RegexOptions.Compiled);
-
     public static async Task<Hd2ClArtifactResult> BuildAsync(Hd2ClArtifactRequest request,
         IProgress<Hd2ClBuildProgress>? progress, CancellationToken token)
     {
@@ -194,17 +167,9 @@ public static class Hd2ClArtifactBuilder
         return folders;
     }
 
-    public static bool IsCompanionFile(string name)
-        => name.EndsWith(".rigbin", StringComparison.OrdinalIgnoreCase)
-           || name.EndsWith(".hd2phys", StringComparison.OrdinalIgnoreCase)
-           || name.EndsWith(".hd2shared", StringComparison.OrdinalIgnoreCase)
-           || name.EndsWith(".hd2pose", StringComparison.OrdinalIgnoreCase)
-           || name.EndsWith(".hd2morph", StringComparison.OrdinalIgnoreCase)
-           || name.EndsWith(".hd2preview", StringComparison.OrdinalIgnoreCase)
-           || name.EndsWith(".isolation.ini", StringComparison.OrdinalIgnoreCase)
-           || Path.GetFileName(name).Equals("mod_group.json", StringComparison.OrdinalIgnoreCase);
+    public static bool IsCompanionFile(string name) => Hd2ClFileNames.IsCompanionFile(name);
 
-    public static bool IsPatchFile(string name) => PatchName.IsMatch(Path.GetFileName(name));
+    public static bool IsPatchFile(string name) => Hd2ClFileNames.IsPatchFile(name);
 
     /// <summary>补丁本体与其 GPU/Stream 边车另有资源解析路径，不进入配套成员表。</summary>
     private static bool IsPatchMember(string name)

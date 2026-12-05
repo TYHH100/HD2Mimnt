@@ -4,6 +4,7 @@ using HD2Mimnt.Infrastructure.Analysis;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -299,7 +300,7 @@ public sealed class ModCompatibilityAnalyzerTests : IDisposable
         var repository = new Mock<IModRepository>();
         repository.Setup(repo => repo.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new[] { mod });
-        var mods = new ModService(repository.Object, Path.Combine(_root, "storage"));
+        var mods = new ModService(repository.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor());
         var service = new ModCompatibilityService(repository.Object, new ModCompatibilityAnalyzer(), mods);
         var reports = await service.CheckModsAsync([mod.Id, mod.Id]);
         Assert.Single(reports);
@@ -313,7 +314,7 @@ public sealed class ModCompatibilityAnalyzerTests : IDisposable
         var mod = new Mod { Id = Guid.NewGuid(), Path = _root, Hash = "old", ResourceTypeIds = [1] };
         var repository = new Mock<IModRepository>();
         repository.Setup(repo => repo.GetByIdAsync(mod.Id, It.IsAny<CancellationToken>())).ReturnsAsync(mod);
-        var mods = new ModService(repository.Object, Path.Combine(_root, "storage"));
+        var mods = new ModService(repository.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor());
         var notifications = 0;
         mods.ModsChanged += (_, _) => notifications++;
         var service = new ModCompatibilityService(repository.Object, new ModCompatibilityAnalyzer(), mods);

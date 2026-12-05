@@ -6,6 +6,8 @@ using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.ViewModels;
 
@@ -180,7 +182,7 @@ public sealed class ProfileViewModelTests : IDisposable
         _modRepository = new ModRepository(_dbContext);
         _profileRepository = new ProfileRepository(_dbContext);
         _profileService = new ProfileService(_profileRepository, _modRepository);
-        _modService = new ModService(_modRepository, _storageDirectory, profileService: _profileService);
+        _modService = new ModService(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor(), profileService: _profileService);
     }
 
     [Fact]
@@ -275,7 +277,7 @@ public sealed class ProfileViewModelTests : IDisposable
                  })
         {
             mod.BslRole = role;
-            mod.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+            mod.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
             await _modRepository.UpdateAsync(mod);
         }
         var profileId = await _profileService.CreateProfileAsync("Separator Profile");
@@ -369,7 +371,7 @@ public sealed class ProfileViewModelTests : IDisposable
         Assert.DoesNotContain(vm.ProfileRows, row => row.ModId == Guid.Empty);
 
         mod.BslRole = role;
-        mod.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        mod.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(mod);
         await vm.LoadProfilesCommand.ExecuteAsync(null);
 
@@ -385,11 +387,11 @@ public sealed class ProfileViewModelTests : IDisposable
         for (var index = 0; index < 4; index++) normal.Add(await AddModAsync($"Normal {index}"));
         var dependency = await AddModAsync("Dependency");
         dependency.BslRole = HD2Mimnt.Core.Enums.BslModRole.Dependency;
-        dependency.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        dependency.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(dependency);
         var loader = await AddModAsync("Loader");
         loader.BslRole = HD2Mimnt.Core.Enums.BslModRole.Loader;
-        loader.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        loader.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(loader);
         var profileId = await _profileService.CreateProfileAsync("Lua Boundary");
         await _profileService.SetActiveProfileAsync(profileId);
@@ -496,7 +498,7 @@ public sealed class ProfileViewModelTests : IDisposable
         for (var i = 0; i < 4; i++) mods.Add(await AddModAsync($"Normal {i}"));
         var loader = await AddModAsync("Loader");
         loader.BslRole = HD2Mimnt.Core.Enums.BslModRole.Loader;
-        loader.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        loader.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(loader);
         var profileId = await _profileService.CreateProfileAsync("用户分组");
         await _profileService.SetActiveProfileAsync(profileId);

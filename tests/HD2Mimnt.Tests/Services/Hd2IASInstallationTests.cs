@@ -7,6 +7,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Hd2IAS;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -25,7 +26,7 @@ public sealed partial class Hd2IASIntegrationTests
         _iasDatabases.Add(db); await db.InitializeDatabaseAsync();
         _iasProfiles = new ProfileRepository(db); _iasModRepository = new ModRepository(db); _iasRecords = new DeploymentRepository(db);
         _iasDeployment = new DeploymentService(_iasProfiles, _iasModRepository, _iasRecords, [new CopyDeploymentMethod()]);
-        _iasMods = new ModService(_iasModRepository, Path.Combine(_root, "library"), deploymentService: _iasDeployment,
+        _iasMods = new ModService(_iasModRepository, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor(), deploymentService: _iasDeployment,
             tempDirectory: Path.Combine(_root, "temp"));
         var storage = Path.Combine(_root, "managed"); var store = new Hd2IASDeploymentStore(storage, Path.Combine(_root, "update-cache"));
         return (new(new PackageManifestReader(), new RuntimeCompatibilityChecker(store), new TestCompiler(),

@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Text.Json;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
@@ -10,6 +10,9 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Interop;
 using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.Infrastructure.Storage;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Core.Analysis;
+using HD2Mimnt.Core.Storage;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -37,18 +40,18 @@ public sealed class OfflineInteropTests : IAsyncLifetime
         var store = new StorageLocationStore(Bootstrap);
         await store.SaveAsync(new(new StorageLocations(Path.Combine(_root, "relocated", "app"), Library,
             Path.Combine(_root, "cache"))));
-        _storage = new(store);
+        _storage = new(store, new StorageMigration(store));
         Directory.CreateDirectory(_storage.Current.AppDataPath);
         _db = new(_storage.Current.DatabasePath);
         await _db.InitializeDatabaseAsync();
         _mods = new(_db); _profiles = new(_db); _deployments = new(_db);
         _deploymentService = new(_profiles, _mods, _deployments, [new CopyDeploymentMethod()]);
-        _modService = new(_mods, Library, deploymentService: _deploymentService, tempDirectory: Path.Combine(_root, "temp"));
+        _modService = new(_mods, Library, new SharpCompressArchiveExtractor(), deploymentService: _deploymentService, tempDirectory: Path.Combine(_root, "temp"));
         _profileService = new(_profiles, _mods);
         _settings = new(new SettingsRepository(_storage.Current.DatabasePath), _storage.Current.AppDataPath);
         _backups = new(_storage.Current.AppDataPath, _db, _settings);
         _reader = new(_storage.Current.DatabasePath);
-        _interop = new(_reader, new(Bootstrap), _storage, _settings, _modService, _profileService,
+        _interop = new(_reader, new OfflineInteropPublisher(Bootstrap), _storage, _settings, _modService, _profileService,
             _deploymentService, _backups);
     }
 
@@ -256,7 +259,7 @@ public sealed class OfflineInteropTests : IAsyncLifetime
     public async Task Migration_MovingDefaultAppData_KeepsFixedInteropFilesAtBootstrap()
     {
         var store = new StorageLocationStore(Path.Combine(_root, "migration-bootstrap"));
-        var service = new StorageSettingsService(store);
+        var service = new StorageSettingsService(store, new StorageMigration(store));
         var path = Path.Combine(store.BootstrapPath, "interop", "v1", "runtime.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, "fixed-entry");

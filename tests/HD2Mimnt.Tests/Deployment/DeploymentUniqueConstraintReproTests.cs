@@ -1,9 +1,10 @@
-using HD2Mimnt.Application.Services;
+﻿using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Migration;
 
 namespace HD2Mimnt.Tests.Deployment;
 

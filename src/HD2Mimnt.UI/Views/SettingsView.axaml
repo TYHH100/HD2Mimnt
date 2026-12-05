@@ -106,15 +106,34 @@
             <fa:FASettingsExpanderItem>
               <StackPanel DataContext="{Binding NexusAccount}" x:DataType="vm:NexusModsAccountViewModel" Spacing="12">
                 <TextBlock x:Name="SettingsNexusAccountStatus" Text="{loc:LocalizedBinding Status}" TextWrapping="Wrap"/>
+                <Separator/>
+                <TextBlock Text="{loc:Loc Nexus.ApiKeySectionTitle}" Classes="section-title"/>
+                <TextBlock Text="{loc:Loc Nexus.ApiKeyHelp}" Classes="caption-text" TextWrapping="Wrap"/>
+                <Button x:Name="SettingsNexusOpenApiKeyPageButton" Command="{Binding OpenApiKeyPageCommand}"
+                        Content="{loc:Loc Nexus.ApiKeyApplyLink}" HorizontalAlignment="Left"/>
+                <TextBox x:Name="SettingsNexusApiKeyInput"
+                         Text="{Binding ApiKey, Mode=TwoWay}"
+                         IsEnabled="{Binding !IsSavingKey}"
+                         PasswordChar="●"
+                         PlaceholderText="{loc:Loc Nexus.ApiKeyPlaceholder}"/>
+                <WrapPanel>
+                  <Button x:Name="SettingsNexusApplyKeyButton" Command="{Binding ApplyApiKeyCommand}"
+                          Content="{loc:Loc UI.SaveAndApplyKey}" Classes="accent" Margin="0,0,8,8"/>
+                  <Button x:Name="SettingsNexusClearKeyButton" Command="{Binding ClearApiKeyCommand}"
+                          Content="{loc:Loc UI.ClearKey}" Margin="0,0,8,8"/>
+                </WrapPanel>
+                <TextBlock Text="{loc:LocalizedBinding Message}" TextWrapping="Wrap"/>
+                <TextBlock x:Name="NexusAccountTestingHint" Text="{loc:Loc Nexus.AuthRequiredHint}"
+                           IsVisible="{Binding !HasAuthentication}" Classes="caption-text" TextWrapping="Wrap"/>
+                <Separator/>
+                <TextBlock Text="{loc:Loc Nexus.OAuthSectionTitle}" Classes="section-title"/>
+                <TextBlock Text="{loc:Loc Nexus.OAuthSectionHelp}" Classes="caption-text" TextWrapping="Wrap"/>
                 <WrapPanel>
                   <Button x:Name="SettingsNexusLoginButton" Command="{Binding LoginCommand}" Content="{loc:Loc Nexus.Login}" Classes="accent" Margin="0,0,8,8"/>
                   <Button x:Name="SettingsNexusLogoutButton" Command="{Binding LogoutCommand}" Content="{loc:Loc Nexus.Logout}" Margin="0,0,8,8"/>
                   <Button x:Name="SettingsNexusCancelLoginButton" Command="{Binding CancelLoginCommand}" Content="{loc:Loc Common.Cancel}" IsVisible="{Binding IsBusy}" Margin="0,0,8,8"/>
                   <Button x:Name="SettingsNexusManageAuthorizationButton" Command="{Binding ManageAuthorizationCommand}" Content="{loc:Loc Nexus.ManageAuthorization}" Margin="0,0,8,8"/>
                 </WrapPanel>
-                <TextBlock Text="{loc:LocalizedBinding Message}" TextWrapping="Wrap"/>
-                <TextBlock x:Name="NexusAccountTestingHint" Text="{loc:Loc Nexus.AccountTestingHint}"
-                           IsVisible="{Binding !HasAuthentication}" Classes="caption-text" TextWrapping="Wrap"/>
                 <Separator/>
                 <TextBlock Text="Rate Limiting" Classes="section-title"/>
                 <TextBlock Text="{loc:Loc Nexus.QuotaHelp}" Classes="caption-text" TextWrapping="Wrap"/>

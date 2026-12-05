@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion;
 
@@ -607,6 +608,6 @@ internal static class IasValueObjectExtensions
 {
     public static void ClearAndAdd(this IasValue.Object value, IReadOnlyList<KeyValuePair<string, IasValue>> entries)
     {
-        value.Entries = entries;
+        value.ReplaceEntries(entries);
     }
 }

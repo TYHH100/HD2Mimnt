@@ -2,6 +2,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using Xunit;
 using Xunit.Abstractions;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.PerformanceTests;
 
@@ -102,7 +103,7 @@ public class CoreE2ETests
         };
         await env.PopulateProfilesAsync(new List<Profile> { profile });
 
-        var modService = new ModService(env.ModRepository, env.ModStoragePath, null);
+        var modService = new ModService(env.ModRepository, env.ModStoragePath, new SharpCompressArchiveExtractor(), null);
         var profileService = new ProfileService(env.ProfileRepository, env.ModRepository);
 
         // Add mod to profile
@@ -156,7 +157,7 @@ public class CoreE2ETests
 
         await env.PopulateProfilesAsync(new List<Profile> { profileA, profileB });
 
-        var modService = new ModService(env.ModRepository, env.ModStoragePath, null);
+        var modService = new ModService(env.ModRepository, env.ModStoragePath, new SharpCompressArchiveExtractor(), null);
         var profileService = new ProfileService(env.ProfileRepository, env.ModRepository);
 
         // Add mod to both profiles
@@ -281,7 +282,7 @@ public class CoreE2ETests
         };
         await env.PopulateProfilesAsync(new List<Profile> { profile });
 
-        var modService = new ModService(env.ModRepository, env.ModStoragePath, null);
+        var modService = new ModService(env.ModRepository, env.ModStoragePath, new SharpCompressArchiveExtractor(), null);
         var profileService = new ProfileService(env.ProfileRepository, env.ModRepository);
 
         // Empty library
@@ -321,7 +322,7 @@ public class CoreE2ETests
         };
         await env.PopulateProfilesAsync(new List<Profile> { profile });
 
-        var modService = new ModService(env.ModRepository, env.ModStoragePath, null);
+        var modService = new ModService(env.ModRepository, env.ModStoragePath, new SharpCompressArchiveExtractor(), null);
         var searchService = new SearchService(env.ModRepository, null);
         await searchService.BuildIndexAsync();
 

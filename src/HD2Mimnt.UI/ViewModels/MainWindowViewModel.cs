@@ -4,6 +4,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginSDK;
 using HD2Mimnt.UI.Localization;
 using HD2Mimnt.UI.Views;

@@ -21,9 +21,9 @@ public partial class ArchivePasswordsViewModel : ObservableObject
     [ObservableProperty] private string _defaultName = "";
     public bool Available => _service != null;
 
-    public ArchivePasswordsViewModel(SettingsService? settings)
+    public ArchivePasswordsViewModel(ArchivePasswordService? service)
     {
-        _service = settings == null ? null : new ArchivePasswordService(settings);
+        _service = service;
         Reload(selectDefault: true);
     }
 

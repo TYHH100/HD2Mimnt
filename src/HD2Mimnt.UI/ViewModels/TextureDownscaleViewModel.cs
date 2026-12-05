@@ -4,10 +4,9 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.ModelPreview;
-using HD2Mimnt.Infrastructure.Textures;
+using HD2Mimnt.Core.Textures;
 using HD2Mimnt.UI.Services;
 using TextureDownscaleService = HD2Mimnt.Application.Services.TextureDownscaleService;
-using TextureDownscaleResult = HD2Mimnt.Infrastructure.Textures.TextureDownscaleResult;
 
 namespace HD2Mimnt.UI.ViewModels;
 

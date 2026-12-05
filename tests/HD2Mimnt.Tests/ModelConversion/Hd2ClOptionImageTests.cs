@@ -1,5 +1,6 @@
 using HD2Mimnt.Infrastructure.ModelConversion;
 using Xunit;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Tests.ModelConversion;
 

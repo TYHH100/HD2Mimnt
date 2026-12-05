@@ -7,7 +7,7 @@ using HD2Mimnt.Core.Interfaces;
 namespace HD2Mimnt.Infrastructure.SoundFix;
 
 /// <summary>只读扫描库内文件；游戏 data 仅作为官方参考。</summary>
-public sealed class SoundFixInspector(IGameSoundBankReader references)
+public sealed class SoundFixInspector(IGameSoundBankReader references) : ISoundFixInspector
 {
     private sealed class Inspection : IDisposable
     {
@@ -29,9 +29,9 @@ public sealed class SoundFixInspector(IGameSoundBankReader references)
             return inspection.Report;
         }, token);
 
-    public Task<SoundFixTransaction> PrepareAsync(Mod mod, string gameDirectory, SoundFixModReport expected,
+    public async Task<ISoundFixTransaction> PrepareAsync(Mod mod, string gameDirectory, SoundFixModReport expected,
         string backupRoot, CancellationToken token = default)
-        => Task.Run(async () =>
+        => await Task.Run(async () =>
         {
             using var inspection = await InspectCoreAsync(mod, gameDirectory, token);
             if (!string.Equals(expected.ModPath, mod.Path, StringComparison.OrdinalIgnoreCase)

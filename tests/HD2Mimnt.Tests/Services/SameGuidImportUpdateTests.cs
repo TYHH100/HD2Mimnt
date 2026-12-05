@@ -2,6 +2,7 @@ using System.IO.Compression;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -23,7 +24,7 @@ public sealed class SameGuidImportUpdateTests : IDisposable
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _repository = new(_db);
         _settings = new(Path.Combine(_root, "settings"));
-        _mods = new(_repository, Library, settingsService: _settings, tempDirectory: Path.Combine(_root, "temp"));
+        _mods = new(_repository, Library, new SharpCompressArchiveExtractor(), settingsService: _settings, tempDirectory: Path.Combine(_root, "temp"));
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.Infrastructure.Downloads;
 using HD2Mimnt.Infrastructure.Platforms.NexusMods;
 using System.Text.Json;
@@ -10,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace HD2Mimnt.Infrastructure.Platforms;
 
 /// <summary>Nexus module entry point implementing the shared platform contract.</summary>
-public class NexusModsPlatformAdapter : BasePlatformAdapter, IModFileDownloadPlatform, IModProtocolDownloadPlatform, IModBrowsePlatform, IModDownloadAccessPlatform
+public class NexusModsPlatformAdapter : BasePlatformAdapter, IModFileDownloadPlatform, IModProtocolDownloadPlatform, IModBrowsePlatform, IModDownloadAccessPlatform, IApiKeyPlatform, INexusModsAuthPlatform
 {
     private readonly NexusModsApiClient _api;
     private readonly NexusModsFileService _files;

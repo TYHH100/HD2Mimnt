@@ -11,6 +11,7 @@ namespace HD2Mimnt.Infrastructure.AudioPreview;
 /// 句柄（legacy 布局）或归档会话（slim 布局），逐出时必须释放；缓存容量与旧管理器一致（16）。
 /// </summary>
 public sealed class GameAudioBaselineProvider(IGameUnitReferenceReader gameReader, ILogger<GameAudioBaselineProvider>? logger = null)
+    : IGameAudioBaselineProvider
 {
     private const int MaxCachedBaselines = 16;
 

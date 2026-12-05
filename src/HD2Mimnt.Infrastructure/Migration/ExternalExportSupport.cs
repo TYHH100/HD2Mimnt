@@ -7,6 +7,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Migration;
 using HD2Mimnt.Core.Services;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Infrastructure.Migration;
 
@@ -84,7 +85,7 @@ internal static class ExternalExportSupport
             IsLuaGroupCollapsed = source.IsLuaGroupCollapsed, LuaSeparatorColor = source.LuaSeparatorColor };
         if (reverse) normal.Reverse();
         mapped.Mods.AddRange(normal);
-        mapped.Mods.AddRange(source.Mods.Where(member => !Normal(member)).OrderBy(member => Analysis.LoaderRegistry.Current.PriorityRank(mods[member.SourceModId].Role)));
+        mapped.Mods.AddRange(source.Mods.Where(member => !Normal(member)).OrderBy(member => HD2Mimnt.Core.Analysis.LoaderRegistry.Current.PriorityRank(mods[member.SourceModId].Role)));
         var separators = source.Separators.OrderBy(separator => separator.Order).ToList();
         for (var i = 0; i < separators.Count; i++)
         {

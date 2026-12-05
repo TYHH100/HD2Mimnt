@@ -348,15 +348,6 @@
   <data name="UI.DeveloperTools" xml:space="preserve">
     <value>Developer tools</value>
   </data>
-  <data name="UI.NexusModsAPIKeyTesting" xml:space="preserve">
-    <value>Nexus Mods API key (testing)</value>
-  </data>
-  <data name="UI.TheKeyIsEncryptedInTheLocalDatabaseAndRestoredAtStartupClearingItAlsoD" xml:space="preserve">
-    <value>The key is encrypted in the local database and restored at startup. Clearing it also deletes the saved key.</value>
-  </data>
-  <data name="UI.PasteNexusModsAPIKey" xml:space="preserve">
-    <value>Paste Nexus Mods API key</value>
-  </data>
   <data name="UI.SaveAndApplyKey" xml:space="preserve">
     <value>Save and apply key</value>
   </data>
@@ -1326,7 +1317,7 @@ Deny: do not install this plugin</value>
     <value>Nexus Mods rejected this authorization. Use the same account to request a new “Mod manager download” link on the file page and try again.</value>
   </data>
   <data name="UI.TheServerRejectedAuthenticationReapplyAValidAPIKeyInToolsDeveloperTool" xml:space="preserve">
-    <value>The server rejected authentication. Reapply a valid API key in Tools → Developer tools and confirm it has not been revoked.</value>
+    <value>The server rejected the current authentication. Reapply a valid API key in Settings → Accounts, and confirm the key is still active and not revoked.</value>
   </data>
   <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
     <value>The download server rejected this link's authorization. Check updates again to obtain a new link.</value>
@@ -1827,7 +1818,7 @@ Clean up the previous deployment and deploy in profile order?</value>
     <value>Task “{0}” failed: {1}</value>
   </data>
   <data name="UI.CouldNotReadTheSavedNexusModsKeyEnterAndSaveItAgainInDeveloperTools" xml:space="preserve">
-    <value>Could not read the saved Nexus Mods key. Enter and save it again in Developer tools.</value>
+    <value>Could not read the saved Nexus Mods key. Enter and save it again in Settings → Accounts.</value>
   </data>
   <data name="UI.NexusModsAuthentication" xml:space="preserve">
     <value>Nexus Mods authentication</value>
@@ -3653,14 +3644,47 @@ Cache: {2}</value>
   <data name="Nexus.ManageAuthorization" xml:space="preserve">
     <value>Manage authorization</value>
   </data>
-  <data name="Nexus.KeyTestingHint" xml:space="preserve">
-    <value>Personal API keys are for development testing or personal use only. Public releases use the registered OAuth application. Applying a test key replaces the current login.</value>
+  <data name="Nexus.ApiKeySectionTitle" xml:space="preserve">
+    <value>Personal API key</value>
+  </data>
+  <data name="Nexus.ApiKeyHelp" xml:space="preserve">
+    <value>Get a personal API key on the Nexus Mods website and paste it here. The key is encrypted on this device only and never uploaded; the app does not bundle any key. Applying a key replaces the current Nexus account sign-in.</value>
+  </data>
+  <data name="Nexus.ApiKeyApplyLink" xml:space="preserve">
+    <value>Get a personal API key</value>
+  </data>
+  <data name="Nexus.ApiKeyPlaceholder" xml:space="preserve">
+    <value>Paste your Nexus Mods API key</value>
+  </data>
+  <data name="Nexus.ApiKeyApplied" xml:space="preserve">
+    <value>Personal API key saved and applied.</value>
+  </data>
+  <data name="Nexus.ApiKeyCleared" xml:space="preserve">
+    <value>Personal API key deleted from this device.</value>
+  </data>
+  <data name="Nexus.ApiKeyInvalid" xml:space="preserve">
+    <value>Enter a valid API key without line breaks or control characters.</value>
+  </data>
+  <data name="Nexus.ApiKeySaveFailed" xml:space="preserve">
+    <value>Could not save the key. The previous key is unchanged; please retry.</value>
+  </data>
+  <data name="Nexus.ApiKeyClearFailed" xml:space="preserve">
+    <value>Could not clear the key. The saved value remains; please retry.</value>
+  </data>
+  <data name="Nexus.OAuthSectionTitle" xml:space="preserve">
+    <value>Nexus Mods account sign-in (OAuth)</value>
+  </data>
+  <data name="Nexus.OAuthSectionHelp" xml:space="preserve">
+    <value>Optional. Requires an approved OAuth application Client ID; sign-in opens the system browser and stores tokens encrypted on this device.</value>
+  </data>
+  <data name="Nexus.AuthRequiredHint" xml:space="preserve">
+    <value>No Nexus Mods authentication is configured yet. Enter a personal API key above, or sign in with a Nexus Mods account below.</value>
   </data>
   <data name="Nexus.SignedIn" xml:space="preserve">
     <value>Logged in to Nexus Mods: {0}</value>
   </data>
   <data name="Nexus.UsingKey" xml:space="preserve">
-    <value>Using a personal API key for testing.</value>
+    <value>Using a personal API key.</value>
   </data>
   <data name="Nexus.SignedOut" xml:space="preserve">
     <value>Not logged in to Nexus Mods.</value>
@@ -3729,13 +3753,13 @@ Cache: {2}</value>
     <value>Nexus Mods login has changed. Please retry the operation.</value>
   </data>
   <data name="Nexus.LoginRequired" xml:space="preserve">
-    <value>Log in to Nexus Mods in Settings → Accounts, or apply a personal API key in Developer Tools for testing.</value>
+    <value>Sign in to Nexus Mods in Settings → Accounts, or enter a personal API key there first.</value>
   </data>
   <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>Could not read saved Nexus Mods credentials. Log in again in Settings → Accounts, or enter a personal key in Developer Tools.</value>
+    <value>Could not read the saved Nexus Mods credentials. Sign in again on the Accounts page in Settings, or re-enter your personal API key there.</value>
   </data>
   <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>The server rejected the current authentication. Log in again in Settings → Accounts; for personal key testing, apply a valid key in Developer Tools.</value>
+    <value>The server rejected the current authentication. Sign in to Nexus Mods again in Settings → Accounts, or reapply a valid personal API key there.</value>
   </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>The temporary link belongs to a different Nexus Mods account. Use the current account in the browser and get a new link, or log in again.</value>
@@ -3808,9 +3832,6 @@ Cache: {2}</value>
   </data>
   <data name="Nexus.PublicKeyRequestFailed" xml:space="preserve">
     <value>Could not request Nexus Mods signing keys (HTTP {0}). Please retry later.</value>
-  </data>
-  <data name="Nexus.AccountTestingHint" xml:space="preserve">
-    <value>For development testing only: open Tools → Developer tools, enter the Client ID issued by Nexus Mods under OAuth Client ID testing, select Save and apply Client ID, then return here to log in. Personal API key testing is also available under Nexus Mods API key testing in the same window.</value>
   </data>
   <data name="Settings.Entries.Title" xml:space="preserve"><value>Entry customization</value></data>
   <data name="Settings.Entries.Help" xml:space="preserve"><value>Choose which navigation entries, settings categories and tool categories to show. Save to apply. Settings and Entry customization always remain available. Hiding an entry does not disable its features.</value></data>

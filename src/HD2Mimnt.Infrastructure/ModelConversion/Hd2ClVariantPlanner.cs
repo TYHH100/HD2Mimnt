@@ -1,10 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion;
-
-/// <summary>合集模组中的一个可转换版本：显示名与参与扫描的组件目录（相对模组根）。</summary>
-public sealed record Hd2ClVariantPlan(string Id, string Name, IReadOnlyList<string> Folders);
 
 /// <summary>
 /// 按组件文件名里的 16 位资源编号把合集模组拆成多个版本：模型组件按补丁编号分组，
