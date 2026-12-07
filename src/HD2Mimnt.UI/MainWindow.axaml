@@ -202,5 +202,8 @@
       </Border>
     </Border>
   </Grid>
+  <!-- 功能引导：制作器拾取层与预览层，仅开发工具主动开启时可见；不占用内置教程入口。 -->
+  <controls:TutorialGuideOverlay x:Name="TutorialGuideOverlay" ZIndex="560"/>
+  <controls:TutorialPickerOverlay x:Name="TutorialPickerOverlay" ZIndex="600"/>
   </Grid>
 </Window>

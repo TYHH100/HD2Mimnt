@@ -104,6 +104,16 @@ dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-c
 
 参考：[Microsoft.Data.Sqlite 备份](https://learn.microsoft.com/dotnet/standard/data/sqlite/backup)、[SQLite WAL](https://www.sqlite.org/wal.html)、[Avalonia 文件夹选择器](https://docs.avaloniaui.net/docs/concepts/services/storage-provider)。
 
+### 数据盘繁忙与数据库 I/O
+
+- **连接级参数集中在一处**：`HD2MimntDbContext.OpenConnectionAsync` 一次往返设置 `busy_timeout=15000`、`foreign_keys=ON`、`temp_store=MEMORY`、`cache_size=-16000`、`mmap_size=67108864`，连接串 `DefaultTimeout=15`。不要在单个仓储里另设同名 PRAGMA，也不要退回 5 秒——磁盘排队时 5 秒会把瞬时抖动直接抛成 `SQLITE_BUSY`。
+- **不要每次写入都跑 DDL**：`SettingsRepository` 用 `PRAGMA user_version=1` 标记 schema 已就绪，之后每次保存只读标记。若退回成「每次 Open 执行 `journal_mode=WAL` + `CREATE TABLE IF NOT EXISTS`」，每次保存都会多开一次写事务、多抢一次写锁。标记缺失（新库、被整体替换的库）仍走完整初始化，所以恢复/重建后不会缺表。
+- **重试的边界**：`SqliteResilience.RunAsync` 只重试 5(BUSY)/6(LOCKED)/10(IOERR)/15(PROTOCOL)，最多 4 次、100~400ms 递增加抖动，其余错误立即抛出。它只包裹**自带事务、失败整体回滚**的写方法；跨多步且中途已产生外部副作用的流程不能整体重试。
+- **读路径下沉线程池有前提**：`Microsoft.Data.Sqlite` 的 async API 实际是同步执行，`ModRepository.GetAllAsync` 等已用 `Task.Run` 下沉，避免数据盘繁忙时卡住 UI 线程。这只对「同数据的写入都由调用方 await」的路径成立；带 fire-and-forget 写入的数据（配置文件选项 `ProfileModOptionsDialogViewModel.SaveState` → `PersistModOptionsAsync`）**不能下沉**，否则读会抢在写前面，`ProfileViewModelTests.OpenModOptions_WithSubOptions_*` 会失败。
+- **进度落库自适应**：`TaskService` 的正常间隔 200ms，单次提交超过 200ms 即退到 1s，磁盘饱和时减少自身 I/O 排队；不要改成更密的固定间隔。
+- **耐久性取向未变**：WAL 仍用默认 `synchronous=FULL`（每次提交 fsync）。改成 `NORMAL` 可显著降低写入延迟，但掉电/蓝屏会丢最近若干次提交，属于产品决策，未经用户确认不要改。
+- **用户侧最有效的手段仍是分盘**：数据库、日志、备份默认在 `%LOCALAPPDATA%\HD2Mimnt`，模组库与下载/解压缓存可经「设置 → 存储位置」分到别的物理盘。同盘时任何落盘都排在同一条队列后面，软件只能减少提交次数与让读走内存，无法绕过。
+
 ## 代码约定
 
 - 启用 nullable reference types 与 ImplicitUsings，目标框架 `net10.0`。

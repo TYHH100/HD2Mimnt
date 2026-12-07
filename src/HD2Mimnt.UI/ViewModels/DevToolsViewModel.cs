@@ -15,6 +15,10 @@ namespace HD2Mimnt.UI.ViewModels;
 public partial class DevToolsViewModel : ObservableObject
 {
     public AyakaModsAccountViewModel? AyakaAccount { get; init; }
+
+    /// <summary>由主窗口提供：打开功能引导制作器，开发工具窗口只负责入口展示。</summary>
+    public IRelayCommand? OpenTutorialMakerCommand { get; init; }
+
     public BrowseModsViewModel? BrowseMods { get; init; }
     private readonly TestDataService _testDataService;
     private readonly ProfileService _profileService;

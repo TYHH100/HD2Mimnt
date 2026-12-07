@@ -87,6 +87,8 @@ internal static class ShellAndUpdateRegistration
             sp.GetRequiredService<MmdSourceInfoPromptService>(),
             sp.GetRequiredService<ModBinarySearchViewModel>(),
             sp.GetRequiredService<PluginWebView2Environment>(),
-            sp.GetRequiredService<McpSupportViewModel>()));
+            sp.GetRequiredService<McpSupportViewModel>(),
+            sp.GetRequiredService<TutorialDefinitionService>(),
+            sp.GetRequiredService<TutorialGuideCoordinator>()));
     }
 }

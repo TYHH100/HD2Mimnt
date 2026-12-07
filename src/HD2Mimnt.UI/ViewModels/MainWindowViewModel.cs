@@ -50,6 +50,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private readonly IPluginService? _pluginService;
     private readonly PluginWebView2Environment? _pluginWebViewEnvironment;
     private readonly HellForgeSessionService? _hellForgeSessionService;
+    private readonly TutorialDefinitionService? _tutorialDefinitionService;
+    private readonly TutorialGuideCoordinator? _tutorialGuideCoordinator;
     private string? _pluginUiSignature;
     private Avalonia.Controls.Window? _ownerWindow;
 
@@ -212,8 +214,12 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         MmdSourceInfoPromptService? mmdSourceInfoPrompt = null,
         ModBinarySearchViewModel? modBinarySearchViewModel = null,
         PluginWebView2Environment? pluginWebViewEnvironment = null,
-        McpSupportViewModel? mcpSupportViewModel = null)
+        McpSupportViewModel? mcpSupportViewModel = null,
+        TutorialDefinitionService? tutorialDefinitionService = null,
+        TutorialGuideCoordinator? tutorialGuideCoordinator = null)
     {
+        _tutorialDefinitionService = tutorialDefinitionService;
+        _tutorialGuideCoordinator = tutorialGuideCoordinator;
         McpSupportViewModel = mcpSupportViewModel ?? new McpSupportViewModel(new McpSupportService(
             Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.Agent.exe"),
             Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
@@ -523,6 +529,21 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         SelectedTabIndex = PluginPageOffset + index;
         CurrentView = PluginPages[index];
         StatusBarText = PluginPages[index].Title;
+    }
+
+    /// <summary>
+    /// 引导预览切页：按固定页编号切换到目标页面，插件页按“固定页偏移 + 插件序号”换算。
+    /// 与用户点击导航走同一套命令，保留页面自身的进入逻辑。
+    /// </summary>
+    public void NavigateToTutorialPage(int pageIndex)
+    {
+        if (pageIndex >= PluginPageOffset)
+        {
+            NavigateToPluginPage(pageIndex - PluginPageOffset);
+            return;
+        }
+
+        NavigateToPage(pageIndex);
     }
 
     /// <summary>为功能菜单项创建浮窗界面；该菜单项没有浮窗时返回 null。</summary>
@@ -1262,6 +1283,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _taskCenterViewModel.StopAutoRefresh();
             await StopPlatformDownloadsAsync();
             await _taskService.CancelAllAndWaitAsync();
+            // 拖放排序是 fire-and-forget：给它一个有限落盘窗口，避免刚调完顺序就退出导致回滚。
+            await _profileViewModel.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(3));
             _shutdownStarted = true;
             await WaitForRefreshesAsync();
             return true;
@@ -1277,6 +1300,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _taskCenterViewModel.StopAutoRefresh();
             await StopPlatformDownloadsAsync();
             await _taskService.CancelAllAndWaitAsync();
+            // 拖放排序是 fire-and-forget：给它一个有限落盘窗口，避免刚调完顺序就退出导致回滚。
+            await _profileViewModel.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(3));
             _shutdownStarted = true;
             await WaitForRefreshesAsync();
         }
@@ -1397,11 +1422,32 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private void OpenDevTools()
     {
         var devToolsViewModel = new DevToolsViewModel(_testDataService, _profileService, _nexusModsTestService)
-        { AyakaAccount = _settingsViewModel.AyakaAccount, BrowseMods = BrowseModsViewModel };
+        {
+            AyakaAccount = _settingsViewModel.AyakaAccount,
+            BrowseMods = BrowseModsViewModel,
+            OpenTutorialMakerCommand = OpenTutorialMakerCommand
+        };
         var devToolsWindow = new DevToolsWindow
         {
             DataContext = devToolsViewModel
         };
         devToolsWindow.Show();
+    }
+
+    /// <summary>
+    /// 打开功能引导制作器：非模态并按主窗口归属，拾取/预览时制作器自行隐藏，
+    /// 让开发者直接在主界面上点选功能区域。
+    /// </summary>
+    [RelayCommand]
+    private void OpenTutorialMaker()
+    {
+        if (_ownerWindow == null || _tutorialDefinitionService == null || _tutorialGuideCoordinator == null)
+            return;
+
+        var viewModel = new TutorialMakerViewModel(_tutorialDefinitionService, _tutorialGuideCoordinator);
+        var window = new TutorialMakerWindow { DataContext = viewModel };
+        window.Closed += (_, _) => viewModel.Detach();
+        window.Show(_ownerWindow);
+        _ = viewModel.InitializeAsync();
     }
 }

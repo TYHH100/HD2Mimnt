@@ -5075,4 +5075,313 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="CpuScheduling.Restore" xml:space="preserve"><value>立即恢复</value></data>
   <data name="CpuScheduling.RestoreDone" xml:space="preserve"><value>已恢复原始调度。</value></data>
   <data name="CpuScheduling.RestoreFailed" xml:space="preserve"><value>无法恢复原始调度，请查看状态详情。</value></data>
+  <data name="TutorialMaker.Title" xml:space="preserve">
+    <value>功能引导制作器</value>
+  </data>
+  <data name="TutorialMaker.Subtitle" xml:space="preserve">
+    <value>在主界面上逐个拾取功能区域，填写作用与引导文案，按步骤编排、预览并保存为可复用的配置。</value>
+  </data>
+  <data name="TutorialMaker.New" xml:space="preserve">
+    <value>新建引导</value>
+  </data>
+  <data name="TutorialMaker.Save" xml:space="preserve">
+    <value>保存配置</value>
+  </data>
+  <data name="TutorialMaker.Preview" xml:space="preserve">
+    <value>预览引导</value>
+  </data>
+  <data name="TutorialMaker.StopPreview" xml:space="preserve">
+    <value>停止预览</value>
+  </data>
+  <data name="TutorialMaker.Import" xml:space="preserve">
+    <value>导入配置</value>
+  </data>
+  <data name="TutorialMaker.Export" xml:space="preserve">
+    <value>导出 JSON</value>
+  </data>
+  <data name="TutorialMaker.UnsavedHint" xml:space="preserve">
+    <value>有未保存的修改</value>
+  </data>
+  <data name="TutorialMaker.SavedSection" xml:space="preserve">
+    <value>已保存的引导</value>
+  </data>
+  <data name="TutorialMaker.StepsSuffix" xml:space="preserve">
+    <value>步</value>
+  </data>
+  <data name="TutorialMaker.LoadSelected" xml:space="preserve">
+    <value>打开选中</value>
+  </data>
+  <data name="TutorialMaker.DeleteSelected" xml:space="preserve">
+    <value>删除选中</value>
+  </data>
+  <data name="TutorialMaker.RefreshLibrary" xml:space="preserve">
+    <value>刷新列表</value>
+  </data>
+  <data name="TutorialMaker.LibraryPathLabel" xml:space="preserve">
+    <value>配置目录：</value>
+  </data>
+  <data name="TutorialMaker.StepsSection" xml:space="preserve">
+    <value>步骤</value>
+  </data>
+  <data name="TutorialMaker.MoveUp" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="TutorialMaker.MoveDown" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="TutorialMaker.DuplicateStep" xml:space="preserve">
+    <value>复制步骤</value>
+  </data>
+  <data name="TutorialMaker.RemoveStep" xml:space="preserve">
+    <value>删除步骤</value>
+  </data>
+  <data name="TutorialMaker.AddStep" xml:space="preserve">
+    <value>添加步骤</value>
+  </data>
+  <data name="TutorialMaker.DocumentSection" xml:space="preserve">
+    <value>教程信息</value>
+  </data>
+  <data name="TutorialMaker.DocumentHint" xml:space="preserve">
+    <value>标题与概述用于列表识别；正式文案到位后可整体替换，不必改动目标与顺序。</value>
+  </data>
+  <data name="TutorialMaker.FieldTitle" xml:space="preserve">
+    <value>教程标题</value>
+  </data>
+  <data name="TutorialMaker.TitlePlaceholder" xml:space="preserve">
+    <value>例如：模组库导入与部署</value>
+  </data>
+  <data name="TutorialMaker.FieldDescription" xml:space="preserve">
+    <value>概述</value>
+  </data>
+  <data name="TutorialMaker.DescriptionPlaceholder" xml:space="preserve">
+    <value>这份引导解决的场景</value>
+  </data>
+  <data name="TutorialMaker.FieldId" xml:space="preserve">
+    <value>配置标识</value>
+  </data>
+  <data name="TutorialMaker.FieldUpdated" xml:space="preserve">
+    <value>更新时间</value>
+  </data>
+  <data name="TutorialMaker.StepTextSection" xml:space="preserve">
+    <value>步骤文案</value>
+  </data>
+  <data name="TutorialMaker.EmptySelectionHint" xml:space="preserve">
+    <value>在左侧选中一个步骤后再编辑。</value>
+  </data>
+  <data name="TutorialMaker.FieldStepTitle" xml:space="preserve">
+    <value>标题</value>
+  </data>
+  <data name="TutorialMaker.StepTitlePlaceholder" xml:space="preserve">
+    <value>这一步要讲什么</value>
+  </data>
+  <data name="TutorialMaker.FieldStepBody" xml:space="preserve">
+    <value>作用与引导文案</value>
+  </data>
+  <data name="TutorialMaker.StepBodyPlaceholder" xml:space="preserve">
+    <value>说明该功能的作用，以及用户下一步该做什么</value>
+  </data>
+  <data name="TutorialMaker.TargetSection" xml:space="preserve">
+    <value>目标区域</value>
+  </data>
+  <data name="TutorialMaker.PickTarget" xml:space="preserve">
+    <value>拾取目标</value>
+  </data>
+  <data name="TutorialMaker.TargetHint" xml:space="preserve">
+    <value>制作器会自动隐藏：点击主界面上的任意元素即可选中，按住拖动可框选矩形区域；Esc 取消。</value>
+  </data>
+  <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
+    <value>方式：</value>
+  </data>
+  <data name="TutorialMaker.AnchorKeyLabel" xml:space="preserve">
+    <value>锚点键</value>
+  </data>
+  <data name="TutorialMaker.AnchorKeyPlaceholder" xml:space="preserve">
+    <value>例如 name:LibraryView 或 anchor:library.import</value>
+  </data>
+  <data name="TutorialMaker.ClearTarget" xml:space="preserve">
+    <value>清除目标</value>
+  </data>
+  <data name="TutorialMaker.PaddingLabel" xml:space="preserve">
+    <value>高亮外扩</value>
+  </data>
+  <data name="TutorialMaker.PlacementLabel" xml:space="preserve">
+    <value>说明卡片位置</value>
+  </data>
+  <data name="TutorialMaker.AdvanceOnClick" xml:space="preserve">
+    <value>点击目标区域进入下一步</value>
+  </data>
+  <data name="TutorialMaker.GuideSection" xml:space="preserve">
+    <value>制作流程</value>
+  </data>
+  <data name="TutorialMaker.GuideStep1" xml:space="preserve">
+    <value>1. 添加步骤，先在主界面点选要讲解的功能区域。</value>
+  </data>
+  <data name="TutorialMaker.GuideStep2" xml:space="preserve">
+    <value>2. 填写标题与作用文案，预览时按顺序展示。</value>
+  </data>
+  <data name="TutorialMaker.GuideStep3" xml:space="preserve">
+    <value>3. 用上移/下移调整顺序，预览确认高亮位置与卡片不互相遮挡。</value>
+  </data>
+  <data name="TutorialMaker.GuideStep4" xml:space="preserve">
+    <value>4. 保存到本地，或导出 JSON 交给插件与后续文案替换。</value>
+  </data>
+  <data name="TutorialMaker.EntryTitle" xml:space="preserve">
+    <value>功能引导制作器</value>
+  </data>
+  <data name="TutorialMaker.EntryHint" xml:space="preserve">
+    <value>直接在界面上拾取功能区域并编排引导步骤，产出的配置可导出复用。</value>
+  </data>
+  <data name="TutorialMaker.EntryAction" xml:space="preserve">
+    <value>打开引导制作器</value>
+  </data>
+  <data name="TutorialMaker.PickHint" xml:space="preserve">
+    <value>拾取模式：点击选择功能区域</value>
+  </data>
+  <data name="TutorialMaker.PickHintDetail" xml:space="preserve">
+    <value>单击选中控件；按住左键拖动可框选任意区域；滚轮可滚动页面；Esc 或右键取消。</value>
+  </data>
+  <data name="TutorialMaker.TargetUnavailable" xml:space="preserve">
+    <value>当前页面没有找到该步骤的目标控件，可能已被隐藏或改名；可以先跳过，或回到制作器重新拾取。</value>
+  </data>
+  <data name="TutorialMaker.NextStep" xml:space="preserve">
+    <value>下一步</value>
+  </data>
+  <data name="TutorialMaker.Finish" xml:space="preserve">
+    <value>完成引导</value>
+  </data>
+  <data name="TutorialMaker.ClosePreview" xml:space="preserve">
+    <value>关闭预览</value>
+  </data>
+  <data name="TutorialMaker.UntitledStep" xml:space="preserve">
+    <value>（未命名步骤）</value>
+  </data>
+  <data name="TutorialMaker.PageText" xml:space="preserve">
+    <value>页面 {0}</value>
+  </data>
+  <data name="TutorialMaker.PageUnspecified" xml:space="preserve">
+    <value>未记录页面</value>
+  </data>
+  <data name="TutorialMaker.TargetUnset" xml:space="preserve">
+    <value>尚未选择目标</value>
+  </data>
+  <data name="TutorialMaker.RegionSummary" xml:space="preserve">
+    <value>区域 x {0}% y {1}% · {2}%×{3}%</value>
+  </data>
+  <data name="TutorialMaker.DefaultTitle" xml:space="preserve">
+    <value>新功能引导</value>
+  </data>
+  <data name="TutorialMaker.Ready" xml:space="preserve">
+    <value>制作器已就绪：添加步骤后到主界面拾取目标。</value>
+  </data>
+  <data name="TutorialMaker.LibraryReadFailed" xml:space="preserve">
+    <value>读取配置列表失败：{0}</value>
+  </data>
+  <data name="TutorialMaker.NewCreated" xml:space="preserve">
+    <value>已新建空白引导配置。</value>
+  </data>
+  <data name="TutorialMaker.StepAdded" xml:space="preserve">
+    <value>已添加步骤，请拾取目标区域。</value>
+  </data>
+  <data name="TutorialMaker.StepRemoved" xml:space="preserve">
+    <value>已删除该步骤。</value>
+  </data>
+  <data name="TutorialMaker.StepDuplicated" xml:space="preserve">
+    <value>已复制该步骤。</value>
+  </data>
+  <data name="TutorialMaker.Picking" xml:space="preserve">
+    <value>请在主界面上点击或框选目标区域（Esc 取消）。</value>
+  </data>
+  <data name="TutorialMaker.PickCancelled" xml:space="preserve">
+    <value>已取消本次拾取。</value>
+  </data>
+  <data name="TutorialMaker.PickApplied" xml:space="preserve">
+    <value>已设置目标：{0}</value>
+  </data>
+  <data name="TutorialMaker.TargetCleared" xml:space="preserve">
+    <value>已清除该步骤的目标。</value>
+  </data>
+  <data name="TutorialMaker.NoSteps" xml:space="preserve">
+    <value>至少添加一个步骤才能预览。</value>
+  </data>
+  <data name="TutorialMaker.PreviewUnavailable" xml:space="preserve">
+    <value>无法开始预览：主窗口尚未就绪。</value>
+  </data>
+  <data name="TutorialMaker.PreviewRunning" xml:space="preserve">
+    <value>预览进行中，按 Esc 退出并回到制作器。</value>
+  </data>
+  <data name="TutorialMaker.PreviewEnded" xml:space="preserve">
+    <value>预览已结束，可以继续编辑。</value>
+  </data>
+  <data name="TutorialMaker.SavedTo" xml:space="preserve">
+    <value>已保存为 {0}</value>
+  </data>
+  <data name="TutorialMaker.SaveFailed" xml:space="preserve">
+    <value>保存配置失败：{0}</value>
+  </data>
+  <data name="TutorialMaker.Loaded" xml:space="preserve">
+    <value>已打开配置 {0}</value>
+  </data>
+  <data name="TutorialMaker.LoadFailed" xml:space="preserve">
+    <value>打开配置失败：{0}</value>
+  </data>
+  <data name="TutorialMaker.Deleted" xml:space="preserve">
+    <value>已删除配置 {0}</value>
+  </data>
+  <data name="TutorialMaker.DeleteFailed" xml:space="preserve">
+    <value>删除配置失败：{0}</value>
+  </data>
+  <data name="TutorialMaker.Imported" xml:space="preserve">
+    <value>已导入 {0} 个步骤。</value>
+  </data>
+  <data name="TutorialMaker.ImportFailed" xml:space="preserve">
+    <value>导入配置失败：{0}</value>
+  </data>
+  <data name="TutorialMaker.ExportDialogTitle" xml:space="preserve">
+    <value>导出引导配置</value>
+  </data>
+  <data name="TutorialMaker.ImportDialogTitle" xml:space="preserve">
+    <value>导入引导配置</value>
+  </data>
+  <data name="TutorialMaker.Exported" xml:space="preserve">
+    <value>已导出到 {0}</value>
+  </data>
+  <data name="TutorialMaker.ExportFailed" xml:space="preserve">
+    <value>导出配置失败：{0}</value>
+  </data>
+  <data name="TutorialMaker.ValidationFailed" xml:space="preserve">
+    <value>共 {0} 处问题，第 {1} 步：{2}</value>
+  </data>
+  <data name="TutorialMaker.Issue.EmptyTitle" xml:space="preserve">
+    <value>缺少标题</value>
+  </data>
+  <data name="TutorialMaker.Issue.EmptyBody" xml:space="preserve">
+    <value>缺少作用说明</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingTarget" xml:space="preserve">
+    <value>未选择目标区域</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidRegion" xml:space="preserve">
+    <value>区域范围无效</value>
+  </data>
+  <data name="TutorialMaker.Issue.DuplicateStepId" xml:space="preserve">
+    <value>步骤标识重复</value>
+  </data>
+  <data name="TutorialMaker.Issue.Unknown" xml:space="preserve">
+    <value>未知问题</value>
+  </data>
+  <data name="TutorialMaker.Placement.Auto" xml:space="preserve">
+    <value>自动</value>
+  </data>
+  <data name="TutorialMaker.Placement.Top" xml:space="preserve">
+    <value>上方</value>
+  </data>
+  <data name="TutorialMaker.Placement.Bottom" xml:space="preserve">
+    <value>下方</value>
+  </data>
+  <data name="TutorialMaker.Placement.Left" xml:space="preserve">
+    <value>左侧</value>
+  </data>
+  <data name="TutorialMaker.Placement.Right" xml:space="preserve">
+    <value>右侧</value>
+  </data>
 </root>

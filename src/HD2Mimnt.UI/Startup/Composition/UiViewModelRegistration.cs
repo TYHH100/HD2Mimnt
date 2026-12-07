@@ -2,6 +2,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Application.Services.AI;
 using HD2Mimnt.Application.Localization;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Tutorials;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.AudioPreview;
 using HD2Mimnt.Infrastructure.Data;
@@ -33,6 +34,12 @@ internal static class UiViewModelRegistration
 {
     public static void AddViewModels(this IServiceCollection services, AppComposition composition)
     {
+        // 功能引导配置：一人一份文件放在应用数据目录，制作器、预览与后续插件注入共用。
+        var tutorialsPath = Path.Combine(composition.AppDataPath, "Tutorials");
+        services.AddSingleton<ITutorialDefinitionStore>(_ => new TutorialDefinitionStore(tutorialsPath));
+        services.AddSingleton(sp => new TutorialDefinitionService(sp.GetRequiredService<ITutorialDefinitionStore>()));
+        services.AddSingleton<TutorialGuideCoordinator>();
+
         // UI 层 ViewModels
         services.AddTransient(sp => new LibraryViewModel(
             sp.GetRequiredService<ModService>(),

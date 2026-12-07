@@ -18,6 +18,7 @@
 | 离线模组库、配置与实际部署接口及旧版本保底 | [OFFLINE_MOD_INTERFACE.md](features/OFFLINE_MOD_INTERFACE.md) |
 | 插件 manifest、DLL / Lua / 混合编写、命令贡献、AI 代理与密钥安全边界 | [PLUGIN_DEVELOPMENT.md](features/PLUGIN_DEVELOPMENT.md) |
 | 图形化清单编辑与完整模组 7z／ZIP 导出（密码库界面已下线待重写） | [MOD_CREATION.md](features/MOD_CREATION.md) |
+| 功能引导制作器：界面拾取、步骤编排、预览、配置结构与导出复用 | [TUTORIAL_MAKER.md](features/TUTORIAL_MAKER.md) |
 | HD2IR 嵌套角色包、组件选项与部署接入 | [HD2IR_INTEGRATION.md](features/HD2IR_INTEGRATION.md) |
 | 散装文件夹 / 包裹压缩包的多模组合集与两级选项 | [MOD_COLLECTION_IMPORT.md](features/MOD_COLLECTION_IMPORT.md) |
 | Lua 加载器识别配置的字段说明与手动新增步骤 | 随应用分发：`src/HD2Mimnt.Infrastructure/Config/LoaderCatalog.md` |

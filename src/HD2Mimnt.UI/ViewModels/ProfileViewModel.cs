@@ -32,6 +32,34 @@ public partial class ProfileViewModel : ObservableObject
     private readonly IHd2ClVariantPrompt? _hd2ClVariantPrompt;
     private bool _hd2ClBusy;
 
+    // 拖放落点在视图层走 fire-and-forget：写入可能仍在飞行时用户就点了关闭。
+    // 关闭流程据此等一个有限窗口，否则本次排序会随进程退出被 SQLite 回滚。
+    private readonly object _layoutWriteGate = new();
+    private Task _pendingLayoutWrites = Task.CompletedTask;
+
+    /// <summary>登记一次视图层直接发起的布局写入（排序/分组），供关闭前等待。</summary>
+    public void TrackLayoutWrite(Task write)
+    {
+        lock (_layoutWriteGate) _pendingLayoutWrites = Task.WhenAll(_pendingLayoutWrites, ObserveAsync(write));
+    }
+
+    /// <summary>等待在飞的布局写入；超时即放行，宁可丢弃本次排序也不让退出卡在磁盘队列上。</summary>
+    public async Task WaitForLayoutWritesAsync(TimeSpan timeout)
+    {
+        Task pending;
+        lock (_layoutWriteGate) pending = _pendingLayoutWrites;
+        if (pending.IsCompleted) return;
+        try { await pending.WaitAsync(timeout); }
+        catch (TimeoutException) { }
+    }
+
+    private static async Task ObserveAsync(Task task)
+    {
+        // 失败已在写入方法内部提示过用户；关闭等待不应因历史失败再抛一次。
+        try { await task; }
+        catch (Exception) { }
+    }
+
     /// <summary>选中项里是否包含可转换的 HD2IAS 模组；批量转换按钮据此显示。</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BatchConvertToHd2ClCommand))]

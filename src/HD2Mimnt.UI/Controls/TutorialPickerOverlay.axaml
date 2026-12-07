@@ -1,0 +1,31 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:loc="using:HD2Mimnt.UI.Localization"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="HD2Mimnt.UI.Controls.TutorialPickerOverlay"
+             IsVisible="False" Focusable="True" ClipToBounds="True">
+  <!-- 背景几乎透明但仍参与命中测试：拾取期间整窗鼠标归拾取层，避免误触真实功能。 -->
+  <Grid Background="#01000000">
+    <Canvas x:Name="Layer" IsHitTestVisible="False">
+      <Border x:Name="HoverFrame" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2"
+              CornerRadius="4" IsVisible="False">
+        <Border Background="#18408CFF"/>
+      </Border>
+      <Border x:Name="HoverLabel" Background="{DynamicResource AccentBrush}" CornerRadius="4"
+              Padding="8,2" IsHitTestVisible="False" IsVisible="False">
+        <TextBlock x:Name="HoverText" FontSize="12" Foreground="White" TextTrimming="CharacterEllipsis"/>
+      </Border>
+      <Rectangle x:Name="SelectionBand" IsVisible="False" Fill="#2E408CFF"
+                 Stroke="{DynamicResource AccentBrush}" StrokeThickness="1" StrokeDashArray="4,3"/>
+      <!-- 提示条位置由代码按悬停目标动态避让，不能固定在顶部压住导航栏。 -->
+      <Border x:Name="HintCard" IsHitTestVisible="False"
+              Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}"
+              BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}"
+              Padding="14,8" BoxShadow="0 6 22 0 #40000000">
+        <StackPanel Spacing="4">
+          <TextBlock Text="{loc:Loc TutorialMaker.PickHint}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+          <TextBlock Text="{loc:Loc TutorialMaker.PickHintDetail}" Classes="caption-text" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Border>
+    </Canvas>
+  </Grid>
+</UserControl>

@@ -8,6 +8,7 @@ using HD2Mimnt.UI.ViewModels;
 using Moq;
 using HD2Mimnt.Infrastructure.Archive;
 using HD2Mimnt.Core.Analysis;
+using System.Diagnostics;
 
 namespace HD2Mimnt.Tests.ViewModels;
 
@@ -854,6 +855,59 @@ public sealed class ProfileViewModelTests : IDisposable
         vm.ModSearchText = string.Empty;
         Assert.Same(rows, vm.ProfileRows);
         Assert.Same(betaRow, vm.ProfileRows.Single(row => row.ModId == beta.Id));
+    }
+
+    [Fact]
+    public async Task WaitForLayoutWritesAsync_WithoutTrackedWrites_ReturnsImmediately()
+    {
+        var vm = CreateViewModel();
+        var started = Stopwatch.StartNew();
+        await vm.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(5));
+        // 没有在飞的写入时不得空等，否则每次正常关闭都会被拖住。
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(1), $"耗时 {started.Elapsed}");
+    }
+
+    [Fact]
+    public async Task WaitForLayoutWritesAsync_WaitsTrackedWriteToFinish()
+    {
+        var vm = CreateViewModel();
+        var write = new TaskCompletionSource();
+        vm.TrackLayoutWrite(write.Task);
+
+        var wait = vm.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(50);
+        Assert.False(wait.IsCompleted);
+
+        write.SetResult();
+        await wait;
+        Assert.True(wait.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task WaitForLayoutWritesAsync_TimesOutWithoutThrowing()
+    {
+        var vm = CreateViewModel();
+        var write = new TaskCompletionSource();
+        vm.TrackLayoutWrite(write.Task);
+
+        var started = Stopwatch.StartNew();
+        await vm.WaitForLayoutWritesAsync(TimeSpan.FromMilliseconds(100));
+        // 磁盘排队时写入可能远超上限：超时必须放行退出，不能让关闭挂住。
+        Assert.True(started.Elapsed >= TimeSpan.FromMilliseconds(80), $"耗时 {started.Elapsed}");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(3), $"耗时 {started.Elapsed}");
+        write.SetResult();
+    }
+
+    [Fact]
+    public async Task TrackLayoutWrite_FaultedWriteDoesNotFailShutdownWait()
+    {
+        var vm = CreateViewModel();
+        var write = new TaskCompletionSource();
+        vm.TrackLayoutWrite(write.Task);
+        write.SetException(new InvalidOperationException("write failed"));
+
+        // 写入失败已由调用方提示用户，关闭等待不应再抛异常阻断退出。
+        await vm.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(5));
     }
 
     private ProfileViewModel CreateViewModel(SettingsService? settings = null)

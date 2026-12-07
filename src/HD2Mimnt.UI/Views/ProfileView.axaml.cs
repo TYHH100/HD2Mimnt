@@ -316,7 +316,7 @@ public partial class ProfileView : UserControl
         ClearSortPreview();
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
-        _ = viewModel.MoveProfileAsync(profileId, targetIndex);
+        viewModel.TrackLayoutWrite(viewModel.MoveProfileAsync(profileId, targetIndex));
     }
 
     /// <summary>根据落点 Y 坐标换算插入位置（行中点之前算插入到该行前）。</summary>
@@ -554,7 +554,7 @@ public partial class ProfileView : UserControl
             {
                 var viewModel = DataContext as ProfileViewModel;
                 ClearSortPreview();
-                if (viewModel != null) _ = viewModel.DropModsIntoGroupAsync(group, groupMovingIds);
+                if (viewModel != null) viewModel.TrackLayoutWrite(viewModel.DropModsIntoGroupAsync(group, groupMovingIds));
                 e.Handled = true;
                 return;
             }
@@ -627,7 +627,7 @@ public partial class ProfileView : UserControl
 
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
-        _ = vm.MoveModsAsync(movingIds, anchor);
+        vm.TrackLayoutWrite(vm.MoveModsAsync(movingIds, anchor));
     }
 
     /// <summary>根据落点 Y 坐标换算卡片列表的插入位置，使用当前已实现容器的边界。</summary>

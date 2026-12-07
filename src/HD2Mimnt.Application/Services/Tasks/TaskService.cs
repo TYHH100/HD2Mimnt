@@ -1,6 +1,7 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -9,6 +10,11 @@ namespace HD2Mimnt.Application.Services;
 /// </summary>
 public class TaskService
 {
+    // 进度落库间隔：正常 200ms；写入本身超过这个阈值说明数据盘已饱和，退到 1s 减少自身 I/O 排队。
+    private static readonly TimeSpan ProgressWriteInterval = TimeSpan.FromMilliseconds(200);
+    private static readonly TimeSpan ProgressWriteIntervalUnderPressure = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ProgressWritePressureThreshold = TimeSpan.FromMilliseconds(200);
+
     private readonly ITaskRepository _taskRepository;
     private readonly IWorkerHostManager? _workerHostManager;
     private readonly ConcurrentDictionary<Guid, Task> _executions = new();
@@ -253,6 +259,7 @@ public class TaskService
                             TaskProgress? latest = null;
                             while (progressInbox.TryDequeue(out var item)) latest = item;
                             if (latest is null || Volatile.Read(ref progressClosed) != 0) break;
+                            var writeStarted = Stopwatch.GetTimestamp();
                             await stateGate.WaitAsync();
                             try
                             {
@@ -266,7 +273,9 @@ public class TaskService
                                 await _taskRepository.UpdateAsync(task, CancellationToken.None);
                             }
                             finally { stateGate.Release(); }
-                            await Task.Delay(200);
+                            // 单次提交耗时已经超过正常间隔，说明磁盘在排队：降低落库频率比继续抢 I/O 更划算。
+                            var slowWrite = Stopwatch.GetElapsedTime(writeStarted) > ProgressWritePressureThreshold;
+                            await Task.Delay(slowWrite ? ProgressWriteIntervalUnderPressure : ProgressWriteInterval);
                         }
                     }
                     catch
