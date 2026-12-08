@@ -173,6 +173,14 @@ public partial class ProfileView : UserControl
         if (sender is not Border { DataContext: ProfileModViewModel mod } card
             || DataContext is not ProfileViewModel vm) return;
 
+        // 演示行没有对应的模组文件与配置记录：右键菜单里的删除/移动/添加到其他配置都会落到不存在的目标上，
+        // 干脆不弹菜单，避免教程预览期间误操作真实数据。
+        if (mod.IsDemo)
+        {
+            e.Handled = true;
+            return;
+        }
+
         ShowModContextMenu(card, mod, vm);
         e.Handled = true;
     }
@@ -798,9 +806,10 @@ public partial class ProfileView : UserControl
         var vm = (ProfileViewModel)DataContext!;
         var slot = ComputeModInsertIndex(y);
         var expandedIds = vm.ExpandMovingRows(movingIds);
-        // 自身、多选中的卡片与仅用于显示的 Lua 分组标题都不是插入锚点，继续寻找下一个有效项。
+        // 自身、多选中的卡片、仅用于显示的 Lua 分组标题与演示行都不是插入锚点，继续寻找下一个有效项。
         while (slot < vm.ProfileRows.Count
             && (expandedIds.Contains(vm.ProfileRows[slot].ModId)
+                || vm.ProfileRows[slot].IsDemo
                 || vm.ProfileRows[slot] is { IsSeparator: true, IsUserSeparator: false })) slot++;
         return (slot, slot < vm.ProfileRows.Count ? vm.ProfileRows[slot].ModId : null);
     }

@@ -47,15 +47,17 @@
         <StaticResource x:Key="NavigationViewTopPaneBackground" ResourceKey="ChromeFillBrush"/>
         <StaticResource x:Key="NavigationViewContentBackground" ResourceKey="ContentFillBrush"/>
       </fa:FANavigationView.Resources>
+      <!-- 顶部导航是最常见的引导目标：显式登记锚点，拾取才能选中“模组库”这一项而不是整条导航。
+           锚点名稳定，页面顺序或可见性变化（设置项开关）都不会改变它。 -->
       <fa:FANavigationView.MenuItems>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Profiles}" IconSource="Folder" Tag="0" IsVisible="{Binding SettingsViewModel.ShowProfilesEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Library}" IconSource="Library" Tag="1" IsVisible="{Binding SettingsViewModel.ShowLibraryEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc Browse.Title}" IconSource="Globe" Tag="5" IsVisible="{Binding SettingsViewModel.ShowBrowseEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc Creator.Title}" IconSource="Edit" Tag="6" IsVisible="{Binding SettingsViewModel.ShowModCreationEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc HellForge.Title}" IconSource="Save" Tag="7" IsVisible="{Binding SettingsViewModel.ShowHellForgeEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Conflicts}" IconSource="Important" Tag="2" IsVisible="{Binding SettingsViewModel.ShowConflictsEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Tools}" IconSource="Repair" Tag="3" IsVisible="{Binding SettingsViewModel.ShowToolsEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc Settings.Title}" IconSource="Settings" Tag="4"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Profiles}" IconSource="Folder" Tag="0" controls:TutorialAnchor.Key="nav.profiles" IsVisible="{Binding SettingsViewModel.ShowProfilesEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Library}" IconSource="Library" Tag="1" controls:TutorialAnchor.Key="nav.library" IsVisible="{Binding SettingsViewModel.ShowLibraryEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc Browse.Title}" IconSource="Globe" Tag="5" controls:TutorialAnchor.Key="nav.browse" IsVisible="{Binding SettingsViewModel.ShowBrowseEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc Creator.Title}" IconSource="Edit" Tag="6" controls:TutorialAnchor.Key="nav.creator" IsVisible="{Binding SettingsViewModel.ShowModCreationEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc HellForge.Title}" IconSource="Save" Tag="7" controls:TutorialAnchor.Key="nav.hellforge" IsVisible="{Binding SettingsViewModel.ShowHellForgeEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Conflicts}" IconSource="Important" Tag="2" controls:TutorialAnchor.Key="nav.conflicts" IsVisible="{Binding SettingsViewModel.ShowConflictsEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Tools}" IconSource="Repair" Tag="3" controls:TutorialAnchor.Key="nav.tools" IsVisible="{Binding SettingsViewModel.ShowToolsEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc Settings.Title}" IconSource="Settings" Tag="4" controls:TutorialAnchor.Key="nav.settings"/>
       </fa:FANavigationView.MenuItems>
       <fa:FANavigationView.PaneFooter>
         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="12,0,16,0">

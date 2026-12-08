@@ -5189,6 +5189,78 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="TutorialMaker.TargetHint" xml:space="preserve">
     <value>製作器會自動隱藏：點擊主介面上的任意元素即可選取，按住拖曳可框選矩形區域；Esc 取消。</value>
   </data>
+  <data name="TutorialMaker.NoTarget" xml:space="preserve">
+    <value>無需目標區域（開場介紹）</value>
+  </data>
+  <data name="TutorialMaker.NoTargetHint" xml:space="preserve">
+    <value>此步驟不指向任何控制項：預覽時整窗遮罩、卡片置中、保持目前頁面不切頁，也不做高亮與挖洞。適合開場介紹、章節小結；預覽中拖曳卡片可改為自由定位。</value>
+  </data>
+  <data name="TutorialMaker.NoTargetSummary" xml:space="preserve">
+    <value>無需目標（開場介紹）</value>
+  </data>
+  <data name="TutorialMaker.DemoSection" xml:space="preserve">
+    <value>演示資料</value>
+  </data>
+  <data name="TutorialMaker.DemoHint" xml:space="preserve">
+    <value>預覽前先注入虛擬資料，讓依賴真實資料的頁面在資料庫為空時也能演示。「虛擬模組入列」會把範例模組直接放進清單，任何頁面都能用它演示；「虛擬模組詳情」「虛擬模型預覽」則開啟對應介面。資料隨教學儲存，只在預覽期間存在，結束即撤除、不寫入模組庫。</value>
+  </data>
+  <data name="TutorialMaker.Demo.None" xml:space="preserve">
+    <value>不使用（依真實資料）</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModDetail" xml:space="preserve">
+    <value>虛擬模組詳情</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModelPreview" xml:space="preserve">
+    <value>虛擬模型預覽</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModListed" xml:space="preserve">
+    <value>虛擬模組入列（清單可見）</value>
+  </data>
+  <data name="TutorialMaker.DemoOptional" xml:space="preserve">
+    <value>此場景可以留空：留空時使用內建範例模組。只有想改名稱、作者、標籤等欄位時才需要填 JSON。</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonLabel" xml:space="preserve">
+    <value>範例 JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonPlaceholder" xml:space="preserve">
+    <value>貼上演示資料 JSON（欄位：name、author、version、description、tags），或點「匯入 JSON」從檔案讀取。</value>
+  </data>
+  <data name="TutorialMaker.DemoImport" xml:space="preserve">
+    <value>匯入範例資料…</value>
+  </data>
+  <data name="TutorialMaker.DemoClear" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="TutorialMaker.DemoImportDialogTitle" xml:space="preserve">
+    <value>選擇範例資料 JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoImported" xml:space="preserve">
+    <value>範例資料已匯入，預覽時會先注入虛擬資料。</value>
+  </data>
+  <data name="TutorialMaker.DemoImportFailed" xml:space="preserve">
+    <value>讀取範例資料失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.DemoInvalidJson" xml:space="preserve">
+    <value>範例資料必須是一個 JSON 物件；請修正後再儲存或預覽。</value>
+  </data>
+  <data name="TutorialMaker.DemoCleared" xml:space="preserve">
+    <value>已清空範例資料。</value>
+  </data>
+  <data name="TutorialMaker.DemoBadge" xml:space="preserve">
+    <value>含演示資料</value>
+  </data>
+  <data name="TutorialMaker.DemoUnavailable" xml:space="preserve">
+    <value>此步驟的演示資料沒有注入成功（常見原因是缺少模型檔案等必填欄位），目前顯示的是真實資料。請檢查「演示資料」中的場景與 JSON 後重試。</value>
+  </data>
+  <data name="TutorialMaker.PickHintDemo" xml:space="preserve">
+    <value>已注入此步驟的演示資料：現在可以直接點選或框選虛擬內容。若目前頁面看不到它，按住 Ctrl 點頂部導覽切到它所在的頁面（一般點擊導覽只會選取導覽項本身）。</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingDemoData" xml:space="preserve">
+    <value>缺少演示資料</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidDemoData" xml:space="preserve">
+    <value>演示資料不是有效的 JSON 物件</value>
+  </data>
   <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
     <value>方式：</value>
   </data>
@@ -5238,7 +5310,7 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
     <value>拾取模式：點擊選擇功能區域</value>
   </data>
   <data name="TutorialMaker.PickHintDetail" xml:space="preserve">
-    <value>單擊選取控制項；按住左鍵拖曳可框選任意區域；滾輪可捲動頁面；Esc 或右鍵取消。</value>
+    <value>單擊選取控制項（清單裡的模組列、列內的開關也能單獨選取）；點頂部導覽可直接選取導覽項，按住 Ctrl 點導覽才是切頁（步驟會記在新頁面）；按住左鍵拖曳可框選任意區域；滾輪可捲動頁面；Esc 或右鍵取消。</value>
   </data>
   <data name="TutorialMaker.TargetUnavailable" xml:space="preserve">
     <value>目前頁面沒有找到該步驟的目標控制項，可能已被隱藏或改名；可以先跳過，或回到製作器重新拾取。</value>
@@ -5259,7 +5331,7 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
     <value>頁面 {0}</value>
   </data>
   <data name="TutorialMaker.PageUnspecified" xml:space="preserve">
-    <value>未記錄頁面</value>
+    <value>未記錄頁面（預覽不會切頁，重新拾取可記錄）</value>
   </data>
   <data name="TutorialMaker.TargetUnset" xml:space="preserve">
     <value>尚未選擇目標</value>
@@ -5383,5 +5455,107 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   </data>
   <data name="TutorialMaker.Placement.Right" xml:space="preserve">
     <value>右側</value>
+  </data>
+  <data name="TutorialMaker.Placement.Center" xml:space="preserve">
+    <value>居中</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopLeft" xml:space="preserve">
+    <value>左上</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopRight" xml:space="preserve">
+    <value>右上</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomLeft" xml:space="preserve">
+    <value>左下</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomRight" xml:space="preserve">
+    <value>右下</value>
+  </data>
+  <data name="TutorialMaker.Placement.Free" xml:space="preserve">
+    <value>自由（預覽中拖曳卡片）</value>
+  </data>
+  <data name="TutorialMaker.FreePlacementHint" xml:space="preserve">
+    <value>預覽時直接拖曳卡片到想要的位置，結束預覽後位置會隨步驟儲存。</value>
+  </data>
+  <data name="TutorialMaker.CardMoved" xml:space="preserve">
+    <value>已記錄卡片位置，該步驟改為自由定位。</value>
+  </data>
+  <data name="TutorialMaker.ActionSection" xml:space="preserve">
+    <value>操作演示（動畫）</value>
+  </data>
+  <data name="TutorialMaker.ActionHint" xml:space="preserve">
+    <value>預覽時用虛擬指標演示移動、點擊、拖曳與捲動；只是動畫，不會真的操作介面。</value>
+  </data>
+  <data name="TutorialMaker.ActionAdd" xml:space="preserve">
+    <value>新增動作</value>
+  </data>
+  <data name="TutorialMaker.ActionRemove" xml:space="preserve">
+    <value>移除動作</value>
+  </data>
+  <data name="TutorialMaker.ActionLoop" xml:space="preserve">
+    <value>循環播放</value>
+  </data>
+  <data name="TutorialMaker.ActionTargetLabel" xml:space="preserve">
+    <value>起點（留空＝步驟目標）</value>
+  </data>
+  <data name="TutorialMaker.ActionDestinationLabel" xml:space="preserve">
+    <value>拖曳終點</value>
+  </data>
+  <data name="TutorialMaker.ActionPick" xml:space="preserve">
+    <value>拾取</value>
+  </data>
+  <data name="TutorialMaker.Action.FollowStep" xml:space="preserve">
+    <value>跟隨步驟目標</value>
+  </data>
+  <data name="TutorialMaker.Action.DestinationUnset" xml:space="preserve">
+    <value>未指定終點，拖曳無法播放</value>
+  </data>
+  <data name="TutorialMaker.Action.Region" xml:space="preserve">
+    <value>框選區域</value>
+  </data>
+  <data name="TutorialMaker.ActionDuration" xml:space="preserve">
+    <value>時長</value>
+  </data>
+  <data name="TutorialMaker.Action.Move" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="TutorialMaker.Action.Click" xml:space="preserve">
+    <value>單擊</value>
+  </data>
+  <data name="TutorialMaker.Action.DoubleClick" xml:space="preserve">
+    <value>雙擊</value>
+  </data>
+  <data name="TutorialMaker.Action.Drag" xml:space="preserve">
+    <value>拖曳</value>
+  </data>
+  <data name="TutorialMaker.Action.Scroll" xml:space="preserve">
+    <value>捲動</value>
+  </data>
+  <data name="TutorialMaker.Action.Wait" xml:space="preserve">
+    <value>停頓</value>
+  </data>
+  <data name="TutorialMaker.ActionCount" xml:space="preserve">
+    <value>{0} 個動作</value>
+  </data>
+  <data name="TutorialMaker.ActionAdded" xml:space="preserve">
+    <value>已新增動作：{0}</value>
+  </data>
+  <data name="TutorialMaker.ActionRemoved" xml:space="preserve">
+    <value>已移除動作</value>
+  </data>
+  <data name="TutorialMaker.ActionPickApplied" xml:space="preserve">
+    <value>已把動作目標設為：{0}</value>
+  </data>
+  <data name="TutorialMaker.ActionEmptyHint" xml:space="preserve">
+    <value>還沒有動作：先選類型，再點「新增動作」。拖曳排序、切換開關這類操作都能演。</value>
+  </data>
+  <data name="TutorialMaker.Issue.IncompleteAction" xml:space="preserve">
+    <value>動作演示中的拖曳缺少終點</value>
+  </data>
+  <data name="TutorialMaker.ActionReplay" xml:space="preserve">
+    <value>重播演示</value>
+  </data>
+  <data name="TutorialMaker.ActionPickOtherPage" xml:space="preserve">
+    <value>動作目標在第 {0} 頁，而步驟在第 {1} 頁：預覽只播放目前頁，這段動作會被跳過。</value>
   </data>
 </root>

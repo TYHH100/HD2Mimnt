@@ -18,23 +18,51 @@
       <Border x:Name="TargetClickZone" Background="#01000000" IsHitTestVisible="True" IsVisible="False"
               Cursor="Hand"/>
 
+      <!-- 操作演示动画层：虚拟指针 + 点击波纹 / 拖动轨迹 / 滚动提示，纯展示不拦截输入。 -->
+      <Canvas x:Name="ActionLayer" IsHitTestVisible="False" IsVisible="False">
+        <Line x:Name="DragTrail" Stroke="{DynamicResource TutorialHighlightBrush}" StrokeThickness="2"
+              StrokeDashArray="5,3" IsVisible="False"/>
+        <Ellipse x:Name="ClickRipple" Width="24" Height="24" Stroke="{DynamicResource TutorialHighlightBrush}"
+                 StrokeThickness="2" IsVisible="False"/>
+        <Ellipse x:Name="PointerHalo" Width="26" Height="26" Opacity="0.28"
+                 Fill="{DynamicResource TutorialHighlightBrush}" IsVisible="False"/>
+        <Path x:Name="Pointer" Data="M0,0 L0,17 L4.6,12.9 L7.9,20.2 L11.2,18.7 L7.8,11.4 L13.6,11 Z"
+              Fill="White" Stroke="#CC000000" StrokeThickness="1" IsVisible="False"/>
+        <Border x:Name="ScrollBadge" Width="24" Height="30" CornerRadius="11"
+                Background="{DynamicResource TutorialHighlightBrush}" IsVisible="False">
+          <TextBlock Text="↕" Foreground="White" FontSize="14"
+                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Border>
+      </Canvas>
+
       <Border x:Name="Card" Classes="card" Width="360" Padding="18"
               Background="{DynamicResource Surface2Brush}"
               BorderBrush="{DynamicResource TutorialHighlightBrush}" BorderThickness="1"
               BoxShadow="0 8 28 0 #55000000" IsVisible="False">
         <StackPanel Spacing="12">
           <Grid ColumnDefinitions="*,Auto">
-            <TextBlock Text="{loc:Loc UI.FeatureTutorial}" Classes="caption-text" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <TextBlock Text="{loc:Loc UI.FeatureTutorial}" Classes="caption-text"/>
+              <!-- 演示数据徽标：提示当前界面含虚拟内容，并非真实库。 -->
+              <Border x:Name="DemoBadge" Background="{DynamicResource AccentBrush}" CornerRadius="999"
+                      Padding="7,1" IsVisible="False">
+                <TextBlock Text="{loc:Loc TutorialMaker.DemoBadge}" FontSize="11" Foreground="White"/>
+              </Border>
+            </StackPanel>
             <Button Grid.Column="1" Classes="icon-button" Click="OnCloseClick" ToolTip.Tip="{loc:Loc TutorialMaker.ClosePreview}">
               <controls:UtilityIcon Kind="Close"/>
             </Button>
           </Grid>
           <TextBlock x:Name="CardTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock x:Name="CardBody" TextWrapping="Wrap" LineHeight="21"/>
+          <TextBlock x:Name="DemoUnavailableHint" Text="{loc:Loc TutorialMaker.DemoUnavailable}"
+                     Classes="caption-text warning" TextWrapping="Wrap" IsVisible="False"/>
           <TextBlock x:Name="UnavailableHint" Text="{loc:Loc TutorialMaker.TargetUnavailable}"
                      Classes="caption-text" TextWrapping="Wrap" IsVisible="False"/>
           <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="8">
             <TextBlock x:Name="CardCounter" Classes="caption-text" VerticalAlignment="Center"/>
+            <Button x:Name="ReplayButton" Grid.Column="1" Content="{loc:Loc TutorialMaker.ActionReplay}"
+                    HorizontalAlignment="Left" IsVisible="False" Click="OnReplayActionClick"/>
             <Button x:Name="PreviousButton" Grid.Column="2" Content="{loc:Loc UI.Previous}" Click="OnPreviousClick"/>
             <Button x:Name="NextButton" Grid.Column="3" Content="{loc:Loc TutorialMaker.NextStep}"
                     Classes="accent" Click="OnNextClick"/>

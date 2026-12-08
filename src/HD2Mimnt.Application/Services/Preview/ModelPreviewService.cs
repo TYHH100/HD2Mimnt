@@ -46,24 +46,54 @@ public sealed class ModelPreviewService(IModRepository mods, IProfileRepository 
             var result = await reader.PreviewModelAsync(new DirectoryInfo(mod.Path), patches,
                 forceDecodeOversizedStreams, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var skeleton in result.Meshes.Select(mesh => mesh.Skinning?.Skeleton).OfType<ModelPreviewSkeleton>()
-                         .DistinctBy(skeleton => (skeleton.BonesId, skeleton.StateMachineId)))
-            {
-                var library = ModelPreviewModAnimationLibraryBuilder.TryBuild(result.PatchAnimationResources, skeleton.BonesId, skeleton.StateMachineId);
-                if (library is not null) result.AnimationLibraries.Add(library);
-            }
-            result.PatchAnimationResources.Clear();
+            BuildAnimationLibraries(result);
             return result;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// 按磁盘目录直接预览模型：不查模组库、不写任何记录，供教程演示数据使用。
+    /// 与 <see cref="LoadAsync"/> 走同一个读取器，区别只是 patch 只包含指定的模型文件。
+    /// </summary>
+    public async Task<ModelPreviewResult> LoadFromFolderAsync(string rootPath, string modelFilePath,
+        bool forceDecodeOversizedStreams = false, CancellationToken cancellationToken = default)
+    {
+        return await Task.Run(async () =>
+        {
+            var result = await reader.PreviewModelAsync(new DirectoryInfo(rootPath),
+                [new FileInfo(modelFilePath)], forceDecodeOversizedStreams, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            BuildAnimationLibraries(result);
+            return result;
+        }, cancellationToken);
+    }
+
+    private static void BuildAnimationLibraries(ModelPreviewResult result)
+    {
+        foreach (var skeleton in result.Meshes.Select(mesh => mesh.Skinning?.Skeleton).OfType<ModelPreviewSkeleton>()
+                     .DistinctBy(skeleton => (skeleton.BonesId, skeleton.StateMachineId)))
+        {
+            var library = ModelPreviewModAnimationLibraryBuilder.TryBuild(result.PatchAnimationResources, skeleton.BonesId, skeleton.StateMachineId);
+            if (library is not null) result.AnimationLibraries.Add(library);
+        }
+        result.PatchAnimationResources.Clear();
     }
 
     public async Task<IReadOnlyDictionary<ulong, TexturePreviewData>> LoadTexturesAsync(Guid modId,
         IReadOnlyList<TextureInspectionItem> textures, IReadOnlyCollection<ulong> textureIds,
         int maxDimension = 1024, CancellationToken cancellationToken = default)
     {
+        var mod = await GetModAsync(modId, cancellationToken);
+        return await LoadTexturesFromFolderAsync(mod.Path, textures, textureIds, maxDimension, cancellationToken);
+    }
+
+    /// <summary>按目录解码贴图：教程演示数据用，不依赖模组库记录。</summary>
+    public async Task<IReadOnlyDictionary<ulong, TexturePreviewData>> LoadTexturesFromFolderAsync(string rootPath,
+        IReadOnlyList<TextureInspectionItem> textures, IReadOnlyCollection<ulong> textureIds,
+        int maxDimension = 1024, CancellationToken cancellationToken = default)
+    {
         if (maxDimension is not (OriginalTextureResolution or 512 or 1024 or 2048))
             throw new ArgumentOutOfRangeException(nameof(maxDimension));
-        var mod = await GetModAsync(modId, cancellationToken);
         var index = ModelPreviewTextureIndex.Create(textures);
         var result = new Dictionary<ulong, TexturePreviewData>();
         var requested = new List<(ulong Id, TextureInspectionItem Texture, long Pixels)>();
@@ -91,7 +121,7 @@ public sealed class ModelPreviewService(IModRepository mods, IProfileRepository 
             TexturePreviewData? decoded;
             try
             {
-                decoded = await reader.PreviewTextureAsync(new DirectoryInfo(mod.Path), texture,
+                decoded = await reader.PreviewTextureAsync(new DirectoryInfo(rootPath), texture,
                     pixelBudget, cancellationToken);
             }
             catch (Exception error) when (error is not OperationCanceledException)

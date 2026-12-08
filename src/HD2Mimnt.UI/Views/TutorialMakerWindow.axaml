@@ -81,6 +81,8 @@
                   <StackPanel Spacing="2" Margin="0,2">
                     <TextBlock Text="{Binding ListLabel}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding TargetSummary}" Classes="caption-text" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding DemoSummary}" Classes="caption-text warning" IsVisible="{Binding HasDemo}"/>
+                    <TextBlock Text="{Binding ActionSummary}" Classes="caption-text" IsVisible="{Binding HasActions}"/>
                   </StackPanel>
                 </DataTemplate>
               </ListBox.ItemTemplate>
@@ -139,16 +141,22 @@
               <Grid ColumnDefinitions="*,Auto">
                 <TextBlock Text="{loc:Loc TutorialMaker.TargetSection}" Classes="section-title" VerticalAlignment="Center"/>
                 <Button Grid.Column="1" Content="{loc:Loc TutorialMaker.PickTarget}" Classes="accent"
-                        Command="{Binding PickTargetCommand}"/>
+                        IsEnabled="{Binding !IsTargetlessStep}" Command="{Binding PickTargetCommand}"/>
               </Grid>
-              <TextBlock Text="{loc:Loc TutorialMaker.TargetHint}" Classes="caption-text" TextWrapping="Wrap"/>
-              <Border Background="{DynamicResource Surface3Brush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,6">
+              <CheckBox Content="{loc:Loc TutorialMaker.NoTarget}"
+                        IsChecked="{Binding SelectedStep.NoTarget, Mode=TwoWay}"/>
+              <TextBlock Text="{loc:Loc TutorialMaker.NoTargetHint}" Classes="caption-text" TextWrapping="Wrap"
+                         IsVisible="{Binding IsTargetlessStep}"/>
+              <TextBlock Text="{loc:Loc TutorialMaker.TargetHint}" Classes="caption-text" TextWrapping="Wrap"
+                         IsVisible="{Binding !IsTargetlessStep}"/>
+              <Border Background="{DynamicResource Surface3Brush}" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10,6"
+                      IsVisible="{Binding !IsTargetlessStep}">
                 <StackPanel Spacing="2">
                   <TextBlock Text="{Binding SelectedStep.TargetSummary}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                   <TextBlock Text="{Binding SelectedStep.PageText}" Classes="caption-text"/>
                 </StackPanel>
               </Border>
-              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding !IsTargetlessStep}">
                 <StackPanel Spacing="4">
                   <TextBlock Text="{loc:Loc TutorialMaker.AnchorKeyLabel}" Classes="caption-text"/>
                   <TextBox Text="{Binding SelectedStep.AnchorKey, Mode=TwoWay}"
@@ -157,7 +165,7 @@
                 <Button Grid.Column="1" Content="{loc:Loc TutorialMaker.ClearTarget}" VerticalAlignment="Bottom"
                         Command="{Binding ClearTargetCommand}"/>
               </Grid>
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8" IsVisible="{Binding !IsTargetlessStep}">
                 <TextBlock Text="{loc:Loc TutorialMaker.PaddingLabel}" Classes="caption-text" VerticalAlignment="Center"/>
                 <Slider Grid.Column="1" Minimum="0" Maximum="48" TickFrequency="2" IsSnapToTickEnabled="True"
                         Value="{Binding SelectedStep.TargetPadding, Mode=TwoWay}"/>
@@ -173,8 +181,111 @@
                   </DataTemplate>
                 </ComboBox.ItemTemplate>
               </ComboBox>
+              <TextBlock Text="{loc:Loc TutorialMaker.FreePlacementHint}" Classes="caption-text" TextWrapping="Wrap"
+                         IsVisible="{Binding IsFreePlacementSelected}"/>
               <CheckBox Content="{loc:Loc TutorialMaker.AdvanceOnClick}"
+                        IsVisible="{Binding !IsTargetlessStep}"
                         IsChecked="{Binding SelectedStep.AdvanceOnTargetClick, Mode=TwoWay}"/>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card" IsEnabled="{Binding HasSelectedStep}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{loc:Loc TutorialMaker.ActionSection}" Classes="section-title"/>
+              <TextBlock Text="{loc:Loc TutorialMaker.ActionHint}" Classes="caption-text" TextWrapping="Wrap"/>
+              <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <ComboBox ItemsSource="{Binding ActionKindOptions}" SelectedItem="{Binding NewActionKindSelection, Mode=TwoWay}"
+                          HorizontalAlignment="Stretch">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:TutorialActionKindOption">
+                      <TextBlock Text="{Binding Label}"/>
+                    </DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <Button Grid.Column="1" Content="{loc:Loc TutorialMaker.ActionAdd}" Classes="accent"
+                        Command="{Binding AddActionCommand}"/>
+              </Grid>
+              <TextBlock Text="{loc:Loc TutorialMaker.ActionEmptyHint}" Classes="caption-text" TextWrapping="Wrap"
+                         IsVisible="{Binding !HasActions}"/>
+              <CheckBox Content="{loc:Loc TutorialMaker.ActionLoop}" IsChecked="{Binding SelectedStep.ActionLoop, Mode=TwoWay}"
+                        IsVisible="{Binding HasActions}"/>
+              <ItemsControl ItemsSource="{Binding SelectedStep.Actions}" IsVisible="{Binding HasActions}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TutorialActionItem">
+                    <Border Background="{DynamicResource Surface3Brush}"
+                            CornerRadius="{DynamicResource ControlCornerRadius}" Padding="10" Margin="0,0,0,6">
+                      <StackPanel Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="4">
+                          <TextBlock Text="{Binding KindLabel}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                          <Button Grid.Column="1" Content="↑" Classes="icon-button" ToolTip.Tip="{loc:Loc TutorialMaker.MoveUp}"
+                                  Command="{Binding $parent[Window].((vm:TutorialMakerViewModel)DataContext).MoveActionUpCommand}"
+                                  CommandParameter="{Binding}"/>
+                          <Button Grid.Column="2" Content="↓" Classes="icon-button" ToolTip.Tip="{loc:Loc TutorialMaker.MoveDown}"
+                                  Command="{Binding $parent[Window].((vm:TutorialMakerViewModel)DataContext).MoveActionDownCommand}"
+                                  CommandParameter="{Binding}"/>
+                          <Button Grid.Column="3" Content="✕" Classes="icon-button" ToolTip.Tip="{loc:Loc TutorialMaker.ActionRemove}"
+                                  Command="{Binding $parent[Window].((vm:TutorialMakerViewModel)DataContext).RemoveActionCommand}"
+                                  CommandParameter="{Binding}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                          <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc TutorialMaker.ActionTargetLabel}" Classes="caption-text"/>
+                            <TextBlock Text="{Binding SourceSummary}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <Button Grid.Column="1" Content="{loc:Loc TutorialMaker.ActionPick}" VerticalAlignment="Bottom"
+                                  Command="{Binding $parent[Window].((vm:TutorialMakerViewModel)DataContext).PickActionSourceCommand}"
+                                  CommandParameter="{Binding}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8" IsVisible="{Binding IsDrag}">
+                          <StackPanel Spacing="2">
+                            <TextBlock Text="{loc:Loc TutorialMaker.ActionDestinationLabel}" Classes="caption-text"/>
+                            <TextBlock Text="{Binding DestinationSummary}" TextWrapping="Wrap"/>
+                          </StackPanel>
+                          <Button Grid.Column="1" Content="{loc:Loc TutorialMaker.ActionPick}" VerticalAlignment="Bottom"
+                                  Command="{Binding $parent[Window].((vm:TutorialMakerViewModel)DataContext).PickActionDestinationCommand}"
+                                  CommandParameter="{Binding}"/>
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                          <TextBlock Text="{loc:Loc TutorialMaker.ActionDuration}" Classes="caption-text" VerticalAlignment="Center"/>
+                          <Slider Grid.Column="1" Minimum="200" Maximum="4000" TickFrequency="100" IsSnapToTickEnabled="True"
+                                  Value="{Binding DurationMs, Mode=TwoWay}"/>
+                          <TextBlock Grid.Column="2" Classes="caption-text" VerticalAlignment="Center"
+                                     Text="{Binding DurationMs, StringFormat='{}{0:0} ms'}"/>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+
+          <Border Classes="card">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{loc:Loc TutorialMaker.DemoSection}" Classes="section-title"/>
+              <TextBlock Text="{loc:Loc TutorialMaker.DemoHint}" Classes="caption-text" TextWrapping="Wrap"/>
+              <ComboBox ItemsSource="{Binding DemoKindOptions}" SelectedItem="{Binding DemoKindSelection, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" IsEnabled="{Binding HasSelectedStep}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:TutorialDemoKindOption">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <StackPanel Spacing="6" IsVisible="{Binding IsDemoSelected}">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                  <TextBlock Text="{loc:Loc TutorialMaker.DemoJsonLabel}" Classes="caption-text" VerticalAlignment="Center"/>
+                  <Button Grid.Column="1" Content="{loc:Loc TutorialMaker.DemoImport}" Click="OnImportDemoClick"/>
+                  <Button Grid.Column="2" Content="{loc:Loc TutorialMaker.DemoClear}" Click="OnClearDemoClick"/>
+                </Grid>
+                <TextBlock Text="{loc:Loc TutorialMaker.DemoOptional}" Classes="caption-text" TextWrapping="Wrap"
+                           IsVisible="{Binding IsDemoDataOptional}"/>
+                <TextBox Text="{Binding SelectedStep.DemoJson, Mode=TwoWay}" AcceptsReturn="True" Height="150"
+                         FontFamily="Consolas" TextWrapping="NoWrap"
+                         PlaceholderText="{loc:Loc TutorialMaker.DemoJsonPlaceholder}"/>
+                <TextBlock Text="{loc:Loc TutorialMaker.DemoInvalidJson}" Classes="caption-text warning"
+                           TextWrapping="Wrap" IsVisible="{Binding !SelectedStep.IsDemoJsonValid}"/>
+              </StackPanel>
             </StackPanel>
           </Border>
 

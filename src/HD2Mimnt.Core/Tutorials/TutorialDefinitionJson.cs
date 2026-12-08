@@ -11,7 +11,11 @@ public enum TutorialValidationCode
     EmptyBody,
     MissingTarget,
     InvalidRegion,
-    DuplicateStepId
+    DuplicateStepId,
+    MissingDemoData,
+    InvalidDemoData,
+    /// <summary>动作演示里的拖动没有终点（或步骤本身没有目标），预览时演不出来。</summary>
+    IncompleteAction
 }
 
 public sealed record TutorialValidationIssue(TutorialValidationCode Code, int StepIndex, string? StepTitle = null);
@@ -89,6 +93,19 @@ public static class TutorialDefinitionJson
                     : TutorialValidationCode.MissingTarget;
                 issues.Add(new TutorialValidationIssue(code, index, step.Title));
             }
+
+            if (step.Demo is { Kind: not TutorialDemoKind.None } demo && !demo.IsUsable)
+            {
+                // 不需要数据的场景（入列）缺 JSON 不算错；缺数据仍不可用只可能是内容不是对象。
+                var code = demo.Data == null && TutorialDemoKinds.RequiresData(demo.Kind)
+                    ? TutorialValidationCode.MissingDemoData
+                    : TutorialValidationCode.InvalidDemoData;
+                issues.Add(new TutorialValidationIssue(code, index, step.Title));
+            }
+
+            // 动作演示是可选内容，但配了一半（拖动缺终点）会在预览里静默消失，保存时就该提醒。
+            if (step.Actions.Any(action => !action.IsComplete(step)))
+                issues.Add(new TutorialValidationIssue(TutorialValidationCode.IncompleteAction, index, step.Title));
         }
 
         return new TutorialValidationResult(issues);

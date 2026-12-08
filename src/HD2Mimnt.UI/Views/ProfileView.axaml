@@ -280,8 +280,12 @@
                       <Border Classes="notice-chip" Classes.blinking="{Binding SourceInfo.ShowNoticeBlink}" IsVisible="{Binding SourceInfo.ShowUpdatedNoticeBadge}">
                         <TextBlock Classes="notice-chip-text" Text="{loc:Loc Library.Notice.Updated}"/>
                       </Border>
-                      <Border Classes="chip">
+                      <Border Classes="chip" IsVisible="{Binding !IsDemo}">
                         <TextBlock Text="{Binding PositionText}" FontSize="12" Classes="muted"/>
+                      </Border>
+                      <!-- 演示行没有保存位次，用徽标替代序号，避免与真实模组的 01 撞位。 -->
+                      <Border Classes="chip" IsVisible="{Binding IsDemo}">
+                        <TextBlock Text="{loc:Loc TutorialMaker.DemoBadge}" FontSize="12" Classes="accent-text"/>
                       </Border>
                       <Button Classes="chip"
                               IsVisible="{Binding SourceInfo.HasPlatformLink}" Command="{Binding SourceInfo.OpenSourcePageCommand}"
@@ -316,7 +320,7 @@
                       <TextBlock Text="{loc:Loc UI.Deployed}" FontSize="12" Foreground="{DynamicResource SuccessBrush}" VerticalAlignment="Center" IsVisible="{Binding IsDeployed}"/>
                       <TextBlock Text="{loc:Loc Shell.NotDeployed}" FontSize="12" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding !IsDeployed}"/>
                       <TextBlock Text="{loc:Loc UI.HasOptions}" FontSize="12" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding HasOptions}"/>
-                      <TextBlock Text="{loc:Loc UI.FixedPosition}" FontSize="12" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding !CanDrag}"/>
+                      <TextBlock Text="{loc:Loc UI.FixedPosition}" FontSize="12" Classes="muted" VerticalAlignment="Center" IsVisible="{Binding ShowsFixedPositionHint}"/>
                       <TextBlock x:Name="ProfileModGpuUsageLabel" Text="{loc:LocalizedBinding GpuUsage.Label}" FontSize="12" Classes="muted" Classes.gpu-usage-disabled="{Binding !Enabled}" VerticalAlignment="Center"
                                  IsVisible="{Binding GpuUsageVisible}">
                         <ToolTip.Tip><TextBlock Text="{loc:LocalizedBinding GpuUsage.Tooltip}" MaxWidth="440" TextWrapping="Wrap"/></ToolTip.Tip>
@@ -329,6 +333,7 @@
                             CommandParameter="{Binding}" ToolTip.Tip="{loc:Loc UI.ModOptionsDeploymentIncludesSelectedOptions}">
                       <controls:UtilityIcon Kind="MultiSelect"/>
                     </Button>
+                    <!-- 演示行与真实模组共用同一套操作区：启停只改内存，移除只撤掉演示卡片。 -->
                     <ToggleSwitch Grid.Column="3" Grid.RowSpan="2" IsChecked="{Binding Enabled, Mode=OneWay}"
                                   Command="{Binding $parent[UserControl].((vm:ProfileViewModel)DataContext).ToggleModEnabledCommand}"
                                   CommandParameter="{Binding}" OnContent="" OffContent=""

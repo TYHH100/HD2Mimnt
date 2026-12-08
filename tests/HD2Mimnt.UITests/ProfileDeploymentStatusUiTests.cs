@@ -5,6 +5,7 @@ using Avalonia.VisualTree;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.UI;
 using HD2Mimnt.UI.Localization;
+using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -13,6 +14,47 @@ namespace HD2Mimnt.UITests;
 
 public sealed partial class FluentAvaloniaUiTests
 {
+    /// <summary>
+    /// 教程预览注入的演示模组卡要和真实模组长得一样：选项按钮、“含选项”、启停开关、移除按钮都在，
+    /// 否则作者停在这一页演示时，卡片看起来像残废的（早先版本把三项都隐藏了）。
+    /// </summary>
+    [AvaloniaFact]
+    public async Task DemoProfileRow_ShouldRenderSameCardActionsAsRealMods()
+    {
+        await using var scope = await UiScope.CreateAsync(seedMods: true);
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync();
+        var vm = main.ProfileViewModel;
+
+        vm.AddDemoMod(TutorialDemoModFactory.Create(default));
+        var demo = vm.ProfileRows.First(row => row.IsDemo);
+
+        var window = new Window { Content = new ProfileView { DataContext = vm }, Width = 1200, Height = 950 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            var card = window.GetVisualDescendants().OfType<Border>().Single(border =>
+                border.Classes.Contains("mod-card") && ReferenceEquals(border.DataContext, demo));
+
+            Assert.Contains(
+                card.GetVisualDescendants().OfType<ToggleSwitch>(),
+                toggle => toggle.IsEffectivelyVisible);
+
+            var visibleButtons = card.GetVisualDescendants().OfType<Button>()
+                .Where(button => button.IsEffectivelyVisible).ToList();
+            Assert.Contains(visibleButtons, button => ReferenceEquals(button.Command, vm.OpenModOptionsCommand));
+            Assert.Contains(visibleButtons, button => ReferenceEquals(button.Command, vm.RemoveModFromProfileCommand));
+
+            Assert.Contains(
+                card.GetVisualDescendants().OfType<TextBlock>().Where(text => text.IsEffectivelyVisible),
+                text => text.Text == UiLocalization.Current["UI.HasOptions"]);
+        }
+        finally { window.Close(); }
+    }
+
     [AvaloniaFact]
     public async Task ProfileDeploymentStatus_ShouldBeIndependentOfEnabledStateAndClearAfterCleanup()
     {

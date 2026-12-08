@@ -5189,6 +5189,78 @@ Resources read: {3}</value>
   <data name="TutorialMaker.TargetHint" xml:space="preserve">
     <value>The maker hides itself: click any element of the app, or drag to frame a rectangle. Esc cancels.</value>
   </data>
+  <data name="TutorialMaker.NoTarget" xml:space="preserve">
+    <value>No target area (intro step)</value>
+  </data>
+  <data name="TutorialMaker.NoTargetHint" xml:space="preserve">
+    <value>This step points at nothing: the whole window is dimmed, the card sits centered and the current page is kept (no page switch), with no highlight or cut-out. Use it for opening intros and chapter summaries; drag the card during preview to switch to free placement.</value>
+  </data>
+  <data name="TutorialMaker.NoTargetSummary" xml:space="preserve">
+    <value>No target (intro step)</value>
+  </data>
+  <data name="TutorialMaker.DemoSection" xml:space="preserve">
+    <value>Demo data</value>
+  </data>
+  <data name="TutorialMaker.DemoHint" xml:space="preserve">
+    <value>Preview can inject virtual data first, so pages that need real data still work with an empty library. "Sample mod added to the library" puts the sample mod straight into the list, usable from any page; the detail and model-preview scenes open their own surfaces. The data is saved with the tutorial, exists only during preview, and is removed without touching the real library.</value>
+  </data>
+  <data name="TutorialMaker.Demo.None" xml:space="preserve">
+    <value>None (use real data)</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModDetail" xml:space="preserve">
+    <value>Virtual mod detail</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModelPreview" xml:space="preserve">
+    <value>Virtual model preview</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModListed" xml:space="preserve">
+    <value>Sample mod added to the library</value>
+  </data>
+  <data name="TutorialMaker.DemoOptional" xml:space="preserve">
+    <value>This scene can run without JSON: leaving it empty uses the built-in sample mod. Fill it in only if you want to override fields such as name, author or tags.</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonLabel" xml:space="preserve">
+    <value>Sample JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonPlaceholder" xml:space="preserve">
+    <value>Paste demo JSON (fields: name, author, version, description, tags), or use Import JSON to load a file.</value>
+  </data>
+  <data name="TutorialMaker.DemoImport" xml:space="preserve">
+    <value>Import sample…</value>
+  </data>
+  <data name="TutorialMaker.DemoClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="TutorialMaker.DemoImportDialogTitle" xml:space="preserve">
+    <value>Choose sample data JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoImported" xml:space="preserve">
+    <value>Sample data imported; preview will inject the virtual data first.</value>
+  </data>
+  <data name="TutorialMaker.DemoImportFailed" xml:space="preserve">
+    <value>Could not read the sample data: {0}</value>
+  </data>
+  <data name="TutorialMaker.DemoInvalidJson" xml:space="preserve">
+    <value>Sample data must be a JSON object; fix it before saving or previewing.</value>
+  </data>
+  <data name="TutorialMaker.DemoCleared" xml:space="preserve">
+    <value>Sample data cleared.</value>
+  </data>
+  <data name="TutorialMaker.DemoBadge" xml:space="preserve">
+    <value>Demo data</value>
+  </data>
+  <data name="TutorialMaker.DemoUnavailable" xml:space="preserve">
+    <value>The demo data for this step could not be injected (often a missing required field such as a model file), so real data is shown. Check the scene and JSON under "Demo data" and try again.</value>
+  </data>
+  <data name="TutorialMaker.PickHintDemo" xml:space="preserve">
+    <value>The demo data for this step is injected: you can click or drag over the virtual content now. If it is not on the current page, hold Ctrl and click the top navigation to switch there (a plain click only selects the nav item itself).</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingDemoData" xml:space="preserve">
+    <value>demo data is missing</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidDemoData" xml:space="preserve">
+    <value>demo data is not a valid JSON object</value>
+  </data>
   <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
     <value>Mode:</value>
   </data>
@@ -5238,7 +5310,7 @@ Resources read: {3}</value>
     <value>Picking: click a feature area to select it</value>
   </data>
   <data name="TutorialMaker.PickHintDetail" xml:space="preserve">
-    <value>Click a control; drag with the left button to frame an area; the wheel scrolls the page; Esc or right-click cancels.</value>
+    <value>Click a control to select it (mod rows in a list and the switches inside them can be selected on their own); clicking the top navigation selects the nav item itself, hold Ctrl to switch pages instead (the step records the new page); drag with the left button to frame an area; the wheel scrolls the page; Esc or right-click cancels.</value>
   </data>
   <data name="TutorialMaker.TargetUnavailable" xml:space="preserve">
     <value>The target for this step is not on the current page; it may be hidden or renamed. Skip it, or pick the target again.</value>
@@ -5259,7 +5331,7 @@ Resources read: {3}</value>
     <value>Page {0}</value>
   </data>
   <data name="TutorialMaker.PageUnspecified" xml:space="preserve">
-    <value>Page not recorded</value>
+    <value>Page not recorded (preview will not switch pages)</value>
   </data>
   <data name="TutorialMaker.TargetUnset" xml:space="preserve">
     <value>No target yet</value>
@@ -5383,5 +5455,107 @@ Resources read: {3}</value>
   </data>
   <data name="TutorialMaker.Placement.Right" xml:space="preserve">
     <value>Right</value>
+  </data>
+  <data name="TutorialMaker.Placement.Center" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopLeft" xml:space="preserve">
+    <value>Top left</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopRight" xml:space="preserve">
+    <value>Top right</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomLeft" xml:space="preserve">
+    <value>Bottom left</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomRight" xml:space="preserve">
+    <value>Bottom right</value>
+  </data>
+  <data name="TutorialMaker.Placement.Free" xml:space="preserve">
+    <value>Free (drag in preview)</value>
+  </data>
+  <data name="TutorialMaker.FreePlacementHint" xml:space="preserve">
+    <value>Preview and drag the card anywhere you want; the position is saved with this step.</value>
+  </data>
+  <data name="TutorialMaker.CardMoved" xml:space="preserve">
+    <value>Card position saved; this step now uses free placement.</value>
+  </data>
+  <data name="TutorialMaker.ActionSection" xml:space="preserve">
+    <value>Action demo (animation)</value>
+  </data>
+  <data name="TutorialMaker.ActionHint" xml:space="preserve">
+    <value>Preview shows a virtual pointer doing the move, click, drag or scroll; it is only an animation and never operates the real controls.</value>
+  </data>
+  <data name="TutorialMaker.ActionAdd" xml:space="preserve">
+    <value>Add action</value>
+  </data>
+  <data name="TutorialMaker.ActionRemove" xml:space="preserve">
+    <value>Remove action</value>
+  </data>
+  <data name="TutorialMaker.ActionLoop" xml:space="preserve">
+    <value>Loop playback</value>
+  </data>
+  <data name="TutorialMaker.ActionTargetLabel" xml:space="preserve">
+    <value>Start (empty = step target)</value>
+  </data>
+  <data name="TutorialMaker.ActionDestinationLabel" xml:space="preserve">
+    <value>Drag destination</value>
+  </data>
+  <data name="TutorialMaker.ActionPick" xml:space="preserve">
+    <value>Pick</value>
+  </data>
+  <data name="TutorialMaker.Action.FollowStep" xml:space="preserve">
+    <value>Follows the step target</value>
+  </data>
+  <data name="TutorialMaker.Action.DestinationUnset" xml:space="preserve">
+    <value>No destination, drag cannot play</value>
+  </data>
+  <data name="TutorialMaker.Action.Region" xml:space="preserve">
+    <value>Framed area</value>
+  </data>
+  <data name="TutorialMaker.ActionDuration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="TutorialMaker.Action.Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="TutorialMaker.Action.Click" xml:space="preserve">
+    <value>Click</value>
+  </data>
+  <data name="TutorialMaker.Action.DoubleClick" xml:space="preserve">
+    <value>Double click</value>
+  </data>
+  <data name="TutorialMaker.Action.Drag" xml:space="preserve">
+    <value>Drag</value>
+  </data>
+  <data name="TutorialMaker.Action.Scroll" xml:space="preserve">
+    <value>Scroll</value>
+  </data>
+  <data name="TutorialMaker.Action.Wait" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="TutorialMaker.ActionCount" xml:space="preserve">
+    <value>{0} action(s)</value>
+  </data>
+  <data name="TutorialMaker.ActionAdded" xml:space="preserve">
+    <value>Action added: {0}</value>
+  </data>
+  <data name="TutorialMaker.ActionRemoved" xml:space="preserve">
+    <value>Action removed</value>
+  </data>
+  <data name="TutorialMaker.ActionPickApplied" xml:space="preserve">
+    <value>Action target set to: {0}</value>
+  </data>
+  <data name="TutorialMaker.ActionEmptyHint" xml:space="preserve">
+    <value>No actions yet: pick a type, then Add action. Drag-and-drop, toggles and other operations can all be demonstrated.</value>
+  </data>
+  <data name="TutorialMaker.Issue.IncompleteAction" xml:space="preserve">
+    <value>A drag action is missing its destination</value>
+  </data>
+  <data name="TutorialMaker.ActionReplay" xml:space="preserve">
+    <value>Replay demo</value>
+  </data>
+  <data name="TutorialMaker.ActionPickOtherPage" xml:space="preserve">
+    <value>The action target is on page {0} while the step is on page {1}: preview plays only the current page, so this action will be skipped.</value>
   </data>
 </root>

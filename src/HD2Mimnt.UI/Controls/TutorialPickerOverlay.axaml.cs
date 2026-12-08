@@ -25,6 +25,8 @@ public partial class TutorialPickerOverlay : UserControl
     private Point? _pressOrigin;
     private bool _dragging;
     private Control? _hoverControl;
+    /// <summary>指针下的原始命中元素：导航项等没有语义名称的容器只能靠它识别。</summary>
+    private Control? _hoverHit;
     private string? _hoverKey;
     private ScrollViewer? _scrollHost;
     private int? _pageIndex;
@@ -53,13 +55,38 @@ public partial class TutorialPickerOverlay : UserControl
 
     public event EventHandler? Cancelled;
 
-    /// <summary>进入拾取状态；<paramref name="pageIndex"/> 记录当前页面，供预览前先切页。</summary>
+    /// <summary>
+    /// 实时读取当前页面编号。拾取期间用户可能切页（点导航或被宿主切走），
+    /// 只用 <see cref="Begin"/> 记下的页号会让步骤页与真实目标所在页错位，预览也就不切页。
+    /// </summary>
+    public Func<int?>? PageIndexProvider { get; set; }
+
+    /// <summary>
+    /// 命中导航项时交给宿主切页并返回 true。拾取层盖住整个窗口，导航点击本来会被吞掉，
+    /// 用户在拾取过程中就无法换页；放行导航相当于给拾取补一个“先切页、再选元素”的入口。
+    /// </summary>
+    public Func<Control, bool>? TryNavigate { get; set; }
+
+    /// <summary>本次拾取是否已注入演示数据：提示条上说明看到的是虚拟内容，可直接点选/框选。</summary>
+    public bool ShowDemoHint
+    {
+        get => DemoHint.IsVisible;
+        set
+        {
+            if (DemoHint.IsVisible == value) return;
+            DemoHint.IsVisible = value;
+            PlaceHint();
+        }
+    }
+
+    /// <summary>进入拾取状态；<paramref name="pageIndex"/> 是起始页号，后续以 <see cref="PageIndexProvider"/> 为准。</summary>
     public void Begin(int? pageIndex)
     {
         _pageIndex = pageIndex;
         _pressOrigin = null;
         _dragging = false;
         _hoverControl = null;
+        _hoverHit = null;
         _hoverKey = null;
         _scrollHost = null;
         _hoverFrame = null;
@@ -89,6 +116,7 @@ public partial class TutorialPickerOverlay : UserControl
         _pressOrigin = null;
         _dragging = false;
         _hoverControl = null;
+        _hoverHit = null;
         _hoverKey = null;
         _scrollHost = null;
         _hoverFrame = null;
@@ -158,7 +186,25 @@ public partial class TutorialPickerOverlay : UserControl
             return;
         }
 
-        if (_hoverControl != null) CompleteAnchorPick(_hoverControl, _hoverKey!);
+        // 顶部导航本身也是常见引导目标，普通点击按“拾取”处理；
+        // 按住 Ctrl 才是“切页后继续拾取”，用来去别的页面选元素。
+        var navCandidate = _hoverHit ?? _hoverControl;
+        if (navCandidate != null && e.KeyModifiers.HasFlag(KeyModifiers.Control) && TryNavigate?.Invoke(navCandidate) == true)
+        {
+            _hoverControl = null;
+            _hoverKey = null;
+            _hoverHit = null;
+            _hoverFrame = null;
+            HoverFrame.IsVisible = false;
+            HoverLabel.IsVisible = false;
+            _pageIndex = CurrentPageIndex();
+            // 页面内容是切完页才换的，下一拍再解析悬停目标。
+            Dispatcher.UIThread.Post(() => { if (IsVisible) UpdateHover(position); }, DispatcherPriority.Loaded);
+            return;
+        }
+
+        if (_hoverControl == null) return;
+        CompleteAnchorPick(_hoverControl, _hoverKey!);
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)
@@ -189,6 +235,7 @@ public partial class TutorialPickerOverlay : UserControl
 
         var sourcePoint = this.TranslatePoint(position, source) ?? position;
         var hit = source.InputHitTest(sourcePoint) as Visual;
+        _hoverHit = hit as Control;
         var resolved = TutorialTargetResolver.FindPickTarget(hit as InputElement, source);
         _scrollHost = hit is Visual visual
             ? visual.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()
@@ -221,7 +268,11 @@ public partial class TutorialPickerOverlay : UserControl
         HoverFrame.Height = Math.Max(1, frame.Height);
         HoverFrame.IsVisible = true;
 
-        HoverText.Text = $"{TutorialTargetResolver.Describe(_hoverControl)} · {TutorialAnchorKeys.Split(_hoverKey!).Value}";
+        var (keyPrefix, keyValue) = TutorialAnchorKeys.Split(_hoverKey!);
+        // 相对路径键的值是一长串层级，标签里只留可读名称，避免压住整个区域。
+        HoverText.Text = keyPrefix == TutorialAnchorKeys.PathPrefix
+            ? TutorialTargetResolver.Describe(_hoverControl)
+            : $"{TutorialTargetResolver.Describe(_hoverControl)} · {keyValue}";
         HoverLabel.IsVisible = true;
         HoverLabel.Measure(Size.Infinity);
         var labelWidth = HoverLabel.DesiredSize.Width;
@@ -297,6 +348,9 @@ public partial class TutorialPickerOverlay : UserControl
         SelectionBand.IsVisible = true;
     }
 
+    /// <summary>当前页号：优先实时读取，读不到才退回进入拾取时的值。</summary>
+    private int? CurrentPageIndex() => PageIndexProvider?.Invoke() ?? _pageIndex;
+
     private void CompleteAnchorPick(Control control, string key)
     {
         var source = Source;
@@ -309,7 +363,7 @@ public partial class TutorialPickerOverlay : UserControl
             null,
             TutorialTargetResolver.Describe(control),
             control.GetType().Name,
-            _pageIndex);
+            CurrentPageIndex());
         End();
         Picked?.Invoke(this, result);
     }
@@ -356,7 +410,7 @@ public partial class TutorialPickerOverlay : UserControl
             region,
             $"{Math.Round(rect.Width)}×{Math.Round(rect.Height)}",
             null,
-            _pageIndex);
+            CurrentPageIndex());
         End();
         Picked?.Invoke(this, result);
     }

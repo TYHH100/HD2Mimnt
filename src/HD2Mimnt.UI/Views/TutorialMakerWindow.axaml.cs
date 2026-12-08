@@ -71,6 +71,41 @@ public partial class TutorialMakerWindow : Window
         Activate();
     }
 
+    private async void OnImportDemoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_viewModel == null) return;
+        try
+        {
+            // 演示数据是一份 JSON 对象：模组详情的名称/作者/标签、后续模型预览的模型路径都从这里来。
+            var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = UiLocalization.Current["TutorialMaker.DemoImportDialogTitle"],
+                AllowMultiple = false,
+                FileTypeFilter =
+                [
+                    new FilePickerFileType("JSON")
+                    {
+                        Patterns = ["*.json"],
+                        MimeTypes = ["application/json"]
+                    }
+                ]
+            });
+
+            var file = files.FirstOrDefault();
+            if (file == null) return;
+            await using var stream = await file.OpenReadAsync();
+            using var reader = new StreamReader(stream);
+            _viewModel.ApplyImportedDemoJson(await reader.ReadToEndAsync());
+        }
+        catch (Exception ex)
+        {
+            _viewModel.NotifyStatus(UiLocalization.Current.Format("TutorialMaker.DemoImportFailed", ex.Message));
+        }
+    }
+
+    private void OnClearDemoClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+        => _viewModel?.ClearDemoJson();
+
     private async void OnExportClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (_viewModel == null) return;

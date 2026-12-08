@@ -38,6 +38,12 @@ internal static class UiViewModelRegistration
         var tutorialsPath = Path.Combine(composition.AppDataPath, "Tutorials");
         services.AddSingleton<ITutorialDefinitionStore>(_ => new TutorialDefinitionStore(tutorialsPath));
         services.AddSingleton(sp => new TutorialDefinitionService(sp.GetRequiredService<ITutorialDefinitionStore>()));
+
+        // 演示场景：预览时注入虚拟数据（如一条不存在的模组详情），只存在内存，预览结束即撤除。
+        services.AddSingleton<ITutorialDemoScene>(_ => new ModDetailDemoScene(TutorialDemoHosts.MainWindow));
+        services.AddSingleton<ITutorialDemoScene>(_ => new ModelPreviewDemoScene(TutorialDemoHosts.ModelPreview));
+        services.AddSingleton<ITutorialDemoScene>(_ => new ModListedDemoScene(TutorialDemoHosts.MainWindow));
+        services.AddSingleton(sp => new TutorialDemoSceneRegistry(sp.GetServices<ITutorialDemoScene>()));
         services.AddSingleton<TutorialGuideCoordinator>();
 
         // UI 层 ViewModels

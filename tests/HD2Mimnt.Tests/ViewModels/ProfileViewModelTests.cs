@@ -9,6 +9,7 @@ using Moq;
 using HD2Mimnt.Infrastructure.Archive;
 using HD2Mimnt.Core.Analysis;
 using System.Diagnostics;
+using System.Text.Json;
 
 namespace HD2Mimnt.Tests.ViewModels;
 
@@ -31,6 +32,88 @@ public sealed class ProfileViewModelTests : IDisposable
 
         Assert.False(vm.IsRenameProfileDialogOpen);
         Assert.Equal("Renamed profile", Assert.Single(vm.Profiles).Name);
+    }
+
+    [Fact]
+    public async Task DemoModRow_ShouldAppearOnTopOfProfileListWithoutTouchingProfile()
+    {
+        var profileId = await _profileService.CreateProfileAsync("Demo Profile");
+        await _profileService.SetActiveProfileAsync(profileId);
+        var vm = CreateViewModel();
+        await vm.LoadProfilesAsync();
+        Assert.True(vm.IsProfileModsEmpty);
+        Assert.Empty(vm.ProfileRows);
+
+        var demo = new Mod
+        {
+            Id = Guid.NewGuid(),
+            Name = "示例模组 · Sample Mod",
+            Version = "1.0.0",
+            Path = string.Empty
+        };
+        vm.AddDemoMod(demo);
+
+        // 演示行只进列表渲染：配置页能看到、能指着它做引导，但不是配置内容。
+        var row = Assert.Single(vm.ProfileRows);
+        Assert.True(row.IsDemo);
+        Assert.Equal("示例模组 · Sample Mod", row.ModName);
+        Assert.False(row.CanSelect);
+        Assert.False(row.CanDrag);
+        Assert.Empty(vm.ProfileMods);
+        Assert.Empty((await _profileService.GetProfileByIdAsync(profileId))!.Mods);
+        // 空配置提示不能压住演示卡片。
+        Assert.False(vm.IsProfileModsEmpty);
+
+        vm.RemoveDemoMods();
+        Assert.Empty(vm.ProfileRows);
+        Assert.True(vm.IsProfileModsEmpty);
+    }
+
+    [Fact]
+    public async Task DemoModRow_ShouldOfferSameCardActionsAsRealModsWithoutWritingDb()
+    {
+        var profileId = await _profileService.CreateProfileAsync("Demo Profile");
+        await _profileService.SetActiveProfileAsync(profileId);
+        var vm = CreateViewModel();
+        await vm.LoadProfilesAsync();
+
+        // 用演示场景真正注入的数据构造，卡片操作区（选项 / 启停 / 移除）要和真实模组一样齐全。
+        vm.AddDemoMod(TutorialDemoModFactory.Create(default(JsonElement)));
+        var row = Assert.Single(vm.ProfileRows);
+
+        Assert.True(row.IsDemo);
+        Assert.True(row.Enabled);
+        Assert.True(row.HasOptions);
+
+        // 启停只翻内存开关：配置内容不变，库里也不会多出这条虚拟模组。
+        await vm.ToggleModEnabledCommand.ExecuteAsync(row);
+        Assert.False(row.Enabled);
+        Assert.Empty((await _profileService.GetProfileByIdAsync(profileId))!.Mods);
+
+        // 移除只撤掉演示卡片，真实配置项与库都不受影响。
+        await vm.RemoveModFromProfileCommand.ExecuteAsync(row);
+        Assert.Empty(vm.ProfileRows);
+        Assert.Empty((await _profileService.GetProfileByIdAsync(profileId))!.Mods);
+    }
+
+    [Fact]
+    public async Task DemoModRow_ShouldSitAboveRealModsAndKeepTheirOrder()
+    {
+        var mod = await AddModAsync("Real Mod");
+        var profileId = await _profileService.CreateProfileAsync("Mixed Profile");
+        await _profileService.AddModToProfileAsync(profileId, mod.Id);
+        await _profileService.SetActiveProfileAsync(profileId);
+        var vm = CreateViewModel();
+        await vm.LoadProfilesAsync();
+        var real = Assert.Single(vm.ProfileRows);
+
+        vm.AddDemoMod(new Mod { Id = Guid.NewGuid(), Name = "演示模组", Version = "1.0.0" });
+
+        Assert.Equal([true, false], vm.ProfileRows.Select(row => row.IsDemo));
+        // 真实模组的位次不受演示行影响，保存顺序里也不会混进演示模组。
+        Assert.Equal(1, real.Position);
+        Assert.Same(real, Assert.Single(vm.ProfileMods));
+        Assert.Equal(mod.Id, Assert.Single((await _profileService.GetProfileByIdAsync(profileId))!.Mods).ModId);
     }
 
     [Fact]

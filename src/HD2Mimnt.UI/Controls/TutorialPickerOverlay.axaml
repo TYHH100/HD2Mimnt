@@ -24,6 +24,9 @@
         <StackPanel Spacing="4">
           <TextBlock Text="{loc:Loc TutorialMaker.PickHint}" FontWeight="SemiBold" TextWrapping="Wrap"/>
           <TextBlock Text="{loc:Loc TutorialMaker.PickHintDetail}" Classes="caption-text" TextWrapping="Wrap"/>
+          <!-- 启用演示场景时提示：当前看到的是虚拟数据，并非真实库内容。 -->
+          <TextBlock x:Name="DemoHint" Text="{loc:Loc TutorialMaker.PickHintDemo}" Classes="caption-text"
+                     TextWrapping="Wrap" IsVisible="False"/>
         </StackPanel>
       </Border>
     </Canvas>

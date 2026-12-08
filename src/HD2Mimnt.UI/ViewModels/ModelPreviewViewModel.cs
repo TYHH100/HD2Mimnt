@@ -27,6 +27,9 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     private int _generation;
     private ModelPreviewSource? _source;
     private ModelPreviewResult? _result;
+    /// <summary>演示数据的模型根目录与模型文件；非空时预览走目录读取，不查模组库。</summary>
+    private string? _demoRootPath;
+    private string? _demoModelPath;
     private Dictionary<ulong, TexturePreviewData> _textures = new();
     private bool _updatingRows;
     private Matrix4x4 _presentationTransform = Matrix4x4.Identity;
@@ -102,6 +105,24 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
             _source = source;
             Title = source.Name;
             SetOptions(source);
+            await LoadAsync(token);
+        });
+    }
+
+    /// <summary>
+    /// 按磁盘目录直接预览模型：供教程演示数据使用，不查模组库、不写库。
+    /// </summary>
+    public Task OpenFromFolderAsync(string name, string rootPath, string modelFilePath)
+    {
+        IsOpen = true;
+        EnterPreviewSession();
+        ClearContent();
+        _demoRootPath = rootPath;
+        _demoModelPath = modelFilePath;
+        return RunAsync(async token =>
+        {
+            _source = new ModelPreviewSource(Guid.Empty, name, null, new ProfileModOptionsState());
+            Title = name;
             await LoadAsync(token);
         });
     }
@@ -188,7 +209,9 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
             await PreviewMemoryReclaimer.CompactLargeObjectHeapAsync();
             token.ThrowIfCancellationRequested();
         }
-        var result = await _service.LoadAsync(source.ModId, state.ToJson(), ForceDecodeOversizedStreams, token);
+        var result = _demoRootPath is { } demoRoot && _demoModelPath is { } demoModel
+            ? await _service.LoadFromFolderAsync(demoRoot, demoModel, ForceDecodeOversizedStreams, token)
+            : await _service.LoadAsync(source.ModId, state.ToJson(), ForceDecodeOversizedStreams, token);
         token.ThrowIfCancellationRequested();
         var partUnitIds = result.Parts.SelectMany(part => part.Options).SelectMany(option => option.UnitIds).ToHashSet();
         IReadOnlyList<ModelPreviewMesh> orientationMeshes = result.CatalogUnitIds.Count == 0
@@ -199,7 +222,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         SetParts(result);
         var visibleMeshes = FilterParts(result, selection.VisibleMeshes);
         var (colorAndEmissiveIds, textureIds) = GetTextureIds(visibleMeshes);
-        var textures = await _service.LoadTexturesAsync(source.ModId, result.Textures, textureIds, resolution, token);
+        var textures = await LoadTexturesForSourceAsync(result.Textures, textureIds, token);
         var normalized = await Task.Run(() => NormalizeTextures(textures, resolution, token), token);
         token.ThrowIfCancellationRequested();
         _result = result; _textures = normalized;
@@ -282,7 +305,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         var missingIds = textureIds.Except(_textures.Keys).ToArray();
         if (missingIds.Length > 0)
         {
-            var loaded = await _service.LoadTexturesAsync(_source.ModId, _result.Textures, missingIds, TextureResolution, token);
+            var loaded = await LoadTexturesForSourceAsync(_result.Textures, missingIds, token);
             var normalized = await Task.Run(() => NormalizeTextures(loaded, TextureResolution, token), token);
             token.ThrowIfCancellationRequested();
             foreach (var (id, texture) in normalized)
@@ -292,8 +315,16 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         RebuildScene();
     }
 
-    private static Dictionary<ulong, TexturePreviewData> NormalizeTextures(
-        IReadOnlyDictionary<ulong, TexturePreviewData> source, int resolution, CancellationToken token)
+    /// <summary>
+    /// 贴图解码按来源分流：演示数据从指定目录读，常规预览按模组标识读。
+    /// </summary>
+    private Task<IReadOnlyDictionary<ulong, TexturePreviewData>> LoadTexturesForSourceAsync(
+        IReadOnlyList<TextureInspectionItem> textures, IReadOnlyCollection<ulong> ids, CancellationToken token)
+        => _demoRootPath is { } demoRoot
+            ? _service.LoadTexturesFromFolderAsync(demoRoot, textures, ids, TextureResolution, token)
+            : _service.LoadTexturesAsync(_source!.ModId, textures, ids, TextureResolution, token);
+
+    private static Dictionary<ulong, TexturePreviewData> NormalizeTextures(        IReadOnlyDictionary<ulong, TexturePreviewData> source, int resolution, CancellationToken token)
     {
         var result = new Dictionary<ulong, TexturePreviewData>();
         foreach (var (id, texture) in source)
@@ -428,6 +459,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     private void ClearContent()
     {
         _source = null; Title = string.Empty; Error = string.Empty;
+        _demoRootPath = null; _demoModelPath = null;
         ForceDecodeOversizedStreams = false;
         Options.Clear(); LegacyOptions.Clear();
         OnPropertyChanged(nameof(HasOptions)); OnPropertyChanged(nameof(HasLegacyOptions));

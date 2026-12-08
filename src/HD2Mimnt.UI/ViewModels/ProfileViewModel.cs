@@ -283,7 +283,7 @@ public partial class ProfileViewModel : ObservableObject
                 foreach (var mod in selected) ProfileMods.Remove(mod);
                 RenumberProfileMods();
                 ApplyModFilter();
-                IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+                UpdateProfileModsEmptyFlag();
             }
         }
         catch (Exception ex) { _notificationService.ShowError($"批量移除模组失败: {ex.Message}", "配置文件"); }
@@ -314,7 +314,7 @@ public partial class ProfileViewModel : ObservableObject
                 profile.ModCount = Math.Max(0, profile.ModCount - selected.Length);
                 RenumberProfileMods();
                 ApplyModFilter();
-                IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+                UpdateProfileModsEmptyFlag();
             }
             if (ModDeleted != null) await ModDeleted();
             _notificationService.ShowSuccess($"已删除 {selected.Length} 个模组", "删除模组");
@@ -1008,6 +1008,9 @@ public partial class ProfileViewModel : ObservableObject
             }
         }
         MarkGroupSlabs(rows);
+        // 演示行只参与显示：插在可见列表最前面，不进 ProfileMods，也不影响分组与保存顺序。
+        // 搜索词同样挡不住它——演示时作者要能直接点到自己刚注入的那一条。
+        if (_demoRows.Count > 0) rows.InsertRange(0, _demoRows);
         var visible = rows.Where(row => !row.IsSeparator).ToList();
         // 同一配置内只改变成员/顺序时就地同步，避免整表换新导致容器与样式全部重建。
         if (SyncRows(VisibleProfileMods, visible) == false)
@@ -1126,7 +1129,7 @@ public partial class ProfileViewModel : ObservableObject
             });
             IsSeparatorDialogOpen = false;
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
         }
         catch (Exception ex) { SeparatorError = $"保存分组失败: {ex.Message}"; }
     }
@@ -1161,7 +1164,7 @@ public partial class ProfileViewModel : ObservableObject
             if (SelectedProfile != profile) return;
             ProfileSeparators.Remove(separator);
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
         }
         catch (Exception ex) { _notificationService.ShowError($"删除分隔符失败: {ex.Message}", "配置文件"); }
     }
@@ -1392,7 +1395,7 @@ public partial class ProfileViewModel : ObservableObject
             ArrangeBslDisplay();
             RenumberProfileMods();
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
             await RefreshActiveProfileDeploymentStatusAsync();
             _ = LoadProfileModIconsAsync(cancellationToken);
             MarkGpuUsageDirty();
@@ -1419,6 +1422,58 @@ public partial class ProfileViewModel : ObservableObject
                 IsProfileModsLoading = false;
             }
         }
+    }
+
+    /// <summary>
+    /// 引导预览注入的虚拟模组行。它们不在 <see cref="ProfileMods"/> 里，只参与列表渲染，
+    /// 因此拖动排序、启停、移除、部署与写库都碰不到它们；预览结束整批移除。
+    /// </summary>
+    private readonly List<ProfileModViewModel> _demoRows = [];
+
+    /// <summary>
+    /// 「虚拟模组入列」在配置页的那一半：把内存模组作为一张只读卡片插到当前配置的列表顶部，
+    /// 让“当前配置里有哪些模组”这类步骤在真实模组为空时也能演示。
+    /// 与模组库那边不同，这里不碰 <see cref="ProfileMods"/>，配置内容签名与持久化顺序保持不变。
+    /// </summary>
+    public void AddDemoMod(Mod demoMod)
+    {
+        ArgumentNullException.ThrowIfNull(demoMod);
+        if (_demoRows.Any(row => row.ModId == demoMod.Id)) return;
+
+        var row = new ProfileModViewModel
+        {
+            ProfileId = SelectedProfile?.Id ?? Guid.Empty,
+            ModId = demoMod.Id,
+            ModName = demoMod.Name,
+            ModVersion = demoMod.PlatformLink?.InstalledVersion ?? demoMod.Version,
+            SourceInfo = new ModItemViewModel(demoMod) { CompatibilityBadge = Compatibility?.GetBadge(demoMod.Id) },
+            // 演示模组不在配置里，但卡片要长得像真实模组：启用态、选项清单都有，
+            // 复选框/选项弹窗的改动只留内存；它没有保存位次，位次胶囊由“含演示数据”徽标替代。
+            Enabled = true,
+            IsDeployed = false,
+            Order = -1,
+            BslRole = BslProfilePolicy.Role(demoMod),
+            LoaderLockEnabled = false,
+            KeepLoaderGroups = false,
+            HasLuaResources = false,
+            ModPath = demoMod.Path,
+            ThumbnailPath = demoMod.ThumbnailPath,
+            IsDemo = true
+        };
+        row.InitializeOptions(demoMod.Manifest, new ProfileModOptionsState());
+        _demoRows.Add(row);
+
+        ApplyModFilter();
+        UpdateProfileModsEmptyFlag();
+    }
+
+    /// <summary>撤掉全部演示行；可重复调用。</summary>
+    public void RemoveDemoMods()
+    {
+        if (_demoRows.Count == 0) return;
+        _demoRows.Clear();
+        ApplyModFilter();
+        UpdateProfileModsEmptyFlag();
     }
 
     public void ApplyDeploymentState(IReadOnlySet<Guid> deployedModIds)
@@ -1819,6 +1874,13 @@ public partial class ProfileViewModel : ObservableObject
     {
         if (profileMod == null || SelectedProfile == null) return;
 
+        // 演示行不属于配置：启停只翻内存里的开关，让教程能演示这个动作，但绝不写库。
+        if (profileMod.IsDemo)
+        {
+            profileMod.Enabled = !profileMod.Enabled;
+            return;
+        }
+
         var enabled = !profileMod.Enabled;
         try
         {
@@ -2123,6 +2185,9 @@ public partial class ProfileViewModel : ObservableObject
     {
         if (SelectedProfile == null) return;
 
+        // 演示模组的选项改动只留在内存：它不在配置里，写库会生成一条指向虚拟模组的配置项。
+        if (profileMod.IsDemo) return;
+
         try
         {
             await SuppressLocalChangeAsync(() =>
@@ -2139,6 +2204,15 @@ public partial class ProfileViewModel : ObservableObject
     {
         if (profileMod == null || SelectedProfile == null) return;
 
+        // 演示行没有对应的配置记录：只把这张卡片从当前列表撤掉，别去删真实的配置项。
+        if (profileMod.IsDemo)
+        {
+            _demoRows.Remove(profileMod);
+            ApplyModFilter();
+            UpdateProfileModsEmptyFlag();
+            return;
+        }
+
         try
         {
             await SuppressLocalChangeAsync(() =>
@@ -2148,7 +2222,7 @@ public partial class ProfileViewModel : ObservableObject
             SelectedProfile.ModCount = Math.Max(0, SelectedProfile.ModCount - 1);
             RenumberProfileMods();
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
         }
         catch (Exception ex)
         {
@@ -2335,4 +2409,8 @@ public partial class ProfileViewModel : ObservableObject
             ProfileMods[index].Position = index + 1;
         }
     }
+
+    /// <summary>没有真实模组、也没有演示行时才算空配置，否则“暂无模组”会压住演示卡片。</summary>
+    private void UpdateProfileModsEmptyFlag()
+        => IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0 && _demoRows.Count == 0;
 }

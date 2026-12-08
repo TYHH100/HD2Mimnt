@@ -23,7 +23,7 @@ namespace HD2Mimnt.UI.ViewModels;
 /// 模组库 ViewModel
 /// 实现搜索、筛选、排序、批量操作等功能
 /// </summary>
-public partial class LibraryViewModel : ObservableObject
+public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemoHost
 {
     [RelayCommand]
     private async Task LaunchGameAsync()
@@ -785,6 +785,8 @@ public partial class LibraryViewModel : ObservableObject
                 item.ApplyNoticeStyle(noticeStyle);
                 return item;
             }).ToList());
+            // 预览期间注入的演示模组不来自数据库：重建列表时补回顶部，避免点一次刷新就消失。
+            if (_demoMods.Count > 0) _allMods.InsertRange(0, _demoMods);
             _tagPool = null;
             await LoadTagColorsAsync();
             foreach (var mod in _allMods) mod.CompatibilityBadge = Compatibility?.GetBadge(mod.Id);
@@ -2326,6 +2328,24 @@ public partial class LibraryViewModel : ObservableObject
         SelectedModDetail = mod;
         IsDetailPanelOpen = true;
 
+        // 演示模组不在数据库里：挂真实编辑/删除回调会把内存假数据写进真实库，
+        // 这里只保留关闭与“从内存移除”，其余一律置空（按钮点了也没反应）。
+        if (_demoMods.Contains(mod))
+        {
+            mod.ToggleEnabledCommand = null;
+            mod.RemoveFromProfileCommand = null;
+            mod.DeleteCommand = new RelayCommand(() => RemoveDemoMod(mod));
+            mod.CloseDetailPanelCommand = new RelayCommand(CloseDetailPanel);
+            mod.CheckUpdatesCommand = null;
+            mod.SaveMetadataHandler = null;
+            mod.AddUserTagHandler = null;
+            mod.RemoveUserTagHandler = null;
+            mod.SetTagColorHandler = null;
+            mod.IsEditingMetadata = false;
+            mod.IsCalculatingHash = false;
+            return;
+        }
+
         // 设置详情面板的命令
         mod.ToggleEnabledCommand = new RelayCommand(async () => await ToggleModEnabledAsync(mod));
         mod.RemoveFromProfileCommand = new RelayCommand(async () => await RemoveModFromProfileAsync(mod));
@@ -2382,6 +2402,111 @@ public partial class LibraryViewModel : ObservableObject
         _detailHashCts?.Cancel();
         IsDetailPanelOpen = false;
         SelectedModDetail = null;
+    }
+
+    private bool _demoDetailOpen;
+    private ModItemViewModel? _detailBeforeDemo;
+    private bool _detailPanelOpenBeforeDemo;
+    private readonly List<ModItemViewModel> _demoMods = [];
+
+    /// <summary>
+    /// 引导预览的虚拟模组详情：只把内存模组挂到详情面板上，不加入真实集合、不算哈希、不写库，
+    /// 因此不会出现在筛选/统计/部署里，预览结束后按进入前的现场恢复。
+    /// </summary>
+    public void ShowDemoModDetail(Mod demoMod)
+    {
+        if (!_demoDetailOpen)
+        {
+            _detailBeforeDemo = SelectedModDetail;
+            _detailPanelOpenBeforeDemo = IsDetailPanelOpen;
+        }
+
+        var item = new ModItemViewModel(demoMod)
+        {
+            CloseDetailPanelCommand = new RelayCommand(CloseDemoModDetail)
+        };
+        _demoDetailOpen = true;
+        SelectedModDetail = item;
+        IsDetailPanelOpen = true;
+    }
+
+    /// <summary>撤掉虚拟模组详情，恢复进入前的选中项与面板开合状态。</summary>
+    public void CloseDemoModDetail()
+    {
+        if (!_demoDetailOpen) return;
+        _demoDetailOpen = false;
+        SelectedModDetail = _detailBeforeDemo;
+        IsDetailPanelOpen = _detailPanelOpenBeforeDemo;
+        _detailBeforeDemo = null;
+    }
+
+    /// <summary>
+    /// 引导预览的「虚拟模组入列」：把一条只存在于内存的模组真正放进列表，列表、搜索、详情都能看到它，
+    /// 但不写库、不参与部署与真实启停；预览结束按进入前的状态移除。
+    /// 与 <see cref="ShowDemoModDetail"/> 的区别是不打开详情面板，也不限定页面。
+    /// </summary>
+    public void AddDemoMod(Mod demoMod)
+    {
+        ArgumentNullException.ThrowIfNull(demoMod);
+        if (_demoMods.Any(mod => mod.Id == demoMod.Id)) return;
+
+        var item = CreateDemoModItem(demoMod);
+        _demoMods.Add(item);
+        _allMods.Insert(0, item);
+
+        // 直接放在当前列表顶部：即使正在搜索或筛选，也能看到注入的这条，
+        // 否则“任何页面都能演示”会被搜索词挡掉。
+        FilteredMods.Insert(0, item);
+        FinishDemoModsChange();
+    }
+
+    /// <summary>移除一条演示模组（详情面板的删除按钮走这里，不会动真实数据）。</summary>
+    public void RemoveDemoMod(ModItemViewModel item)
+    {
+        if (!_demoMods.Remove(item)) return;
+        DetachDemoMod(item);
+        FinishDemoModsChange();
+    }
+
+    /// <summary>撤掉全部演示模组；可重复调用。</summary>
+    public void RemoveDemoMods()
+    {
+        if (_demoMods.Count == 0) return;
+        foreach (var item in _demoMods) DetachDemoMod(item);
+        _demoMods.Clear();
+        FinishDemoModsChange();
+    }
+
+    private void DetachDemoMod(ModItemViewModel item)
+    {
+        _allMods.Remove(item);
+        FilteredMods.Remove(item);
+        SelectedMods.Remove(item);
+        if (!ReferenceEquals(SelectedModDetail, item)) return;
+        IsDetailPanelOpen = false;
+        SelectedModDetail = null;
+    }
+
+    private void FinishDemoModsChange()
+    {
+        FilteredModCount = FilteredMods.Count;
+        IsEmpty = _allMods.Count == 0;
+        UpdateResultState();
+        _ = UpdateStatisticsAsync();
+    }
+
+    /// <summary>
+    /// 演示模组只供展示：删除只在内存里移除，启用/移出配置/检查更新一律禁用，
+    /// 避免误触把真实库或部署状态改掉。
+    /// </summary>
+    private ModItemViewModel CreateDemoModItem(Mod demoMod)
+    {
+        var item = new ModItemViewModel(demoMod);
+        item.DeleteCommand = new RelayCommand(() => RemoveDemoMod(item));
+        item.ToggleEnabledCommand = null;
+        item.RemoveFromProfileCommand = null;
+        item.CheckUpdatesCommand = null;
+        return item;
     }
 
     /// <summary>
