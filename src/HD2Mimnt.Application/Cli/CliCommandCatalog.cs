@@ -47,15 +47,6 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("settings set", "settings set <键> <值>", "修改白名单内的设置。", RequiresYes: true), CliHandlers.Settings.SetAsync);
 
         Add(new CliCommandDescriptor("loader list", "loader list", "列出加载器识别配置（角色、互斥组、从属关系）。"), CliHandlers.Settings.LoaderListAsync);
-        Add(new CliCommandDescriptor("ias status", "ias status", "查看 IAS 安装位置与运行时状态。"), CliHandlers.Settings.IasStatusAsync);
-        Add(new CliCommandDescriptor("ias components", "ias components", "列出 IAS 模型组件。"), CliHandlers.Settings.IasComponentsAsync);
-        Add(new CliCommandDescriptor("ias manage status", "ias manage status", "查看 HD2IAS 包管理状态。"), CliHandlers.IasExt.ManagementStateAsync);
-        Add(new CliCommandDescriptor("ias install", "ias install <包路径>", "安装 HD2IAS 包到游戏目录。", RequiresYes: true), CliHandlers.IasExt.InstallAsync);
-        Add(new CliCommandDescriptor("ias uninstall", "ias uninstall", "卸载当前 HD2IAS 安装。", RequiresYes: true), CliHandlers.IasExt.UninstallAsync);
-        Add(new CliCommandDescriptor("ias generate", "ias generate", "按当前配置生成 HD2IAS 内容。", RequiresYes: true), CliHandlers.IasExt.GenerateAsync);
-        Add(new CliCommandDescriptor("ias companion-regenerate", "ias companion-regenerate", "重建 armor 配套组件。", RequiresYes: true), CliHandlers.IasExt.CompanionRegenerateAsync);
-        Add(new CliCommandDescriptor("ias runtime list", "ias runtime list", "列出 IAS 运行时与当前活动运行时。"), CliHandlers.IasExt.RuntimeListAsync);
-        Add(new CliCommandDescriptor("ias runtime set", "ias runtime set <运行时ID>", "切换活动 IAS 运行时。"), CliHandlers.IasExt.RuntimeSetAsync);
 
         Add(new CliCommandDescriptor("profile delete", "profile delete <ID|名称>", "删除配置。", RequiresYes: true), CliHandlers.ProfilesExt.DeleteAsync);
         Add(new CliCommandDescriptor("profile rename", "profile rename <ID|名称> <新名称>", "重命名配置。"), CliHandlers.ProfilesExt.RenameAsync);
@@ -138,6 +129,13 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("mmd inspect", "mmd inspect <资源包路径> [--source 选项]", "检视 MMD 资源包。"), CliHandlers.Mmd.InspectAsync);
         Add(new CliCommandDescriptor("mmd convert", "mmd convert <资源包路径> [--source 选项]", "MMD 资源适配（Worker 执行）。", RequiresYes: true), CliHandlers.Mmd.ConvertAsync);
         Add(new CliCommandDescriptor("mmd export", "mmd export <资源包路径> <输出目录>", "导出 MMD 适配包。", RequiresYes: true), CliHandlers.Mmd.ExportAsync);
+
+        // ias2：IAS 2.0 模型转换。配色模组会一次转换出成品内的互斥配色选项，不需要先选颜色。
+        Add(new CliCommandDescriptor("ias2 candidates", "ias2 candidates", "列出可转换为 IAS 2.0 的模型包及输入分类。"), CliHandlers.Ias2.CandidatesAsync);
+        Add(new CliCommandDescriptor("ias2 inspect", "ias2 inspect <ID|名称>", "识别单个模组的 IAS 2.0 转换路线。"), CliHandlers.Ias2.InspectAsync);
+        Add(new CliCommandDescriptor("ias2 variants", "ias2 variants <ID|名称>", "列出合集模组的可转换版本。"), CliHandlers.Ias2.VariantsAsync);
+        Add(new CliCommandDescriptor("ias2 convert", "ias2 convert <ID|名称> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包] [--folders 目录列表]", "转换为 IAS 2.0 模型并导入模组库（Worker 编译）。", RequiresYes: true), CliHandlers.Ias2.ConvertAsync);
+        Add(new CliCommandDescriptor("ias2 export", "ias2 export <ID|名称> <输出目录> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包]", "导出 IAS 2.0 模型压缩包，不修改模组库与配置。"), CliHandlers.Ias2.ExportAsync);
 
         Add(new CliCommandDescriptor("plugin list", "plugin list", "列出已安装插件。"), CliHandlers.Plugins.ListAsync);
         Add(new CliCommandDescriptor("plugin install", "plugin install <插件包路径>", "安装插件。", RequiresYes: true), CliHandlers.Plugins.InstallAsync);

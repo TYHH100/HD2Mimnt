@@ -19,7 +19,6 @@ public class DeploymentService
     private readonly Dictionary<DeploymentMethod, IDeploymentMethod> _deploymentMethods;
     private readonly SettingsService? _settingsService;
     private readonly IDeploymentStateMigration? _stateMigration;
-    private readonly Func<IIasCompanionService?>? _iasCompanionProvider;
     private readonly Mdl3CompanionService? _companionService;
     private readonly DeploymentPlanBuilder _planBuilder = new();
     private readonly DeploymentReconciler _reconciler;
@@ -35,7 +34,6 @@ public class DeploymentService
         ILogger<DeploymentService>? logger = null,
         SettingsService? settingsService = null,
         IDeploymentStateMigration? stateMigration = null,
-        Func<IIasCompanionService?>? iasCompanionProvider = null,
         Mdl3CompanionService? companionService = null)
     {
         _profileRepository = profileRepository;
@@ -44,7 +42,6 @@ public class DeploymentService
         _logger = logger;
         _settingsService = settingsService;
         _stateMigration = stateMigration;
-        _iasCompanionProvider = iasCompanionProvider;
         _companionService = companionService;
 
         _deploymentMethods = new Dictionary<DeploymentMethod, IDeploymentMethod>();
@@ -222,11 +219,7 @@ public class DeploymentService
         await _applyGate.WaitAsync(cancellationToken);
         try
         {
-            var (filesDeleted, recordsDeleted, hadIasDeployments) =
-                await PreDeploymentCleanupCoreAsync(progress, cancellationToken, fileProgress, preserveTargets);
-            if (hadIasDeployments)
-                await SyncIasCompanionAfterCleanupAsync(progress, cancellationToken);
-            return (filesDeleted, recordsDeleted);
+            return await PreDeploymentCleanupCoreAsync(progress, cancellationToken, fileProgress, preserveTargets);
         }
         finally
         {
@@ -234,7 +227,7 @@ public class DeploymentService
         }
     }
 
-    private async Task<(int FilesDeleted, int RecordsDeleted, bool HadIasDeployments)> PreDeploymentCleanupCoreAsync(
+    private async Task<(int FilesDeleted, int RecordsDeleted)> PreDeploymentCleanupCoreAsync(
         IProgress<string>? progress,
         CancellationToken cancellationToken,
         IProgress<DeploymentCleanupProgress>? fileProgress,
@@ -256,14 +249,14 @@ public class DeploymentService
                 if (latest == null)
                 {
                     progress?.Report("没有找到当前安装的部署记录");
-                    return (0, 0, false);
+                    return (0, 0);
                 }
                 var legacy = (await GetDeploymentsBySessionIdAsync(latest.Value, cancellationToken))
                     .Where(record => string.IsNullOrWhiteSpace(record.GamePath)).ToList();
                 if (legacy.Count == 0)
                 {
                     progress?.Report("没有找到当前安装的部署记录");
-                    return (0, 0, false);
+                    return (0, 0);
                 }
                 deploymentList = legacy;
                 legacySessionId = latest;
@@ -275,14 +268,14 @@ public class DeploymentService
             if (legacySessionId == null)
             {
                 progress?.Report("没有找到之前的部署记录");
-                return (0, 0, false);
+                return (0, 0);
             }
             progress?.Report($"找到最近部署会话: {legacySessionId}");
             deploymentList = (await GetDeploymentsBySessionIdAsync(legacySessionId.Value, cancellationToken)).ToList();
             if (deploymentList.Count == 0)
             {
                 await CleanupDeploymentRecordsAsync(legacySessionId.Value, cancellationToken);
-                return (0, 1, false);
+                return (0, 1);
             }
         }
 
@@ -303,8 +296,6 @@ public class DeploymentService
         var filesDeleted = 0;
         var recordsDeleted = 0;
         var preserved = 0;
-        var hadIasDeployments = deploymentList.Any(record => string.Equals(record.Workflow,
-            Hd2IrIntegrationService.Workflow, StringComparison.OrdinalIgnoreCase));
         foreach (var deployment in deploymentList)
         {
             var result = await CleanupDeploymentFilesAsync(deployment.Id, true, progress, cancellationToken,
@@ -326,7 +317,7 @@ public class DeploymentService
         }
         var location = legacySessionId.HasValue ? $"会话 {legacySessionId}" : $"安装 {gamePath}";
         progress?.Report($"Pre-Deployment Cleanup 完成: {location}，删除 {filesDeleted} 个文件{preservedSummary}, {recordsDeleted} 个记录{unmanagedSummary}");
-        return (filesDeleted, recordsDeleted, hadIasDeployments);
+        return (filesDeleted, recordsDeleted);
     }
 
     /// <summary>
@@ -488,25 +479,6 @@ public class DeploymentService
                     await CompactLegacyPatchIndexesAsync(group.ToList(), cancellationToken);
                 else
                     await CompactPatchIndexesForGameAsync(group.Key, group.ToList(), cancellationToken);
-            }
-
-            // IAS 模组移除后重新生成 armor 配套，让上游运行目录同步少掉对应组件。
-            var companion = _iasCompanionProvider?.Invoke();
-            if (companion != null && records.Any(record => string.Equals(record.Workflow,
-                    Hd2IrIntegrationService.Workflow, StringComparison.OrdinalIgnoreCase)))
-            {
-                foreach (var gamePath in records.Select(record => record.GamePath)
-                             .Where(path => !string.IsNullOrWhiteSpace(path)).Distinct(StringComparer.OrdinalIgnoreCase))
-                {
-                    try
-                    {
-                        await companion.RegenerateAsync(gamePath!, null, CancellationToken.None);
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        _logger?.LogWarning(ex, "IAS 配套重生成失败: {GamePath}", gamePath);
-                    }
-                }
             }
 
             RaiseDeploymentsChanged();
@@ -715,10 +687,7 @@ public class DeploymentService
             var trackedTargets = await LoadTrackedTargetsAsync(gamePath, cancellationToken);
             var plan = await _planBuilder.BuildProfilePlanAsync(profile, modsById, method, order, gamePath,
                 lockLoaders, trackedTargets, cancellationToken);
-            var iasModsBefore = await DeployedIasModIdsAsync(gamePath, cancellationToken);
-            var result = await ApplyPlanAsync(plan, profile, progress, targeted: false, cancellationToken);
-            await RegenerateIasCompanionAsync(plan, result, iasModsBefore, cancellationToken);
-            return result;
+            return await ApplyPlanAsync(plan, profile, progress, targeted: false, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -771,10 +740,7 @@ public class DeploymentService
                 ?? DeploymentOrder.TopToBottom;
             var plan = await _planBuilder.BuildTargetedPlanAsync(effective, modId, profile, current, modsById,
                 fallbackMethod, fallbackOrder, cancellationToken);
-            var iasModsBefore = IasModIds(current);
-            var result = await ApplyPlanAsync(plan, profile, progress, targeted: true, cancellationToken);
-            await RegenerateIasCompanionAsync(plan, result, iasModsBefore, cancellationToken);
-            return result;
+            return await ApplyPlanAsync(plan, profile, progress, targeted: true, cancellationToken);
         }
         catch (OperationCanceledException)
         {
@@ -799,70 +765,6 @@ public class DeploymentService
         {
             _applyGate.Release();
             RaiseDeploymentsChanged();
-        }
-    }
-
-    /// <summary>
-    /// 部署成功且计划含 IAS 模组时，自动重新生成上游 armor 配套。生成失败不阻断部署结果，
-    /// 只在结果消息中提示；取消令牌不向下传递（事务落盘阶段不可中断）。
-    /// </summary>
-    private async Task RegenerateIasCompanionAsync(DeploymentPlan plan, DeploymentResult result,
-        HashSet<Guid> iasModsBefore, CancellationToken cancellationToken)
-    {
-        var companion = _iasCompanionProvider?.Invoke();
-        if (companion == null || result.Status != DeploymentStatus.Completed) return;
-        // 计划含 IAS 模组，或本次操作改变了“当前已部署的 IAS 模组集合”（取消勾选、移除、清理）都要同步；
-        // 只看计划会漏掉“IAS 模组已被移出部署”的情况，上游 rig 会留下上一次的残留。
-        var iasModsAfter = await DeployedIasModIdsAsync(plan.GamePath, cancellationToken);
-        if (plan.Mods.All(mod => mod.Workflow != Hd2IrIntegrationService.Workflow)
-            && iasModsBefore.SetEquals(iasModsAfter)) return;
-        try
-        {
-            await companion.RegenerateAsync(plan.GamePath, null, CancellationToken.None);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            _logger?.LogWarning(ex, "IAS 配套自动生成失败: {GamePath}", plan.GamePath);
-            result.Message = string.IsNullOrWhiteSpace(result.Message)
-                ? $"IAS 配套生成失败：{ex.Message}"
-                : $"{result.Message}（IAS 配套生成失败：{ex.Message}）";
-        }
-    }
-
-    /// <summary>当前安装里已部署的 IAS 模组集合，用于判断 armor 配套是否需要同步。</summary>
-    private static HashSet<Guid> IasModIds(IEnumerable<DeploymentRecord> records)
-        => records.Where(record => string.Equals(record.Workflow, Hd2IrIntegrationService.Workflow,
-                StringComparison.OrdinalIgnoreCase))
-            .Select(record => record.ModId)
-            .ToHashSet();
-
-    private async Task<HashSet<Guid>> DeployedIasModIdsAsync(string gamePath, CancellationToken cancellationToken)
-        => IasModIds(await _deploymentRepository.GetCurrentDeploymentsAsync(gamePath, cancellationToken));
-
-    /// <summary>
-    /// 仅当本次清理确实包含 IAS 部署记录时，收口后同步一次上游 armor 配套：此时库索引已空，
-    /// 生成器据此清掉 rig 与模组派生内容，armor 组件本体和用户个人文件按上游语义保留。
-    /// 没有 IAS 部署时即使已配置 IAS 系统也跳过，避免无 IAS 模组的清理出现生成进度和失败提示；
-    /// 失败只提示，不推翻清理结果。
-    /// </summary>
-    private async Task SyncIasCompanionAfterCleanupAsync(IProgress<string>? progress, CancellationToken cancellationToken)
-    {
-        var companion = _iasCompanionProvider?.Invoke();
-        if (companion == null) return;
-        try
-        {
-            var status = await companion.GetStatusAsync(cancellationToken);
-            if (!status.RuntimeResolved) return;
-            await companion.RegenerateAsync(EffectiveGamePath(), progress, CancellationToken.None);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _logger?.LogWarning(ex, "清理部署后的 IAS 配套同步失败");
-            progress?.Report($"IAS 配套同步失败：{ex.Message}");
         }
     }
 

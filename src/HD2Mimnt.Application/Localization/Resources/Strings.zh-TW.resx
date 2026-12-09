@@ -573,6 +573,33 @@
   <data name="UI.ExternalTools" xml:space="preserve">
     <value>外部工具</value>
   </data>
+  <data name="UI.Ias2Title" xml:space="preserve">
+    <value>IAS 2.0 模型轉換</value>
+  </data>
+  <data name="UI.Ias2Description" xml:space="preserve">
+    <value>把一般護甲替換編譯成標準 HD2MM 模型：自動產生私有 Unit、F4 入口與原版裝備相依，成品匯入後自動標記 IAS 2.0。</value>
+  </data>
+  <data name="UI.Ias2Refresh" xml:space="preserve">
+    <value>重新整理可轉換模型</value>
+  </data>
+  <data name="UI.Ias2Convert" xml:space="preserve">
+    <value>轉換</value>
+  </data>
+  <data name="UI.Ias2Export" xml:space="preserve">
+    <value>匯出壓縮包…</value>
+  </data>
+  <data name="UI.Ias2ExportPickTitle" xml:space="preserve">
+    <value>選擇匯出目錄</value>
+  </data>
+  <data name="UI.Ias2PickRigPack" xml:space="preserve">
+    <value>選擇骨骼包…</value>
+  </data>
+  <data name="UI.Ias2RigPackPickTitle" xml:space="preserve">
+    <value>選擇 IAS 成品骨骼包（.hd2irpack.zip）</value>
+  </data>
+  <data name="UI.Ias2Loading" xml:space="preserve">
+    <value>正在掃描模型…</value>
+  </data>
   <data name="UI.Hd2ClTitle" xml:space="preserve">
     <value>HD2CL 角色庫</value>
   </data>

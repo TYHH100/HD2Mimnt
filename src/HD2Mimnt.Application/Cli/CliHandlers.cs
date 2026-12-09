@@ -603,24 +603,6 @@ internal static partial class CliHandlers
             return Task.FromResult(CliCommandResponse.Ok(message, data));
         }
 
-        public static async Task<CliCommandResponse> IasStatusAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var ias = context.Get<IIasSystemService>();
-            var location = await ias.GetInstallLocationAsync(ct);
-            var active = await ias.GetActiveRuntimeIdAsync(ct);
-            IReadOnlyList<string> runtimes = location == null ? [] : await ias.DiscoverRuntimeIdsAsync(location, ct);
-            var data = new { installLocation = location, activeRuntimeId = active, runtimes };
-            var message = $"IAS 安装位置：{location ?? "(未设置)"}\n活动 Runtime：{active ?? "(未设置)"}\n发现 Runtime：{runtimes.Count} 个";
-            return CliCommandResponse.Ok(message, data);
-        }
-
-        public static async Task<CliCommandResponse> IasComponentsAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var components = await context.Get<IIasSystemService>().GetModelComponentsAsync(ct);
-            var data = components.Select(component => new { modId = component.ModId, modName = component.ModName, fileCount = component.Files.Count });
-            return CliCommandResponse.Ok($"共 {components.Count} 个 IAS 模型组件。", data);
-        }
-
         private static string? ReadValue(SettingsService settings, string key) => key switch
         {
             SettingKeys.GameAutoDetect => settings.GetSetting(key, true).ToString(),

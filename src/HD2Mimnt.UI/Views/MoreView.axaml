@@ -52,8 +52,6 @@
 
         <StackPanel IsVisible="{Binding MoreViewModel.IsMigrationVisible}"><views:ManagerMigrationView DataContext="{Binding ManagerMigrationViewModel}"/></StackPanel>
         <StackPanel IsVisible="{Binding MoreViewModel.IsDirectDownloadVisible}"><views:DirectDownloadView DataContext="{Binding DirectDownloadViewModel}"/></StackPanel>
-        <StackPanel IsVisible="{Binding MoreViewModel.IsHd2IASVisible}"><views:Hd2IASManagementView DataContext="{Binding Hd2IASManagementViewModel}"/></StackPanel>
-        <StackPanel IsVisible="{Binding MoreViewModel.IsIasSystemVisible}"><views:IasSystemView DataContext="{Binding IasSystemViewModel}"/></StackPanel>
         <StackPanel IsVisible="{Binding MoreViewModel.IsSoundFixVisible}"><views:SoundFixView DataContext="{Binding SoundFixViewModel}"/></StackPanel>
 
         <StackPanel IsVisible="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).MoreViewModel.IsModBinarySearchVisible}" DataContext="{Binding ModBinarySearchViewModel}" Classes="section" Spacing="12">
@@ -173,6 +171,11 @@
               <views:Hd2ClMmdView DataContext="{Binding MmdAdaptationViewModel}" Margin="0,12,0,0" />
             </TabItem>
           </TabControl>
+        </StackPanel>
+
+        <StackPanel IsVisible="{Binding MoreViewModel.IsIas2Visible}" Classes="section" Spacing="12">
+          <TextBlock Text="{loc:Loc UI.Ias2Title}" Classes="section-title" />
+          <views:Ias2View DataContext="{Binding Ias2ViewModel}" />
         </StackPanel>
 
         <StackPanel IsVisible="{Binding MoreViewModel.IsDevToolsVisible}" Classes="section" Spacing="12">

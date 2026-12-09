@@ -186,18 +186,6 @@ internal static class Program
             sp.GetRequiredService<IEacCertificateInstaller>(),
             sp.GetService<ILogger<Mdl3CompanionService>>()));
 
-        services.AddSingleton<IIasSystemService>(sp => new IasSystemService(
-            sp.GetRequiredService<ModService>(), sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton<IIasCompanionService>(sp => new IasCompanionService(
-            sp.GetRequiredService<IIasSystemService>(),
-            sp.GetRequiredService<ModService>(),
-            sp.GetRequiredService<IDeploymentRepository>(),
-            sp.GetRequiredService<SettingsService>(),
-            Path.Combine(locations.AppDataPath, "IAS-Transactions"),
-            Path.Combine(locations.AppDataPath, "Cache", "IAS-Generator"),
-            Path.Combine(locations.AppDataPath, "IAS-System", "deployment.json"),
-            sp.GetRequiredService<IIasCompanionToolchain>()));
-
         services.AddSingleton(sp => new DeploymentService(
             sp.GetRequiredService<IProfileRepository>(),
             sp.GetRequiredService<IModRepository>(),
@@ -206,9 +194,7 @@ internal static class Program
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<DeploymentStateMigrationService>(),
-            // 与 UI 相同：部署成功后才触发 armor 配套生成，延迟解析避免 ModService↔DeploymentService 构造环。
-            () => sp.GetService<IIasCompanionService>(),
-            sp.GetRequiredService<Mdl3CompanionService>()));
+            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
 
         services.AddSingleton(sp => new ModService(
             sp.GetRequiredService<IModRepository>(),

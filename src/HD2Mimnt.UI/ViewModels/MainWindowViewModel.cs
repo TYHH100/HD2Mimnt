@@ -1,4 +1,4 @@
-using CommunityToolkit.Mvvm.ComponentModel;
+﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core;
@@ -43,6 +43,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private readonly LogViewModel _logViewModel;
     private readonly ConfirmationService _confirmationService;
     private readonly Hd2ClVariantPromptService? _hd2ClVariantPrompt;
+    private readonly Ias2VariantPromptService? _ias2VariantPrompt;
     private readonly MmdSourceInfoPromptService? _mmdSourceInfoPrompt;
     private readonly ConflictsViewModel _conflictsViewModel;
     private readonly ImagePreviewService _imagePreview;
@@ -165,11 +166,10 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public BrowseModsViewModel? BrowseModsViewModel { get; }
     public DirectDownloadViewModel? DirectDownloadViewModel { get; }
     public ModCreationViewModel? ModCreationViewModel { get; }
-    public Hd2IASManagementViewModel? Hd2IASManagementViewModel { get; }
     public SoundFixViewModel? SoundFixViewModel { get; }
     public ModBinarySearchViewModel? ModBinarySearchViewModel { get; }
-    public IasSystemViewModel? IasSystemViewModel { get; }
     public Hd2ClViewModel? Hd2ClViewModel { get; }
+    public Ias2ViewModel? Ias2ViewModel { get; }
     public MmdAdaptationViewModel? MmdAdaptationViewModel { get; }
     public ManagerMigrationViewModel? ManagerMigrationViewModel { get; }
     public AppUpdateViewModel? AppUpdateViewModel { get; }
@@ -200,16 +200,16 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         ManagerMigrationViewModel? managerMigrationViewModel = null,
         BrowseModsViewModel? browseModsViewModel = null,
         DirectDownloadViewModel? directDownloadViewModel = null,
-        ModCreationViewModel? modCreationViewModel = null,
-        Hd2IASManagementViewModel? hd2IASManagementViewModel = null, ModCompatibilityViewModel? compatibility = null,
+        ModCreationViewModel? modCreationViewModel = null, ModCompatibilityViewModel? compatibility = null,
         SoundFixViewModel? soundFixViewModel = null,
-        IasSystemViewModel? iasSystemViewModel = null,
         AppUpdateViewModel? appUpdateViewModel = null,
         IPluginService? pluginService = null,
         HellForgeViewModel? hellForgeViewModel = null,
         HellForgeSessionService? hellForgeSessionService = null,
         Hd2ClViewModel? hd2ClViewModel = null,
+        Ias2ViewModel? ias2ViewModel = null,
         Hd2ClVariantPromptService? hd2ClVariantPrompt = null,
+        Ias2VariantPromptService? ias2VariantPrompt = null,
         MmdAdaptationViewModel? mmdAdaptationViewModel = null,
         MmdSourceInfoPromptService? mmdSourceInfoPrompt = null,
         ModBinarySearchViewModel? modBinarySearchViewModel = null,
@@ -226,6 +226,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _pluginService = pluginService;
         _pluginWebViewEnvironment = pluginWebViewEnvironment;
         Hd2ClViewModel = hd2ClViewModel;
+        Ias2ViewModel = ias2ViewModel;
         HellForgeViewModel = hellForgeViewModel;
         _hellForgeSessionService = hellForgeSessionService;
         if (hellForgeSessionService != null)
@@ -282,6 +283,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         NotificationPanelViewModel = notificationPanelViewModel;
         _confirmationService = confirmationService;
         _hd2ClVariantPrompt = hd2ClVariantPrompt;
+        _ias2VariantPrompt = ias2VariantPrompt;
         _mmdSourceInfoPrompt = mmdSourceInfoPrompt;
         MmdAdaptationViewModel = mmdAdaptationViewModel;
         _imagePreview = imagePreviewService;
@@ -290,7 +292,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         BrowseModsViewModel = browseModsViewModel;
         DirectDownloadViewModel = directDownloadViewModel;
         ModCreationViewModel = modCreationViewModel;
-        Hd2IASManagementViewModel = hd2IASManagementViewModel;
         SoundFixViewModel = soundFixViewModel;
         ModBinarySearchViewModel = modBinarySearchViewModel;
         if (ModBinarySearchViewModel != null)
@@ -303,7 +304,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             ModBinarySearchViewModel.RefreshAfterDeploymentAsync = refresh;
             ModBinarySearchViewModel.RefreshAfterProfileChangeAsync = refresh;
         }
-        IasSystemViewModel = iasSystemViewModel;
         AppUpdateViewModel = appUpdateViewModel;
         if (AppUpdateViewModel != null)
         {
@@ -327,23 +327,14 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             AppUpdateViewModel.InstallLaunched += () =>
                 (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
         }
-        // 旧版 HD2IAS 的运行时缺失自动提醒暂时停用（上游内测期）；页面与手动刷新保留。
-        // if (Hd2IASManagementViewModel != null)
-        //     Hd2IASManagementViewModel.InstallationRequirementChanged += OnHd2IASRequirementChanged;
         MoreViewModel.PropertyChanged += (_, args) =>
         {
-            if (args.PropertyName == nameof(MoreViewModel.SelectedCategory) && MoreViewModel.IsHd2IASVisible
-                && Hd2IASManagementViewModel is { } ias)
-            {
-                ias.Invalidate();
-                if (!ias.IsBusy) _ = ias.RefreshInstallationCommand.ExecuteAsync(null);
-            }
-            if (args.PropertyName == nameof(MoreViewModel.SelectedCategory) && MoreViewModel.IsIasSystemVisible
-                && IasSystemViewModel is { IsBusy: false } system)
-                _ = system.InitializeAsync();
             if (args.PropertyName == nameof(MoreViewModel.SelectedCategory) && MoreViewModel.IsHd2ClVisible
                 && Hd2ClViewModel is { IsBusy: false } cl)
                 _ = cl.RefreshCommand.ExecuteAsync(null);
+            if (args.PropertyName == nameof(MoreViewModel.SelectedCategory) && MoreViewModel.IsIas2Visible
+                && Ias2ViewModel is { IsBusy: false } ias2)
+                _ = ias2.RefreshCommand.ExecuteAsync(null);
         };
         async Task ImportArchiveAsync(string archive, CancellationToken token, ModPlatformLink? sourceLink = null)
         {
@@ -634,8 +625,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
                 Application.Services.GameStatus.Checking => "Checking...",
                 _ => "Unknown"
             };
-            if (e.NewStatus != Application.Services.GameStatus.Checking && Hd2IASManagementViewModel != null)
-                await Hd2IASManagementViewModel.CheckRuntimeRequirementAsync();
             await RefreshDeploymentSummaryAsync();
         });
     }
@@ -653,12 +642,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             UnmanagedFileCount = summary.UnmanagedFileCount;
         });
     }
-
-    // 旧版 HD2IAS 运行时缺失自动提醒暂时停用；恢复订阅 OnHd2IASRequirementChanged 时一并恢复。
-    // private void OnHd2IASRequirementChanged(object? sender, EventArgs e)
-    // {
-    //     ... 原实现见 git 历史（依赖 _iasMissingNotifiedPath/_iasDataMissingNotifiedPath 字段）。
-    // }
 
     private void OnNotificationAdded(object? sender, Notification e)
     {
@@ -804,8 +787,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         {
             _conflictsViewModel.InvalidateResults();
             await _profileViewModel.RefreshAfterProfilesChangedAsync();
-            if (Hd2IASManagementViewModel != null)
-                await Hd2IASManagementViewModel.CheckRuntimeRequirementAsync();
         });
     }
 
@@ -892,9 +873,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         UpdateCurrentProfile();
         await RefreshDeploymentSummaryAsync();
 
-        // 显示欢迎通知
-        if (Hd2IASManagementViewModel != null)
-            await Hd2IASManagementViewModel.CheckRuntimeRequirementAsync();
         // _notificationService.ShowInfo("HD2Mimnt started successfully", "Welcome");
 
         await WaitForRefreshesAsync();
@@ -1184,6 +1162,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _ownerWindow = owner;
         _confirmationService.SetOwner(owner);
         _hd2ClVariantPrompt?.SetOwner(owner);
+        _ias2VariantPrompt?.SetOwner(owner);
         _mmdSourceInfoPrompt?.SetOwner(owner);
         // 实时玻璃的取屏要求窗口已显示（排除自身截图的 API 需要可见窗口），显示后再应用一次。
         owner.Opened += (_, _) => ApplyTransparencyBrushes();
@@ -1258,8 +1237,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         await _settingsViewModel.StopAccountsAsync();
         if (DirectDownloadViewModel != null) await DirectDownloadViewModel.CancelAndWaitAsync();
         if (SoundFixViewModel != null) await SoundFixViewModel.CancelAndWaitAsync();
-        if (Hd2IASManagementViewModel != null) await Hd2IASManagementViewModel.CancelAndWaitAsync();
-        if (IasSystemViewModel != null) await IasSystemViewModel.CancelAndWaitAsync();
         if (HellForgeViewModel != null) await HellForgeViewModel.CancelAndWaitAsync();
         if (BrowseModsViewModel != null) await BrowseModsViewModel.LeavePageAsync();
         if (ManagerMigrationViewModel is { IsBusy: true } migration)
@@ -1278,7 +1255,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         var runningTasks = await _taskService.GetRunningTasksAsync();
         if (!runningTasks.Any())
         {
-            if (Hd2IASManagementViewModel != null) await Hd2IASManagementViewModel.StopAutomaticChecksAsync();
             await _conflictsViewModel.StopScanAsync();
             _taskCenterViewModel.StopAutoRefresh();
             await StopPlatformDownloadsAsync();
@@ -1295,7 +1271,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             $"当前仍有 {runningTasks.Count()} 个后台任务运行中。将取消任务并等待清理完成，确定退出吗？");
         if (canClose)
         {
-            if (Hd2IASManagementViewModel != null) await Hd2IASManagementViewModel.StopAutomaticChecksAsync();
             await _conflictsViewModel.StopScanAsync();
             _taskCenterViewModel.StopAutoRefresh();
             await StopPlatformDownloadsAsync();

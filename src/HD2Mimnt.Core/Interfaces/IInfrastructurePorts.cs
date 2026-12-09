@@ -98,6 +98,12 @@ public interface IHd2ClArtifactBuilder
 public interface IHd2ClVariantPlanner
 {
     IReadOnlyList<Hd2ClVariantPlan> Plan(string modPath);
+
+    /// <summary>
+    /// 按互斥外观选项再拆分：同一装备归档出现在多个子目录时，这些目录是「二选一」的分支，
+    /// 每个分支各成一个版本。默认与 <see cref="Plan"/> 相同，供不支持选项的调用方沿用。
+    /// </summary>
+    IReadOnlyList<Hd2ClVariantPlan> PlanExclusive(string modPath) => Plan(modPath);
 }
 
 /// <summary>补丁资源预览检查：只读扫描模组目录内的补丁与纹理清单，不修改任何文件。</summary>

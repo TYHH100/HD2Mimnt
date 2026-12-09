@@ -7,7 +7,6 @@ using HD2Mimnt.Core.ModelPreview;
 using HD2Mimnt.Core.Textures;
 using HD2Mimnt.Infrastructure.Analysis;
 using HD2Mimnt.Infrastructure.Archive;
-using HD2Mimnt.Infrastructure.Hd2IAS.Companion;
 using HD2Mimnt.Infrastructure.ModelConversion;
 using HD2Mimnt.Infrastructure.ModelPreview;
 using HD2Mimnt.Infrastructure.SoundFix;
@@ -65,6 +64,8 @@ public sealed class Hd2ClArtifactBuilderAdapter : IHd2ClArtifactBuilder
 public sealed class Hd2ClVariantPlannerAdapter : IHd2ClVariantPlanner
 {
     public IReadOnlyList<Hd2ClVariantPlan> Plan(string modPath) => Hd2ClVariantPlanner.Plan(modPath);
+
+    public IReadOnlyList<Hd2ClVariantPlan> PlanExclusive(string modPath) => Hd2ClVariantPlanner.PlanExclusive(modPath);
 }
 
 /// <summary><see cref="PatchResourceInspectionService"/> 的端口适配器。</summary>
@@ -103,34 +104,4 @@ public sealed class SoundFixBackupStoreAdapter : ISoundFixBackupStore
     public async Task<ISoundFixTransaction> PrepareRestoreAsync(Guid modId, string modPath, string backupRoot,
         CancellationToken token)
         => await SoundFixTransaction.PrepareRestoreAsync(modId, modPath, backupRoot, token);
-}
-
-/// <summary>HD2IAS armor 配套上游工具链（解包、Python 生成、事务落盘）的端口适配器。</summary>
-public sealed class IasCompanionToolchainAdapter : IIasCompanionToolchain
-{
-    public IasGeneratorTools PrepareTools(string externalRoot, string cacheRoot)
-    {
-        var assetsDir = IasGeneratorAssets.EnsureExtracted(
-            Path.Combine(externalRoot, IasGeneratorAssets.ArmorAssetsZip), cacheRoot);
-        var generatorDir = IasGeneratorAssets.EnsureExtracted(
-            Path.Combine(externalRoot, IasGeneratorAssets.GeneratorZip), cacheRoot);
-        var (pythonExe, _) = IasGeneratorAssets.ReadGeneratorManifest(generatorDir);
-        return new IasGeneratorTools(generatorDir, pythonExe, assetsDir,
-            IasGeneratorAssets.ReadAssetsRequest(assetsDir));
-    }
-
-    public async Task RunGeneratorAsync(IasGeneratorTools tools, JsonObject request, string requestPath,
-        IProgress<string>? progress, CancellationToken token)
-        => await IasGeneratorRunner.RunAsync(tools.GeneratorDir, tools.PythonExe, request, requestPath, progress, token);
-
-    public async Task<IasCompanionApplied> ApplyAsync(string gamePath, string runtimeRoot, string backupRoot,
-        string packageDir, IReadOnlySet<string> retainedTargets, IReadOnlyList<string> obsoleteFiles,
-        IProgress<string>? progress, CancellationToken token)
-    {
-        var (written, deleted, preserved, transactionPath) = await IasCompanionApplier.ApplyAsync(
-            gamePath, runtimeRoot, backupRoot, packageDir, retainedTargets, obsoleteFiles, progress, token);
-        return new IasCompanionApplied(written, deleted, preserved, transactionPath);
-    }
-
-    public JsonObject? FindArmorComponent(JsonObject receipt) => IasCompanionApplier.FindArmorComponent(receipt);
 }

@@ -330,6 +330,7 @@ internal static class AgentHost
             taskService.RegisterProcessWorker("Import");
             taskService.RegisterProcessWorker("Hd2ClConversion");
             taskService.RegisterProcessWorker("MmdAdaptation");
+            taskService.RegisterProcessWorker("Ias2Conversion");
             return taskService;
         });
 
@@ -351,9 +352,7 @@ internal static class AgentHost
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<DeploymentStateMigrationService>(),
-            // IAS armor 配套生成在部署成功后触发；延迟解析避免 ModService↔DeploymentService 构造环。
-            () => sp.GetService<IIasCompanionService>(),
-            sp.GetRequiredService<Mdl3CompanionService>()));
+            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
 
         services.AddSingleton(sp => new BackupService(
             appDataPath,
@@ -406,41 +405,15 @@ internal static class AgentHost
         services.AddSingleton<ILocalizationService>(sp => sp.GetRequiredService<LocalizationService>());
         services.AddSingleton<OptionTranslationService>();
 
-        // HD2IAS 管理：包读取三件套 + 更新源 + 部署存储 + 集成服务。
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASPackageReader, HD2Mimnt.Infrastructure.Hd2IAS.PackageManifestReader>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASRuntimeInspector, HD2Mimnt.Infrastructure.Hd2IAS.RuntimeCompatibilityChecker>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASLuaCompiler, HD2Mimnt.Infrastructure.Hd2IAS.LuaCompilerValidator>();
-        services.AddKeyedSingleton<HttpClient>("hd2ias-updates", (_, _) => new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASUpdateSource>(sp =>
-            new HD2Mimnt.Infrastructure.Hd2IAS.GitHubUpdateSource(
-                sp.GetRequiredKeyedService<HttpClient>("hd2ias-updates"),
-                sp.GetRequiredService<IHttpDownloadService>()));
-        services.AddSingleton(sp => new HD2Mimnt.Infrastructure.Hd2IAS.Hd2IASDeploymentStore(
-            Path.Combine(appDataPath, "HD2IAS"),
-            Path.Combine(locations.CachePath, "HD2IAS"),
-            sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IHd2IASPackageReader>()));
-        services.AddSingleton(sp => new HD2Mimnt.Application.Services.Hd2IASIntegrationService(
-            sp.GetRequiredService<IHd2IASPackageReader>(),
-            sp.GetRequiredService<IHd2IASRuntimeInspector>(),
-            sp.GetRequiredService<IHd2IASLuaCompiler>(),
-            sp.GetRequiredService<IHd2IASUpdateSource>(),
-            Path.Combine(locations.CachePath, "HD2IAS"),
-            sp.GetRequiredService<HD2Mimnt.Infrastructure.Hd2IAS.Hd2IASDeploymentStore>(),
-            sp.GetRequiredService<IDeploymentRepository>(), sp.GetRequiredService<ModService>()));
-
-        // 新版 IAS 系统（HD2IntegratedArmorSystem）与 HD2CL/MMD 转换。
-        services.AddSingleton<IIasSystemService>(sp =>
-            new IasSystemService(sp.GetRequiredService<ModService>(), sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton<IIasCompanionService>(sp =>
-            new IasCompanionService(
-                sp.GetRequiredService<IIasSystemService>(),
+        // IAS 2.0 模型转换 / HD2CL / MMD 转换。
+        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2Converter,
+            HD2Mimnt.Infrastructure.ModelConversion.Ias2.Ias2Converter>();
+        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2ConversionService>(sp =>
+            new Ias2ConversionService(sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IIas2Converter>(),
                 sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<IDeploymentRepository>(),
-                sp.GetRequiredService<SettingsService>(),
-                Path.Combine(appDataPath, "IAS-Transactions"),
-                Path.Combine(appDataPath, "Cache", "IAS-Generator"),
-                Path.Combine(appDataPath, "IAS-System", "deployment.json"),
-                sp.GetRequiredService<IIasCompanionToolchain>()));
+                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
+                sp.GetRequiredService<TaskService>(),
+                sp.GetRequiredService<IHd2ClVariantPlanner>()));
         services.AddSingleton<IHd2ClConversionService>(sp =>
             new Hd2ClConversionService(sp.GetRequiredService<ModService>(),
                 sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),

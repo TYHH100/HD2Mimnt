@@ -136,6 +136,7 @@
                     <Button Content="{loc:Loc UI.AddToProfiles}" Command="{Binding OpenAddToProfileDialogCommand}" Classes="accent" Margin="0,0,8,4" ToolTip.Tip="{loc:Loc UI.AddSelectedModsToOneOrMoreProfiles}"/>
                     <Button Content="{loc:Loc UI.Disable}" Command="{Binding BatchDisableCommand}" Classes="secondary" Margin="0,0,8,4"/>
                     <Button Content="转为 HD2CL 角色库" Command="{Binding BatchConvertToHd2ClCommand}" Classes="secondary" Margin="0,0,8,4" IsVisible="{Binding HasHd2IrSelection}" ToolTip.Tip="把选中的 HD2IAS 模组转换为 HD2CL 角色库模型"/>
+                    <Button Content="转为 IAS 2.0 模型" Command="{Binding BatchConvertToIas2Command}" Classes="secondary" Margin="0,0,8,4" IsVisible="{Binding HasIas2Selection}" ToolTip.Tip="把选中的 HD2IAS 源模组转换为 IAS 2.0 模型并入库"/>
                     <Button Content="{loc:Loc UI.RemoveFromProfile}" Command="{Binding RemoveSelectedFromProfileCommand}" Classes="secondary" Margin="0,0,8,4" ToolTip.Tip="{loc:Loc UI.RemoveSelectedModsFromTheCurrentProfileAndKeepLibraryFiles}"/>
                     <Button Content="{loc:Loc UI.ClearSelection}" Command="{Binding ClearSelectionCommand}" Classes="tertiary" Margin="0,0,8,4"/>
                     <Button Content="{loc:Loc UI.DeleteFromLibrary}" Command="{Binding BatchDeleteCommand}" Classes="danger" Margin="0,0,8,4" ToolTip.Tip="{loc:Loc UI.DeleteSelectedModsAndTheirFiles}"/>
@@ -201,6 +202,7 @@
                                         </Border>
                                         <Border Classes="chip" IsVisible="{Binding IsHd2Ir}"><TextBlock Text="HD2IAS" FontSize="12" Classes="accent-text"/></Border>
                                         <Border Classes="chip" IsVisible="{Binding IsHd2Cl}"><TextBlock Text="HD2CL" FontSize="12" Classes="accent-text"/></Border>
+                                        <Border Classes="chip" IsVisible="{Binding IsIas2}"><TextBlock Text="IAS 2.0" FontSize="12" Classes="accent-text"/></Border>
                                         <Border Classes="chip" IsVisible="{Binding HasHellForgeMark}" ToolTip.Tip="{Binding HellForgeMarkTip}">
                                             <TextBlock Text="{Binding HellForgeMarkText}" FontSize="12" Classes="accent-text"/>
                                         </Border>

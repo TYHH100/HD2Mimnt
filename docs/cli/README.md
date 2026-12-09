@@ -17,7 +17,7 @@ HD2Mimnt.Cli 是管理器的命令行入口，供外部工具与 AI 智能体操
 }
 ```
 
-- 服务端把 `CliCommandCatalog` 中的每条命令动态暴露为一个 MCP 工具，工具名把空格和连字符替换为下划线，例如 `mod list` → `mod_list`、`game scheduling status` → `game_scheduling_status`。当前版本共 139 个工具，新增 CLI 命令后无需另写 MCP 映射。
+- 服务端把 `CliCommandCatalog` 中的每条命令动态暴露为一个 MCP 工具，工具名把空格和连字符替换为下划线，例如 `mod list` → `mod_list`、`game scheduling status` → `game_scheduling_status`。当前版本共 135 个工具，新增 CLI 命令后无需另写 MCP 映射。
 - 工具参数统一为 `arguments`（按 CLI 顺序传入的位置参数和子命令选项）与 `runInBackground`（提交后台任务）。例如 `mod_list` 可传 `{ "arguments": ["--search", "关键词", "--limit", "20"] }`。
 - 结果同时提供文本和结构化内容：`exitCode`、`message`、`data`、`requiresYes`、`command`。业务失败时 MCP 返回 `IsError=true`，不会伪装成成功。
 - 标记为破坏性的 CLI 命令在执行前通过 MCP elicitation 请求用户确认；拒绝、取消或客户端不支持 elicitation 都不会执行。`arguments` 中的字面 `--yes` 不能绕过确认。
@@ -147,11 +147,13 @@ HD2Mimnt.Cli schema --json
 - `hd2cl candidates` / `hd2cl variants <ID|名称>` / `hd2cl convert <ID|名称> --variant 变体名 | --folders 列表` ✱ / `hd2cl export <ID|名称> <目录>`。
 - `mmd inspect|convert|export`（convert/export ✱）。
 
-### HD2IAS
+### IAS 2.0 模型转换
 
-- `ias status` / `ias components` / `ias manage status`。
-- `ias install <包路径>` ✱ / `ias uninstall` ✱ / `ias generate` ✱ / `ias companion-regenerate` ✱。
-- `ias runtime list` / `ias runtime set <运行时ID>`。
+- `ias2 candidates` — 列出可转换的模型包与输入分类（普通替换 / 需配套骨骼包 / 已是成品）。
+- `ias2 inspect <ID|名称>` — 识别单个模组的转换路线与补丁组数量。
+- `ias2 variants <ID|名称>` — 合集模组的可转换版本；CLI 没有版本浮窗，多版本必须用 `--variant` 或 `--folders` 指定。
+- `ias2 convert <ID|名称> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包] [--folders 目录列表]` ✱ — Worker 编译并导入模组库，存在活动配置时自动加入并禁用源模组。配色模组一次转换出成品内的互斥配色选项，不需要先选颜色。
+- `ias2 export <ID|名称> <输出目录> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包]` — 只导出压缩包，不修改模组库与配置。两种形态都不入库、不改配置。
 
 ### 插件
 

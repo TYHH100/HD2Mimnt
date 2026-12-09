@@ -321,6 +321,8 @@ public partial class LibraryView : UserControl
         if (vm.ModelPreview != null) entries.Add(new ContextMenuItem("模型预览", vm.PreviewModelCommand, "Package") { CommandParameter = mod });
         if (mod.IsHd2Ir)
             entries.Add(new ContextMenuItem("转换为 HD2CL 角色库…", vm.ConvertModToHd2ClCommand, "Package") { CommandParameter = mod });
+        if (mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false })
+            entries.Add(new ContextMenuItem("转换为 IAS 2.0 模型…", vm.ConvertModToIas2Command, "Package") { CommandParameter = mod });
         if (vm.AudioPreview != null) entries.Add(new ContextMenuItem("音频预览", vm.PreviewAudioCommand, "Package") { CommandParameter = mod });
         if (vm.Compatibility != null) entries.Add(new ContextMenuItem("兼容性检查与修复", vm.CheckModCompatibilityCommand, "Repair") { CommandParameter = mod });
         // 实验功能：开关关闭时不提供入口，避免用户误以为这是稳定能力。

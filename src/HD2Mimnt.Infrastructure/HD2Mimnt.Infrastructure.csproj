@@ -22,6 +22,9 @@
          勿改为无排除的完整引用，否则 Worker/Cli 单文件包被迫捆绑整套 Avalonia，发布体积放大约 4MB/个；
          也勿在 Worker/Cli 路径新增对图像服务的调用（运行时会因缺少 Avalonia.Base 而 TypeLoadException）。 -->
     <PackageReference Include="Avalonia" ExcludeAssets="runtime" />
+    <!-- 仅 Ias2Cover 使用：把骨骼包 icon.png 转成 F4 面板封面贴图。
+         Worker/Cli 子进程只在 IAS 配对转换时走到，GDI+ 由 Windows 自带。 -->
+    <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="K4os.Compression.LZ4" />

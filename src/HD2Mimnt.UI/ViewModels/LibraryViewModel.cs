@@ -85,6 +85,61 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         }
     }
 
+    /// <summary>库页右键：把 HD2IAS 模组转换为 IAS 2.0 模型（转换后直接入库）。</summary>
+    [RelayCommand]
+    private async Task ConvertModToIas2Async(ModItemViewModel? mod)
+    {
+        if (mod is null || _ias2 is null) return;
+        if (_hd2ClBusy || _ias2Busy)
+        {
+            _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        _ias2Busy = true;
+        try
+        {
+            var inspection = await _ias2.InspectAsync(mod.Id);
+            var check = Ias2ConversionGuard.Check(mod.Name, inspection);
+            if (!check.CanConvert)
+            {
+                if (check.IsError) _notificationService.ShowError(check.Message, "IAS 2.0");
+                else _notificationService.ShowInfo(check.Message, "IAS 2.0");
+                return;
+            }
+            var (variant, canceled) = await Ias2VariantSelection.ResolveAsync(_ias2, _ias2VariantPrompt, mod.Id);
+            if (canceled)
+            {
+                _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+                return;
+            }
+            _notificationService.ShowInfo($"正在转换 {mod.Name} 为 IAS 2.0 模型…", "IAS 2.0");
+            var progress = new Progress<string>(message =>
+                _notificationService.ShowInfo(message, "IAS 2.0", 1500));
+            var result = await _ias2.ConvertAsync(mod.Id, variant?.Folders, variant?.Name,
+                inspection.RigPack, progress);
+            await LoadModsAsync();
+            await _searchService.BuildIndexAsync();
+            ImportedModsChanged?.Invoke(this, EventArgs.Empty);
+            var summary = result.SourceDisabled
+                ? $"已生成「{result.Name}」并加入当前配置，源模组已在当前配置中禁用。"
+                : $"已生成「{result.Name}」并导入模组库；当前没有配置文件，源模组未改动。";
+            if (result.Notes is { Count: > 0 }) summary += " 注意：" + string.Join("；", result.Notes);
+            _notificationService.ShowSuccess(summary, "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
+        }
+    }
+
     private readonly ModService _modService;
     public ModVersionsViewModel LocalVersions { get; }
     private readonly SearchService _searchService;
@@ -102,7 +157,10 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     private readonly TaskService? _taskService;
     private readonly HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService? _hd2Cl;
     private readonly IHd2ClVariantPrompt? _hd2ClVariantPrompt;
+    private readonly HD2Mimnt.Core.Hd2IAS.IIas2ConversionService? _ias2;
+    private readonly IIas2VariantPrompt? _ias2VariantPrompt;
     private bool _hd2ClBusy;
+    private bool _ias2Busy;
     private CancellationTokenSource? _luaExtractionCts;
 
     /// <summary>插件贡献到模组右键菜单的命令（已启用插件、按授权状态标注）。</summary>
@@ -239,6 +297,11 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BatchConvertToHd2ClCommand))]
     private bool _hasHd2IrSelection;
+
+    /// <summary>选中项里是否包含还能转成 IAS 2.0 的源模组；已转换成品不再计入。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BatchConvertToIas2Command))]
+    private bool _hasIas2Selection;
 
     [ObservableProperty]
     private bool _isAllSelected;
@@ -457,12 +520,15 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         LuaExtractionService? luaExtraction = null, IPluginService? pluginService = null,
         TaskService? taskService = null, HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService? hd2Cl = null,
         IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null,
-        HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null)
+        HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null,
+        HD2Mimnt.Core.Hd2IAS.IIas2ConversionService? ias2 = null, IIas2VariantPrompt? ias2VariantPrompt = null)
     {
         _gpuUsageService = gpuUsageService;
         _taskService = taskService;
         _hd2Cl = hd2Cl;
         _hd2ClVariantPrompt = hd2ClVariantPrompt;
+        _ias2 = ias2;
+        _ias2VariantPrompt = ias2VariantPrompt;
         _pluginService = pluginService;
         ModelPreview = modelPreview;
         AudioPreview = audioPreview;
@@ -1493,6 +1559,45 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    /// <summary>把选中的多个 HD2IAS 源模组批量转换为 IAS 2.0 模型。</summary>
+    [RelayCommand(CanExecute = nameof(HasIas2Selection))]
+    private async Task BatchConvertToIas2Async()
+    {
+        if (_ias2 is null) return;
+        if (_hd2ClBusy || _ias2Busy)
+        {
+            _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        var items = SelectedMods
+            .Where(mod => mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false })
+            .Select(mod => new Ias2BatchConversion.Item(mod.Id, mod.Name)).ToList();
+        if (items.Count == 0) return;
+
+        _ias2Busy = true;
+        try
+        {
+            var summary = await Ias2BatchConversion.RunAsync(_ias2, _ias2VariantPrompt, items,
+                message => _notificationService.ShowInfo(message, "IAS 2.0", 1800));
+            await LoadModsAsync();
+            await _searchService.BuildIndexAsync();
+            ImportedModsChanged?.Invoke(this, EventArgs.Empty);
+            _notificationService.ShowSuccess(summary.Describe(), "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 批量转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 批量转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
         }
     }
 
@@ -2689,6 +2794,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         SelectedCount = SelectedMods.Count;
         IsAllSelected = FilteredMods.Count > 0 && FilteredMods.All(mod => mod.IsSelected);
         HasHd2IrSelection = SelectedMods.Any(mod => mod.IsHd2Ir);
+        HasIas2Selection = SelectedMods.Any(mod => mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false });
         BatchDisableCommand.NotifyCanExecuteChanged();
         RemoveSelectedFromProfileCommand.NotifyCanExecuteChanged();
         BatchDeleteCommand.NotifyCanExecuteChanged();

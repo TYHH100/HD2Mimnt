@@ -101,7 +101,7 @@ public class ModImportService
         // 同 GUID 视为同一模组：先更新，避免重复内容先被判重拦下。
         var updateSameGuid = _settingsService?.GetSetting(SettingKeys.UpdateSameGuidOnImport, true) ?? true;
         if (updateSameGuid && PreparedImportUpdateSink != null && staged.Manifest is { } incoming
-            && incoming.Guid != Guid.Empty && incoming.Guid != Hd2IASDataDirectory.ManifestGuid)
+            && incoming.Guid != Guid.Empty)
         {
             // 用户曾允许重复导入时库里可能有多个同 GUID 条目；按导入时间取最早的一份，结果稳定。
             var target = (await _modRepository.FindByManifestGuidAsync(incoming.Guid, cancellationToken)).FirstOrDefault();
@@ -405,6 +405,9 @@ public class ModImportService
             if (hd2Ir != null)
             {
                 mod.WorkflowType = Hd2IrIntegrationService.Workflow;
+                // 导入即写入 IAS 标识：库页/配置页徽标、搜索与后续转换都靠它识别源模组。
+                if (!mod.Tags.Contains(HD2Mimnt.Core.Hd2IAS.Hd2IasSourceTag.Value, StringComparer.OrdinalIgnoreCase))
+                    mod.Tags.Add(HD2Mimnt.Core.Hd2IAS.Hd2IasSourceTag.Value);
                 mod.LogicalMod = hd2Ir.LogicalMod;
                 hd2Ir.LogicalMod.Id = mod.Id;
                 await File.WriteAllTextAsync(Path.Combine(modRootPath, Hd2IrIntegrationService.MetadataFile),

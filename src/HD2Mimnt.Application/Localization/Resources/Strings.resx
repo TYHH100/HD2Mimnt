@@ -573,6 +573,33 @@ This will delete the records, remove their profile references, and clean their t
   <data name="UI.ExternalTools" xml:space="preserve">
     <value>External tools</value>
   </data>
+  <data name="UI.Ias2Title" xml:space="preserve">
+    <value>IAS 2.0 model conversion</value>
+  </data>
+  <data name="UI.Ias2Description" xml:space="preserve">
+    <value>Compile an ordinary armor replacement into a standard HD2MM model: private Units, an F4 entry and native equipment dependencies are generated automatically, and the imported product is tagged IAS 2.0.</value>
+  </data>
+  <data name="UI.Ias2Refresh" xml:space="preserve">
+    <value>Refresh models</value>
+  </data>
+  <data name="UI.Ias2Convert" xml:space="preserve">
+    <value>Convert</value>
+  </data>
+  <data name="UI.Ias2Export" xml:space="preserve">
+    <value>Export ZIP…</value>
+  </data>
+  <data name="UI.Ias2ExportPickTitle" xml:space="preserve">
+    <value>Choose export folder</value>
+  </data>
+  <data name="UI.Ias2PickRigPack" xml:space="preserve">
+    <value>Select rig pack…</value>
+  </data>
+  <data name="UI.Ias2RigPackPickTitle" xml:space="preserve">
+    <value>Choose IAS rig pack (.hd2irpack.zip)</value>
+  </data>
+  <data name="UI.Ias2Loading" xml:space="preserve">
+    <value>Scanning models…</value>
+  </data>
   <data name="UI.Hd2ClTitle" xml:space="preserve">
     <value>HD2CL character library</value>
   </data>

@@ -320,10 +320,6 @@ public static class SettingKeys
     public const string CpuSchedulingMonitorChanges = "Game.CpuScheduling.MonitorChanges";
     public const string CpuSchedulingRestoreOriginal = "Game.CpuScheduling.RestoreOriginal";
 
-    // IAS 系统（HD2IntegratedArmorSystem）相关
-    public const string IasInstallLocation = "IAS.InstallLocation";
-    public const string IasActiveRuntimeId = "IAS.ActiveRuntimeId";
-
     // HD2CL 角色库：成品导出压缩包时记住上次选择的目录。
     public const string Hd2ClExportDirectory = "Hd2Cl.ExportDirectory";
 

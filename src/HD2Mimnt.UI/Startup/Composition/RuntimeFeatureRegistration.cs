@@ -86,6 +86,8 @@ internal static class RuntimeFeatureRegistration
         services.AddSingleton<IConfirmationService>(sp => sp.GetRequiredService<ConfirmationService>());
         services.AddSingleton<Hd2ClVariantPromptService>();
         services.AddSingleton<IHd2ClVariantPrompt>(sp => sp.GetRequiredService<Hd2ClVariantPromptService>());
+        services.AddSingleton<Ias2VariantPromptService>();
+        services.AddSingleton<IIas2VariantPrompt>(sp => sp.GetRequiredService<Ias2VariantPromptService>());
         services.AddSingleton<MmdSourceInfoPromptService>();
         services.AddSingleton<IHd2ClMmdSourceInfoPrompt>(sp => sp.GetRequiredService<MmdSourceInfoPromptService>());
         services.AddSingleton<ImagePreviewService>();

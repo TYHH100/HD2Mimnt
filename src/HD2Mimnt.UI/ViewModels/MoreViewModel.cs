@@ -24,9 +24,8 @@ public partial class MoreViewModel : ObservableObject
         new ToolCategoryOption("tools.logs", "日志"),
         new ToolCategoryOption("tools.external-tools", "外部工具"),
         new ToolCategoryOption("tools.hd2cl", "HD2CL 角色库"),
-        new ToolCategoryOption("tools.dev-tools", "开发工具"),
-        new ToolCategoryOption("tools.hd2ias-management", "HD2IAS 管理"),
-        new ToolCategoryOption("tools.hd2ias-system", "HD2IAS 系统")
+        new ToolCategoryOption("tools.ias2", "IAS 2.0 模型转换"),
+        new ToolCategoryOption("tools.dev-tools", "开发工具")
     };
 
     private string[] _categories = AllCategories.Select(category => category.Name).ToArray();
@@ -45,11 +44,10 @@ public partial class MoreViewModel : ObservableObject
     public bool IsLogsVisible => SelectedCategory == "日志";
     public bool IsExternalToolsVisible => SelectedCategory == "外部工具";
     public bool IsHd2ClVisible => SelectedCategory == "HD2CL 角色库";
+    public bool IsIas2Visible => SelectedCategory == "IAS 2.0 模型转换";
     public bool IsDevToolsVisible => SelectedCategory == "开发工具";
     public bool IsMigrationVisible => SelectedCategory == "管理器迁移";
     public bool IsDirectDownloadVisible => SelectedCategory == "直链下载";
-    public bool IsHd2IASVisible => SelectedCategory == "HD2IAS 管理";
-    public bool IsIasSystemVisible => SelectedCategory == "HD2IAS 系统";
     public bool IsSoundFixVisible => SelectedCategory == "音效修复";
     public bool IsModBinarySearchVisible => SelectedCategory == "模组二分排查";
 
@@ -84,11 +82,10 @@ public partial class MoreViewModel : ObservableObject
         OnPropertyChanged(nameof(IsLogsVisible));
         OnPropertyChanged(nameof(IsExternalToolsVisible));
         OnPropertyChanged(nameof(IsHd2ClVisible));
+        OnPropertyChanged(nameof(IsIas2Visible));
         OnPropertyChanged(nameof(IsDevToolsVisible));
         OnPropertyChanged(nameof(IsMigrationVisible));
         OnPropertyChanged(nameof(IsDirectDownloadVisible));
-        OnPropertyChanged(nameof(IsHd2IASVisible));
-        OnPropertyChanged(nameof(IsIasSystemVisible));
         OnPropertyChanged(nameof(IsSoundFixVisible));
         OnPropertyChanged(nameof(IsModBinarySearchVisible));
     }

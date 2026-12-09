@@ -30,7 +30,10 @@ public partial class ProfileViewModel : ObservableObject
     private readonly ImagePreviewService? _imagePreview;
     private readonly IHd2ClConversionService? _hd2Cl;
     private readonly IHd2ClVariantPrompt? _hd2ClVariantPrompt;
+    private readonly IIas2ConversionService? _ias2;
+    private readonly IIas2VariantPrompt? _ias2VariantPrompt;
     private bool _hd2ClBusy;
+    private bool _ias2Busy;
 
     // 拖放落点在视图层走 fire-and-forget：写入可能仍在飞行时用户就点了关闭。
     // 关闭流程据此等一个有限窗口，否则本次排序会随进程退出被 SQLite 回滚。
@@ -64,6 +67,11 @@ public partial class ProfileViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BatchConvertToHd2ClCommand))]
     private bool _hasHd2IrSelection;
+
+    /// <summary>选中项里是否包含还能转成 IAS 2.0 的源模组；已转换成品不再计入。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BatchConvertToIas2Command))]
+    private bool _hasIas2Selection;
 
     public Func<Task>? ActiveProfileChanged { get; set; }
     public event EventHandler<ProfileModViewModel>? ConflictModLocationRequested;
@@ -217,6 +225,8 @@ public partial class ProfileViewModel : ObservableObject
     {
         SelectedModCount = ProfileMods.Count(mod => mod.CanSelect && mod.IsSelected);
         HasHd2IrSelection = ProfileMods.Any(mod => mod.CanSelect && mod.IsSelected && mod.SourceInfo?.IsHd2Ir == true);
+        HasIas2Selection = ProfileMods.Any(mod => mod.CanSelect && mod.IsSelected
+            && mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false });
         BatchEnableModsCommand.NotifyCanExecuteChanged();
         BatchDisableModsCommand.NotifyCanExecuteChanged();
         RemoveSelectedModsCommand.NotifyCanExecuteChanged();
@@ -505,12 +515,15 @@ public partial class ProfileViewModel : ObservableObject
     public bool HasNoAvailableMods => AvailableLibraryMods.Count == 0;
 
     public ProfileViewModel(ProfileService profileService, ModService modService, NotificationService notificationService, IConfirmationService confirmationService, SettingsService settingsService, ImagePreviewService? imagePreview = null, DeploymentService? deploymentService = null, ModCompatibilityViewModel? compatibility = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null, OptionTranslationService? optionTranslation = null, IHd2ClConversionService? hd2Cl = null,
-        IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null)
+        IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null,
+        IIas2ConversionService? ias2 = null, IIas2VariantPrompt? ias2VariantPrompt = null)
     {
         _gpuUsageService = gpuUsageService;
         _optionTranslation = optionTranslation;
         _hd2Cl = hd2Cl;
         _hd2ClVariantPrompt = hd2ClVariantPrompt;
+        _ias2 = ias2;
+        _ias2VariantPrompt = ias2VariantPrompt;
         ModelPreview = modelPreview;
         AudioPreview = audioPreview;
         Compatibility = compatibility;
@@ -573,6 +586,101 @@ public partial class ProfileViewModel : ObservableObject
         finally
         {
             _hd2ClBusy = false;
+        }
+    }
+
+    /// <summary>配置页右键：把当前 Profile 中的 HD2IAS 模组转换为 IAS 2.0 模型（转换后直接入库）。</summary>
+    [RelayCommand]
+    private async Task ConvertModToIas2Async(ProfileModViewModel? mod)
+    {
+        if (mod is null || _ias2 is null) return;
+        if (_hd2ClBusy || _ias2Busy)
+        {
+            _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        _ias2Busy = true;
+        try
+        {
+            var inspection = await _ias2.InspectAsync(mod.ModId);
+            var check = Ias2ConversionGuard.Check(mod.ModName, inspection);
+            if (!check.CanConvert)
+            {
+                if (check.IsError) _notificationService.ShowError(check.Message, "IAS 2.0");
+                else _notificationService.ShowInfo(check.Message, "IAS 2.0");
+                return;
+            }
+            var (variant, canceled) = await Ias2VariantSelection.ResolveAsync(_ias2, _ias2VariantPrompt, mod.ModId);
+            if (canceled)
+            {
+                _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+                return;
+            }
+            _notificationService.ShowInfo($"正在转换 {mod.ModName} 为 IAS 2.0 模型…", "IAS 2.0");
+            var progress = new Progress<string>(message =>
+                _notificationService.ShowInfo(message, "IAS 2.0", 1500));
+            var result = await _ias2.ConvertAsync(mod.ModId, variant?.Folders, variant?.Name,
+                inspection.RigPack, progress);
+            await RefreshAfterProfilesChangedAsync();
+            if (ModContentChanged != null) await ModContentChanged();
+            var summary = result.SourceDisabled
+                ? $"已生成「{result.Name}」并加入当前配置，源模组已在当前配置中禁用。"
+                : $"已生成「{result.Name}」并导入模组库；当前没有配置文件，源模组未改动。";
+            if (result.Notes is { Count: > 0 }) summary += " 注意：" + string.Join("；", result.Notes);
+            _notificationService.ShowSuccess(summary, "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
+        }
+    }
+
+    /// <summary>配置页批量入口：把选中的多个 HD2IAS 源模组转换为 IAS 2.0 模型。</summary>
+    [RelayCommand(CanExecute = nameof(HasIas2Selection))]
+    private async Task BatchConvertToIas2Async()
+    {
+        if (_ias2 is null) return;
+        if (_hd2ClBusy || _ias2Busy || IsBatchModOperationRunning)
+        {
+            _notificationService.ShowInfo("已有操作正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        var items = ProfileMods
+            .Where(mod => mod.CanSelect && mod.IsSelected
+                          && mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false })
+            .Select(mod => new Ias2BatchConversion.Item(mod.ModId, mod.ModName)).ToList();
+        if (items.Count == 0) return;
+
+        _ias2Busy = true;
+        IsBatchModOperationRunning = true;
+        try
+        {
+            var summary = await Ias2BatchConversion.RunAsync(_ias2, _ias2VariantPrompt, items,
+                message => _notificationService.ShowInfo(message, "IAS 2.0", 1800));
+            await RefreshAfterProfilesChangedAsync();
+            if (ModContentChanged != null) await ModContentChanged();
+            _notificationService.ShowSuccess(summary.Describe(), "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 批量转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 批量转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
+            IsBatchModOperationRunning = false;
         }
     }
 

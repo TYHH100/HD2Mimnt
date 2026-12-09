@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.IPC;
@@ -285,6 +285,154 @@ internal static partial class CliHandlers
         }
     }
 
+    /// <summary>ias2 域：IAS 2.0 模型转换。配色模组一次转换出成品内的互斥配色选项。</summary>
+    internal static class Ias2
+    {
+        public static async Task<CliCommandResponse> CandidatesAsync(CliCommandContext context, CancellationToken ct)
+        {
+            var candidates = await context.Get<IIas2ConversionService>().GetCandidatesAsync(ct);
+            var data = candidates.Select(candidate => new
+            {
+                modId = candidate.ModId,
+                name = candidate.Name,
+                kind = candidate.Kind.ToString(),
+                detail = candidate.Detail,
+                patchGroups = candidate.PatchGroups,
+                rigPack = candidate.RigPack
+            }).ToList();
+            var message = candidates.Count == 0
+                ? "没有可转换为 IAS 2.0 的模型包。"
+                : $"共 {candidates.Count} 个可转换模型包。";
+            return CliCommandResponse.Ok(message, data);
+        }
+
+        public static async Task<CliCommandResponse> InspectAsync(CliCommandContext context, CancellationToken ct)
+        {
+            var args = new CliArgs(context.Request.Arguments);
+            var positional = args.Positionals();
+            if (positional.Count != 1) return CliCommandResponse.Usage("用法: ias2 inspect <ID|名称>");
+            var mod = await CliResolve.FindModAsync(context.Get<ModService>(), positional[0], ct)
+                ?? throw new KeyNotFoundException($"找不到模组“{positional[0]}”。");
+            var inspection = await context.Get<IIas2ConversionService>().InspectAsync(mod.Id, ct);
+            return CliCommandResponse.Ok($"{mod.Name}：{inspection.Kind} — {inspection.Detail}", new
+            {
+                modId = mod.Id,
+                name = mod.Name,
+                kind = inspection.Kind.ToString(),
+                detail = inspection.Detail,
+                patchGroups = inspection.Groups,
+                rigPack = inspection.RigPack
+            });
+        }
+
+        public static async Task<CliCommandResponse> VariantsAsync(CliCommandContext context, CancellationToken ct)
+        {
+            var args = new CliArgs(context.Request.Arguments);
+            var positional = args.Positionals();
+            if (positional.Count != 1) return CliCommandResponse.Usage("用法: ias2 variants <ID|名称>");
+            var mod = await CliResolve.FindModAsync(context.Get<ModService>(), positional[0], ct)
+                ?? throw new KeyNotFoundException($"找不到模组“{positional[0]}”。");
+            var variants = await context.Get<IIas2ConversionService>().GetVariantsAsync(mod.Id, ct);
+            var data = variants.Select(variant => new
+            {
+                id = variant.Id,
+                name = variant.Name,
+                folders = variant.Folders
+            }).ToList();
+            var message = variants.Count == 0
+                ? $"{mod.Name} 没有可用版本。"
+                : $"{mod.Name} 的版本：\n  " +
+                  string.Join("\n  ", variants.Select(variant => $"{variant.Name}（{string.Join(", ", variant.Folders)}）"));
+            return CliCommandResponse.Ok(message, data);
+        }
+
+        public static async Task<CliCommandResponse> ConvertAsync(CliCommandContext context, CancellationToken ct)
+        {
+            var args = new CliArgs(context.Request.Arguments);
+            var positional = args.Positionals();
+            if (positional.Count != 1)
+                return CliCommandResponse.Usage(
+                    "用法: ias2 convert <ID|名称> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包] [--folders 目录列表]");
+            var mod = await CliResolve.FindModAsync(context.Get<ModService>(), positional[0], ct)
+                ?? throw new KeyNotFoundException($"找不到模组“{positional[0]}”。");
+            var service = context.Get<IIas2ConversionService>();
+            var scope = await ResolveFoldersAsync(service, mod.Id, args, ct);
+            if (scope.Error is not null) return scope.Error;
+            var result = await service.ConvertAsync(mod.Id, scope.Folders, args.Option("--name"),
+                NormalizeRigPack(args.Option("--rig-pack")), ToStringProgress(context.Session, "IAS 2.0 转换"), ct);
+            return CliCommandResponse.Ok(
+                $"转换完成：{result.Name}（源模组{(result.SourceDisabled ? "已禁用" : "未禁用")}）。",
+                new
+                {
+                    modId = result.ModId,
+                    name = result.Name,
+                    profileId = result.ProfileId,
+                    sourceDisabled = result.SourceDisabled,
+                    notes = result.Notes
+                });
+        }
+
+        public static async Task<CliCommandResponse> ExportAsync(CliCommandContext context, CancellationToken ct)
+        {
+            var args = new CliArgs(context.Request.Arguments);
+            var positional = args.Positionals();
+            if (positional.Count != 2)
+                return CliCommandResponse.Usage(
+                    "用法: ias2 export <ID|名称> <输出目录> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包]");
+            var mod = await CliResolve.FindModAsync(context.Get<ModService>(), positional[0], ct)
+                ?? throw new KeyNotFoundException($"找不到模组“{positional[0]}”。");
+            var service = context.Get<IIas2ConversionService>();
+            var scope = await ResolveFoldersAsync(service, mod.Id, args, ct);
+            if (scope.Error is not null) return scope.Error;
+            var result = await service.ExportAsync(mod.Id, positional[1], scope.Folders, args.Option("--name"),
+                NormalizeRigPack(args.Option("--rig-pack")), ToStringProgress(context.Session, "IAS 2.0 导出"), ct);
+            return CliCommandResponse.Ok($"已导出 {result.Name} → {result.ArchivePath}",
+                new { name = result.Name, archivePath = result.ArchivePath, notes = result.Notes });
+        }
+
+        /// <summary>
+        /// CLI 没有版本浮窗：多版本模组必须显式给 --variant 或 --folders。
+        /// 返回 null 表示失败，<c>Error</c> 里是给用户看的响应。
+        /// </summary>
+        private static async Task<(IReadOnlyList<string>? Folders, CliCommandResponse? Error)> ResolveFoldersAsync(
+            IIas2ConversionService service, Guid modId, CliArgs args, CancellationToken ct)
+        {
+            if (args.Option("--folders") is { } raw)
+            {
+                var folders = raw.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                return folders.Length == 0
+                    ? (null, CliCommandResponse.Fail("--folders 没有有效的目录。"))
+                    : (folders, null);
+            }
+            var variants = await service.GetVariantsAsync(modId, ct);
+            if (args.Option("--variant") is { } name)
+            {
+                var match = variants.FirstOrDefault(variant =>
+                    string.Equals(variant.Name, name, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(variant.Id, name, StringComparison.OrdinalIgnoreCase));
+                return match is null
+                    ? (null, CliCommandResponse.Fail($"版本“{name}”不存在。可用版本：\n  " +
+                                                     string.Join("\n  ", variants.Select(variant =>
+                                                         $"{variant.Name}（{string.Join(", ", variant.Folders)}）"))))
+                    : (match.Folders, null);
+            }
+            // 单版本直接转换；多版本必须选择，避免 CLI 静默地只转其中一个。
+            return variants.Count <= 1
+                ? (null, null)
+                : (null, CliCommandResponse.Fail($"该模组有 {variants.Count} 个版本，请用 --variant 指定：\n  " +
+                                                 string.Join("\n  ", variants.Select(variant =>
+                                                     $"{variant.Name}（{string.Join(", ", variant.Folders)}）"))));
+        }
+
+        private static string? NormalizeRigPack(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            if (!File.Exists(path) && !Directory.Exists(path))
+                throw new FileNotFoundException("骨骼包路径不存在：" + path);
+            return path;
+        }
+    }
+
     /// <summary>mmd 域：MMD 资源包检视、适配与导出。</summary>
     internal static class Mmd
     {
@@ -322,96 +470,6 @@ internal static partial class CliHandlers
                     ToStringProgress(context.Session, "MMD 导出"), ct);
             return CliCommandResponse.Ok("导出完成（结果见 --json 的 data）。", result);
         }
-    }
-
-    /// <summary>ias 扩展域：HD2IAS 包管理（安装/卸载/生成）与 IAS 系统运行时切换。</summary>
-    internal static class IasExt
-    {
-        public static async Task<CliCommandResponse> ManagementStateAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var gamePath = context.Get<SettingsService>().GetEffectiveGamePath();
-            var state = await context.Get<Hd2IASIntegrationService>().GetManagementStateAsync(gamePath, ct);
-            return CliCommandResponse.Ok(
-                $"HD2IAS：已托管安装={state.HasManagedInstallation}，数据模组={state.HasDataMod}，数据文件={state.HasDataFiles}，缺失文件={state.MissingFiles.Count}。",
-                state);
-        }
-
-        public static async Task<CliCommandResponse> InstallAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var args = new CliArgs(context.Request.Arguments);
-            var route = ParseRoute(args.Option("--route"));
-            var positional = args.Positionals();
-            if (positional.Count != 1) return CliCommandResponse.Usage("用法: ias install <HD2IAS 包路径> [--route lua|native]");
-            var gamePath = context.Get<SettingsService>().GetEffectiveGamePath();
-            var package = await context.Get<Hd2IASIntegrationService>()
-                .InstallAsync(positional[0], gamePath, route, ToStringProgress(context.Session, "HD2IAS 安装"), ct);
-            return CliCommandResponse.Ok(
-                $"HD2IAS 已安装：{package.Version}（{package.Module}，{package.Route}）→ {package.Path}",
-                new { path = package.Path, version = package.Version, route = package.Route.ToString(), sourceSha256 = package.SourceSha256 });
-        }
-
-        public static async Task<CliCommandResponse> UninstallAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var gamePath = context.Get<SettingsService>().GetEffectiveGamePath();
-            var result = await context.Get<Hd2IASIntegrationService>()
-                .UninstallAsync(gamePath, ToStringProgress(context.Session, "HD2IAS 卸载"), ct);
-            return CliCommandResponse.Ok(
-                $"HD2IAS 已卸载：移除 {result.RemovedFiles.Count} 个文件，保留 {result.PreservedFiles.Count}，修改 {result.ModifiedFiles.Count}。",
-                new { removed = result.RemovedFiles.Count, preserved = result.PreservedFiles.Count, modified = result.ModifiedFiles.Count });
-        }
-
-        public static async Task<CliCommandResponse> GenerateAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var args = new CliArgs(context.Request.Arguments);
-            var route = ParseRoute(args.Option("--route"));
-            var positional = args.Positionals();
-            if (positional.Count != 2)
-                return CliCommandResponse.Usage("用法: ias generate <HD2IAS 包路径> <输出路径> [--route lua|native]");
-            var gamePath = context.Get<SettingsService>().GetEffectiveGamePath();
-            var package = await context.Get<Hd2IASIntegrationService>()
-                .GenerateAsync(positional[0], gamePath, route, positional[1], ct);
-            return CliCommandResponse.Ok(
-                $"生成完成：{package.Version}（{package.Route}）→ {package.Path}", new { path = package.Path, version = package.Version });
-        }
-
-        public static async Task<CliCommandResponse> CompanionRegenerateAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var gamePath = context.Get<SettingsService>().GetEffectiveGamePath();
-            var result = await context.Get<IIasCompanionService>()
-                .RegenerateAsync(gamePath, ToStringProgress(context.Session, "armor 配套重建"), ct);
-            return CliCommandResponse.Ok($"armor 配套已重建（详见 --json 的 data）。", result);
-        }
-
-        public static async Task<CliCommandResponse> RuntimeListAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var system = context.Get<IIasSystemService>();
-            var location = await system.GetInstallLocationAsync(ct);
-            if (string.IsNullOrWhiteSpace(location))
-                return CliCommandResponse.Fail(
-                    "IAS 安装位置未设置。先用 GUI 设置页或 settings set IAS.InstallLocation <目录> 配置后重试。");
-            var runtimes = await system.DiscoverRuntimeIdsAsync(location, ct);
-            var active = await system.GetActiveRuntimeIdAsync(ct);
-            var data = runtimes.Select(id => new { runtimeId = id, isActive = id == active }).ToList();
-            return CliCommandResponse.Ok(
-                $"IAS 位置 {location}：{runtimes.Count} 个运行时（当前 {active ?? "(未设置)"}）。\n  " +
-                string.Join("\n  ", runtimes), data);
-        }
-
-        public static async Task<CliCommandResponse> RuntimeSetAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var args = new CliArgs(context.Request.Arguments);
-            var positional = args.Positionals();
-            if (positional.Count != 1) return CliCommandResponse.Usage("用法: ias runtime set <运行时ID>（ias runtime list 获取）");
-            await context.Get<IIasSystemService>().SaveActiveRuntimeIdAsync(positional[0], ct);
-            return CliCommandResponse.Ok($"活动运行时已切换为 {positional[0]}。", new { runtimeId = positional[0] });
-        }
-
-        private static Hd2IASRoute ParseRoute(string? value) => value?.ToLowerInvariant() switch
-        {
-            null or "" or "lua" => Hd2IASRoute.Lua,
-            "native" => Hd2IASRoute.Native,
-            _ => throw new ArgumentException("route 可选 lua|native。")
-        };
     }
 
     /// <summary>plugin 域：插件安装/启停/卸载、权限、命令执行与历史。</summary>

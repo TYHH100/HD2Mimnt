@@ -66,7 +66,7 @@ public class CliCommandCatalogTests
     public void HelpText_ListsAllCommandGroups()
     {
         var help = CliCommandCatalog.Build().BuildHelpText();
-        foreach (var group in new[] { "status", "mod ", "profile ", "deploy", "undeploy", "compat ", "settings ", "loader ", "ias " })
+        foreach (var group in new[] { "status", "mod ", "profile ", "deploy", "undeploy", "compat ", "settings ", "loader " })
             Assert.Contains(group, help);
     }
 

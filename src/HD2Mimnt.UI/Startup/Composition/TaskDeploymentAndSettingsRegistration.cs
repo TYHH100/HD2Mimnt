@@ -53,6 +53,7 @@ internal static class TaskDeploymentAndSettingsRegistration
             taskService.RegisterProcessWorker("Import");
             taskService.RegisterProcessWorker("Hd2ClConversion");
             taskService.RegisterProcessWorker("MmdAdaptation");
+            taskService.RegisterProcessWorker("Ias2Conversion");
             return taskService;
         });
         services.AddSingleton<PlatformDownloadTaskRunner>();
@@ -81,9 +82,7 @@ internal static class TaskDeploymentAndSettingsRegistration
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<DeploymentStateMigrationService>(),
-            // IAS armor 配套生成在部署成功后触发；延迟解析避免 ModService↔DeploymentService 构造环。
-            () => sp.GetService<HD2Mimnt.Core.Interfaces.IIasCompanionService>(),
-            sp.GetRequiredService<Mdl3CompanionService>()));
+            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
 
         // 新增核心服务
         services.AddSingleton(sp =>

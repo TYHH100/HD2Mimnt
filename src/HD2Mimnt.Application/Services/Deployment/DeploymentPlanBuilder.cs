@@ -106,7 +106,7 @@ internal sealed class DeploymentPlanBuilder
             }
 
             var patches = BuildPatchResources(mod, profileMod.OptionsJson, method, cancellationToken);
-            // IAS 模型组件不再写入部署计划：armor 配套由 IasCompanionService 生成。
+            // HD2IAS 模型组件只作为转换源保留在库中，不直接写入部署计划。
             var fixedFiles = new List<PlannedFixedFile>();
             if (patches.Count == 0 && fixedFiles.Count == 0)
             {
@@ -177,7 +177,7 @@ internal sealed class DeploymentPlanBuilder
             if (record.ModId == changedModId)
             {
                 var patches = BuildPatchResources(mod, record.OptionsSnapshotJson, changedMethod, cancellationToken);
-                // IAS 模型组件不再写入部署计划：armor 配套由 IasCompanionService 生成。
+                // HD2IAS 模型组件只作为转换源保留在库中，不直接写入部署计划。
                 plan.Mods.Add(new PlannedMod(mod, record.ProfileId, record.OptionsSnapshotJson,
                     record.DeploymentOrderIndex ?? plan.Mods.Count, mod.Version, changedMethod,
                     mod.WorkflowType ?? record.Workflow, patches, []));
@@ -244,8 +244,8 @@ internal sealed class DeploymentPlanBuilder
 
             if (IsUnder(file.TargetPath, dataPath))
                 throw new InvalidDataException($"当前部署包含无法识别的补丁目标：{file.TargetPath}，请手动部署。");
-            // IAS 模型组件的旧目标（游戏 bin 前缀或 armor\rig 绝对路径）不再沿用：
-            // 交给部署差异清理移除，armor 配套由 IasCompanionService 重新生成。
+            // HD2IAS 模型组件的旧目标（游戏 bin 前缀或 armor\rig 绝对路径）不再沿用，
+            // 交给部署差异清理移除；这些模组只作为转换源，不参与部署。
             if (record.Workflow == Hd2IrIntegrationService.Workflow)
                 continue;
             // StartsWith("..") 拦不住跨盘绝对路径（GetRelativePath 对 "D:\x" 返回原路径），统一用 PathGuard 校验

@@ -67,6 +67,10 @@ public static class IasLua
     public static string PrettyManifest(IasValue value)
         => WriteJson(value, ensureAscii: false, sortKeys: false, indent: 2) + "\n";
 
+    /// <summary>清单 <c>json.dumps(..., ensure_ascii=False)</c> 的紧凑形式。</summary>
+    public static string Compact(IasValue value, bool ensureAscii = false)
+        => WriteJson(value, ensureAscii, sortKeys: false, indent: 0);
+
     public static string WriteJson(IasValue value, bool ensureAscii, bool sortKeys, int indent)
     {
         var builder = new StringBuilder();

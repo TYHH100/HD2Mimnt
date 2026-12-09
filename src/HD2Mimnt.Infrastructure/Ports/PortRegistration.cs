@@ -28,7 +28,6 @@ public static class PortRegistration
         services.AddSingleton<IMdl3CompanionInstaller>(sp => new Mdl3CompanionInstaller(
             sp.GetService<IAuthenticodeVerifier>() ?? new AuthenticodeVerifier()));
         services.AddSingleton<IEacCertificateInstaller, EacCertificateInstaller>();
-        services.AddSingleton<IIasCompanionToolchain, IasCompanionToolchainAdapter>();
         return services;
     }
 }

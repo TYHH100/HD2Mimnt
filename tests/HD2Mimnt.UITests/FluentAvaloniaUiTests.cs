@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.IO.Compression;
 using Avalonia;
 using Avalonia.Controls;
@@ -3836,9 +3836,6 @@ public sealed partial class FluentAvaloniaUiTests
             HD2Mimnt.Core.Interfaces.INexusModsOAuthClient? nexusOAuthClient = null, HttpMessageHandler? ayakaHandler = null,
             AyakaModsOAuthOptions? ayakaOAuthOptions = null, HD2Mimnt.Core.Interfaces.IAyakaModsOAuthClient? ayakaOAuthClient = null,
             HttpMessageHandler? ayakaDownloadHandler = null,
-            HD2Mimnt.Core.Hd2IAS.IHd2IASPackageReader? iasPackages = null,
-            HD2Mimnt.Core.Hd2IAS.IHd2IASLuaCompiler? iasCompiler = null,
-            HD2Mimnt.Core.Hd2IAS.IHd2IASUpdateSource? iasUpdates = null,
             HD2Mimnt.Core.Interfaces.IDeploymentMethod? deploymentMethod = null,
             HD2Mimnt.Core.Interfaces.ICompatibilityResourceNames? compatibilityNames = null,
             HD2Mimnt.Core.Interfaces.IModCompatibilityAnalyzer? compatibilityAnalyzer = null,
@@ -3877,9 +3874,6 @@ public sealed partial class FluentAvaloniaUiTests
                 if (audioPlayback != null) services.AddSingleton(audioPlayback);
                 if (workerHostManagerFactory != null)
                     services.AddSingleton<HD2Mimnt.Core.Interfaces.IWorkerHostManager>(workerHostManagerFactory);
-                if (iasPackages != null) services.AddSingleton(iasPackages);
-                if (iasCompiler != null) services.AddSingleton(iasCompiler);
-                if (iasUpdates != null) services.AddSingleton(iasUpdates);
                 if (nexusHandler != null)
                 {
                     services.AddKeyedSingleton<HttpClient>("nexus-api", (_, _) => new HttpClient(nexusHandler, disposeHandler: false));

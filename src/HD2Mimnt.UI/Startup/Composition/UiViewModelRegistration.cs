@@ -66,7 +66,9 @@ internal static class UiViewModelRegistration
             sp.GetRequiredService<LuaExtractionService>(), sp.GetRequiredService<IPluginService>(),
             sp.GetRequiredService<TaskService>(), sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService>(),
             sp.GetRequiredService<IHd2ClVariantPrompt>(), sp.GetRequiredService<ModGpuUsageService>(),
-            sp.GetRequiredService<HellForgeModSyncService>(), sp.GetRequiredService<TextureDownscaleViewModel>()));
+            sp.GetRequiredService<HellForgeModSyncService>(), sp.GetRequiredService<TextureDownscaleViewModel>(),
+            sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IIas2ConversionService>(),
+            sp.GetRequiredService<IIas2VariantPrompt>()));
 
         services.AddTransient(sp => new ProfileViewModel(
             sp.GetRequiredService<ProfileService>(),
@@ -79,7 +81,9 @@ internal static class UiViewModelRegistration
             sp.GetRequiredService<ModCompatibilityViewModel>(), sp.GetRequiredService<ModelPreviewViewModel>(), sp.GetRequiredService<AudioPreviewViewModel>(),
             sp.GetRequiredService<OptionTranslationService>(),
             sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService>(),
-            sp.GetRequiredService<IHd2ClVariantPrompt>(), sp.GetRequiredService<ModGpuUsageService>()));
+            sp.GetRequiredService<IHd2ClVariantPrompt>(), sp.GetRequiredService<ModGpuUsageService>(),
+            sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IIas2ConversionService>(),
+            sp.GetRequiredService<IIas2VariantPrompt>()));
 
         services.AddTransient(sp => new ConflictsViewModel(
             sp.GetRequiredService<ConflictDetectionService>(),
