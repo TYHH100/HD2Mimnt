@@ -166,6 +166,9 @@ public static class Ias2PairedConverter
             deps.Add((IasResourceTypes.Lua, luaId));
         }
 
+        // profile.Unit 是私有 alias，locations 的键是原始 Unit ID；用反查表换算，
+        // 否则模块 LUA 永远登记不进装备 PACKAGE 依赖表（上游 deps[arc].add((LUA, hash64(path)))）。
+        var originalByPrivate = privateIds.ToDictionary(pair => pair.Value, pair => pair.Key, StringComparer.Ordinal);
         foreach (var profile in profiles)
         {
             var profileId = IasHash.Murmur64(profile.Path);
@@ -175,7 +178,7 @@ public static class Ias2PairedConverter
             BinaryPrimitives.WriteUInt32LittleEndian(body.AsSpan(4), 2);
             text.CopyTo(body, 8);
             Put(records, (IasResourceTypes.Lua, profileId), new IasResource(body, [], [], [0, 0, 16, 16]));
-            foreach (var arc in locations.GetValueOrDefault(profile.Unit) ?? [])
+            foreach (var arc in locations.GetValueOrDefault(originalByPrivate[profile.Unit]) ?? [])
             {
                 if (!arcs.Contains(arc)) continue;
                 if (!dependencies.TryGetValue(arc, out var deps)) dependencies[arc] = deps = [];
@@ -674,7 +677,9 @@ public static class Ias2PairedConverter
         var items = new List<(string, IasValue)>();
         foreach (var (domain, selection) in equipment.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
-            domains.Add((domain, IasValue.Obj()));
+            // 上游 model['domains']：每个装备域的可切换自由部件树，游戏 F4 菜单据此出选项。
+            // 此前写死空表，导致 Ias2Appearance 解析出的 free_parts 配置没有进 descriptor。
+            domains.Add((domain, PartsValue(appearance.Domains.GetValueOrDefault(domain) ?? [])));
             shapes.Add((domain, IasValue.Obj(Shapes(domain, selection, appearance.Routes))));
             var family = Ias2Catalog.Families.GetValueOrDefault(selection.Archive, selection.Archive);
             var fields = new List<(string, IasValue)>
@@ -696,6 +701,34 @@ public static class Ias2PairedConverter
         if (!string.IsNullOrWhiteSpace(author)) entries.Add(("author", IasValue.Of(author)));
         if (previewTexture is not null) entries.Add(("preview_texture", IasValue.Of(previewTexture)));
         return IasValue.Obj(entries.ToArray());
+    }
+
+    /// <summary>
+    /// 上游 <c>model['domains'][domain]</c>：自由部件数组，每个部件带选项，
+    /// 选项的 <c>routes</c> 把原版部件指到私有部件。渲染时键按码点排序，与上游 <c>lua()</c> 一致。
+    /// </summary>
+    private static IasValue PartsValue(IReadOnlyList<Ias2DomainPart> parts)
+    {
+        IasValue RoutesObj(IReadOnlyDictionary<string, string> routes)
+            => IasValue.Obj(routes
+                .OrderBy(pair => pair.Key, StringComparer.Ordinal)
+                .Select(pair => (pair.Key, IasValue.Of(pair.Value)))
+                .ToArray());
+
+        IasValue OptionObj(Ias2DomainOption option)
+            => IasValue.Obj(
+                ("id", IasValue.Of(option.Id)),
+                ("label", IasValue.Of(option.Label)),
+                ("routes", RoutesObj(option.Routes)));
+
+        IasValue PartObj(Ias2DomainPart part)
+            => IasValue.Obj(
+                ("id", IasValue.Of(part.Id)),
+                ("label", IasValue.Of(part.Label)),
+                ("default", IasValue.Of(part.Default)),
+                ("options", IasValue.Of(part.Options.Select(OptionObj).ToList())));
+
+        return IasValue.Of(parts.Select(PartObj).ToList());
     }
 
     /// <summary>上游 model_shapes：按选中的装备键取原版配方，只保留有隔离路由的部件。</summary>

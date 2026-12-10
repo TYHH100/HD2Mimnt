@@ -89,6 +89,95 @@ public sealed class Ias2PairedConverterTests
         }
     }
 
+    /// <summary>差分配置里的自由部件树要写进 descriptor 的 model.domains，而不是被写死成空表。</summary>
+    [Fact]
+    public async Task Build_WritesFreePartsDomainsIntoDescriptor()
+    {
+        var contract = Ias2Catalog.Contracts.First(item =>
+            item.Domain == "body" && item.Recipes.Any(recipe => recipe.Parts.Count > 0));
+        var recipe = contract.Recipes.First(item => item.Parts.Count > 0);
+        const ulong unitId = 0x0000000000001234;
+
+        var root = Path.Combine(Path.GetTempPath(), "ias2-paired-domains-" + Guid.NewGuid().ToString("N"));
+        var mod = Path.Combine(root, "mod");
+        var pack = Path.Combine(root, "pack");
+        var data = Path.Combine(root, "data");
+        var output = Path.Combine(root, "out");
+        foreach (var folder in new[] { mod, pack, data, output }) Directory.CreateDirectory(folder);
+        try
+        {
+            var unit = SyntheticUnit();
+            var entries = new Dictionary<(ulong Type, ulong Id), IasResource>
+            {
+                [(IasResourceTypes.Unit, unitId)] = new(unit, [], [])
+            };
+            var buffers = IasArchive.Write(entries);
+            var stem = Path.Combine(mod, "Addon", contract.Archive + ".patch_0");
+            Directory.CreateDirectory(Path.GetDirectoryName(stem)!);
+            File.WriteAllBytes(stem, buffers.Toc);
+            File.WriteAllBytes(stem + ".stream", buffers.Stream);
+            File.WriteAllBytes(stem + ".gpu_resources", buffers.Gpu);
+
+            var rig = Rigbin(unitId);
+            File.WriteAllBytes(Path.Combine(pack, "part.rigbin"), rig);
+            var isolation = new StringBuilder();
+            isolation.AppendLine("domain=body");
+            isolation.AppendLine("archive=0x" + contract.Archive);
+            isolation.AppendLine("equipment=0x" + recipe.Key);
+            foreach (var part in contract.Recipes
+                         .Where(item => item.Domain != "helmet")
+                         .SelectMany(item => item.Parts).Select(item => item.Resource)
+                         .Distinct(StringComparer.Ordinal))
+                isolation.AppendLine($"unit=0x{part},0x{unitId:x16}");
+            File.WriteAllText(Path.Combine(pack, "body.isolation.ini"), isolation.ToString(), new UTF8Encoding(false));
+
+            // 自由部件：一个部件两个选项，选项路由把原版部件指到私有部件。
+            var difference = new StringBuilder();
+            difference.AppendLine("domain=body");
+            difference.AppendLine("archive=0x" + contract.Archive);
+            difference.AppendLine("equipment=0x" + recipe.Key);
+            difference.AppendLine("difference_logic=free_parts");
+            difference.AppendLine("free_part=fp_t,部件甲,fo_a");
+            difference.AppendLine("free_option=fp_t,fo_a,");
+            difference.AppendLine("free_option=fp_t,fo_b,");
+            difference.AppendLine($"free_route=fp_t,fo_a,0x{recipe.Parts[0].Resource},0x{unitId:x16},0x{unitId:x16}");
+            difference.AppendLine("free_part_display_name=fp_t,部件甲名称");
+            File.WriteAllText(Path.Combine(pack, "body.difference.ini"), difference.ToString(), new UTF8Encoding(false));
+
+            var packageBody = new byte[16];
+            BinaryPrimitives.WriteUInt32LittleEndian(packageBody.AsSpan(8), 0);
+            var native = IasArchive.Write(new Dictionary<(ulong Type, ulong Id), IasResource>
+            {
+                [(IasResourceTypes.Package, ulong.Parse(contract.Archive, System.Globalization.NumberStyles.HexNumber))] =
+                    new(packageBody, [], [])
+            });
+            File.WriteAllBytes(Path.Combine(data, contract.Archive), native.Toc);
+
+            var result = await Ias2PairedConverter.BuildAsync(new Ias2ConvertRequest(
+                mod, "测试模型", "作者", data, output, null, pack), null, CancellationToken.None);
+
+            using var archive = ZipFile.OpenRead(result.OutputPath);
+            var core = archive.GetEntry("Addon/9ba626afa44a3aa3.patch_0");
+            Assert.NotNull(core);
+            using var stream = core!.Open();
+            using var buffer = new MemoryStream();
+            stream.CopyTo(buffer);
+            var rows = IasArchive.ReadRows(buffer.ToArray());
+            var lua = rows.First(pair => pair.Key.Type == IasResourceTypes.Lua).Value;
+            var code = Encoding.UTF8.GetString(buffer.ToArray(), (int)lua.TocOffset + 8, (int)lua.TocSize - 8);
+            // domains 不再为空：部件、选项与路由都进了 descriptor。
+            Assert.Contains("[\"domains\"]={", code);
+            Assert.Contains("fp_t", code);
+            Assert.Contains("fo_a", code);
+            Assert.Contains("fo_b", code);
+            Assert.Contains("[\"default\"]=\"fo_a", code);
+        }
+        finally
+        {
+            try { Directory.Delete(root, true); } catch (IOException) { }
+        }
+    }
+
     /// <summary>单节点 Unit：节点表四段紧凑排列，世界矩阵为单位矩阵。</summary>
     private static byte[] SyntheticUnit()
     {
