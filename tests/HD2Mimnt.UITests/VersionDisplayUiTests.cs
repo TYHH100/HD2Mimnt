@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Core;
 using HD2Mimnt.UI;
 using HD2Mimnt.UI.ViewModels;
@@ -33,6 +34,11 @@ public sealed partial class FluentAvaloniaUiTests
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
             var settingsView = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 关于与许可证分组默认折叠，先展开再读取版本与许可证内容。
+            settingsView.FindControl<FASettingsExpander>("AboutSettings")!.IsExpanded = true;
+            settingsView.FindControl<FASettingsExpander>("LicenseSettings")!.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
             var aboutLines = settingsView
                 .GetVisualDescendants().OfType<TextBlock>()
                 .Select(text => text.Text ?? string.Empty)

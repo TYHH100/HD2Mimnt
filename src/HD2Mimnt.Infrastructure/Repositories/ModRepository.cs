@@ -19,7 +19,10 @@ public class ModRepository : IModRepository
         _dbContext = dbContext;
     }
 
-    public async Task<Mod?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    public Task<Mod?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        => Task.Run(() => GetByIdCoreAsync(id, cancellationToken), cancellationToken);
+
+    private async Task<Mod?> GetByIdCoreAsync(Guid id, CancellationToken cancellationToken)
     {
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
 
@@ -36,7 +39,10 @@ public class ModRepository : IModRepository
         return null;
     }
 
-    public async Task<IEnumerable<Mod>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
+    public Task<IEnumerable<Mod>> GetByIdsAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken = default)
+        => Task.Run(() => GetByIdsCoreAsync(ids, cancellationToken), cancellationToken);
+
+    private async Task<IEnumerable<Mod>> GetByIdsCoreAsync(IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
         var distinctIds = ids.Distinct().ToArray();
         if (distinctIds.Length == 0) return Array.Empty<Mod>();
@@ -65,7 +71,14 @@ public class ModRepository : IModRepository
         return mods.OrderBy(mod => mod.Name, StringComparer.OrdinalIgnoreCase);
     }
 
-    public async Task<IEnumerable<Mod>> GetAllAsync(CancellationToken cancellationToken = default)
+    public Task<IEnumerable<Mod>> GetAllAsync(CancellationToken cancellationToken = default)
+        // Microsoft.Data.Sqlite 的异步 API 实际是同步执行，直接调用会在数据盘繁忙时卡住 UI 线程；
+        // 整库读取放线程池，连接仍由本方法独占。
+        // 前提：调用方对模组写入都是 await 的，读写顺序不依赖「同一线程按语句顺序执行」；
+        // 带 fire-and-forget 写入的数据（如配置文件选项状态）不能这样下沉，否则读会抢在写前面。
+        => Task.Run(() => GetAllCoreAsync(cancellationToken), cancellationToken);
+
+    private async Task<IEnumerable<Mod>> GetAllCoreAsync(CancellationToken cancellationToken)
     {
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
 

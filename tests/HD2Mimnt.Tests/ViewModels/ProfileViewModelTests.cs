@@ -6,6 +6,10 @@ using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Core.Analysis;
+using System.Diagnostics;
+using System.Text.Json;
 
 namespace HD2Mimnt.Tests.ViewModels;
 
@@ -28,6 +32,88 @@ public sealed class ProfileViewModelTests : IDisposable
 
         Assert.False(vm.IsRenameProfileDialogOpen);
         Assert.Equal("Renamed profile", Assert.Single(vm.Profiles).Name);
+    }
+
+    [Fact]
+    public async Task DemoModRow_ShouldAppearOnTopOfProfileListWithoutTouchingProfile()
+    {
+        var profileId = await _profileService.CreateProfileAsync("Demo Profile");
+        await _profileService.SetActiveProfileAsync(profileId);
+        var vm = CreateViewModel();
+        await vm.LoadProfilesAsync();
+        Assert.True(vm.IsProfileModsEmpty);
+        Assert.Empty(vm.ProfileRows);
+
+        var demo = new Mod
+        {
+            Id = Guid.NewGuid(),
+            Name = "示例模组 · Sample Mod",
+            Version = "1.0.0",
+            Path = string.Empty
+        };
+        vm.AddDemoMod(demo);
+
+        // 演示行只进列表渲染：配置页能看到、能指着它做引导，但不是配置内容。
+        var row = Assert.Single(vm.ProfileRows);
+        Assert.True(row.IsDemo);
+        Assert.Equal("示例模组 · Sample Mod", row.ModName);
+        Assert.False(row.CanSelect);
+        Assert.False(row.CanDrag);
+        Assert.Empty(vm.ProfileMods);
+        Assert.Empty((await _profileService.GetProfileByIdAsync(profileId))!.Mods);
+        // 空配置提示不能压住演示卡片。
+        Assert.False(vm.IsProfileModsEmpty);
+
+        vm.RemoveDemoMods();
+        Assert.Empty(vm.ProfileRows);
+        Assert.True(vm.IsProfileModsEmpty);
+    }
+
+    [Fact]
+    public async Task DemoModRow_ShouldOfferSameCardActionsAsRealModsWithoutWritingDb()
+    {
+        var profileId = await _profileService.CreateProfileAsync("Demo Profile");
+        await _profileService.SetActiveProfileAsync(profileId);
+        var vm = CreateViewModel();
+        await vm.LoadProfilesAsync();
+
+        // 用演示场景真正注入的数据构造，卡片操作区（选项 / 启停 / 移除）要和真实模组一样齐全。
+        vm.AddDemoMod(TutorialDemoModFactory.Create(default(JsonElement)));
+        var row = Assert.Single(vm.ProfileRows);
+
+        Assert.True(row.IsDemo);
+        Assert.True(row.Enabled);
+        Assert.True(row.HasOptions);
+
+        // 启停只翻内存开关：配置内容不变，库里也不会多出这条虚拟模组。
+        await vm.ToggleModEnabledCommand.ExecuteAsync(row);
+        Assert.False(row.Enabled);
+        Assert.Empty((await _profileService.GetProfileByIdAsync(profileId))!.Mods);
+
+        // 移除只撤掉演示卡片，真实配置项与库都不受影响。
+        await vm.RemoveModFromProfileCommand.ExecuteAsync(row);
+        Assert.Empty(vm.ProfileRows);
+        Assert.Empty((await _profileService.GetProfileByIdAsync(profileId))!.Mods);
+    }
+
+    [Fact]
+    public async Task DemoModRow_ShouldSitAboveRealModsAndKeepTheirOrder()
+    {
+        var mod = await AddModAsync("Real Mod");
+        var profileId = await _profileService.CreateProfileAsync("Mixed Profile");
+        await _profileService.AddModToProfileAsync(profileId, mod.Id);
+        await _profileService.SetActiveProfileAsync(profileId);
+        var vm = CreateViewModel();
+        await vm.LoadProfilesAsync();
+        var real = Assert.Single(vm.ProfileRows);
+
+        vm.AddDemoMod(new Mod { Id = Guid.NewGuid(), Name = "演示模组", Version = "1.0.0" });
+
+        Assert.Equal([true, false], vm.ProfileRows.Select(row => row.IsDemo));
+        // 真实模组的位次不受演示行影响，保存顺序里也不会混进演示模组。
+        Assert.Equal(1, real.Position);
+        Assert.Same(real, Assert.Single(vm.ProfileMods));
+        Assert.Equal(mod.Id, Assert.Single((await _profileService.GetProfileByIdAsync(profileId))!.Mods).ModId);
     }
 
     [Fact]
@@ -180,7 +266,7 @@ public sealed class ProfileViewModelTests : IDisposable
         _modRepository = new ModRepository(_dbContext);
         _profileRepository = new ProfileRepository(_dbContext);
         _profileService = new ProfileService(_profileRepository, _modRepository);
-        _modService = new ModService(_modRepository, _storageDirectory, profileService: _profileService);
+        _modService = new ModService(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor(), profileService: _profileService);
     }
 
     [Fact]
@@ -275,7 +361,7 @@ public sealed class ProfileViewModelTests : IDisposable
                  })
         {
             mod.BslRole = role;
-            mod.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+            mod.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
             await _modRepository.UpdateAsync(mod);
         }
         var profileId = await _profileService.CreateProfileAsync("Separator Profile");
@@ -369,7 +455,7 @@ public sealed class ProfileViewModelTests : IDisposable
         Assert.DoesNotContain(vm.ProfileRows, row => row.ModId == Guid.Empty);
 
         mod.BslRole = role;
-        mod.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        mod.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(mod);
         await vm.LoadProfilesCommand.ExecuteAsync(null);
 
@@ -385,11 +471,11 @@ public sealed class ProfileViewModelTests : IDisposable
         for (var index = 0; index < 4; index++) normal.Add(await AddModAsync($"Normal {index}"));
         var dependency = await AddModAsync("Dependency");
         dependency.BslRole = HD2Mimnt.Core.Enums.BslModRole.Dependency;
-        dependency.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        dependency.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(dependency);
         var loader = await AddModAsync("Loader");
         loader.BslRole = HD2Mimnt.Core.Enums.BslModRole.Loader;
-        loader.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        loader.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(loader);
         var profileId = await _profileService.CreateProfileAsync("Lua Boundary");
         await _profileService.SetActiveProfileAsync(profileId);
@@ -496,7 +582,7 @@ public sealed class ProfileViewModelTests : IDisposable
         for (var i = 0; i < 4; i++) mods.Add(await AddModAsync($"Normal {i}"));
         var loader = await AddModAsync("Loader");
         loader.BslRole = HD2Mimnt.Core.Enums.BslModRole.Loader;
-        loader.BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion;
+        loader.BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion;
         await _modRepository.UpdateAsync(loader);
         var profileId = await _profileService.CreateProfileAsync("用户分组");
         await _profileService.SetActiveProfileAsync(profileId);
@@ -852,6 +938,59 @@ public sealed class ProfileViewModelTests : IDisposable
         vm.ModSearchText = string.Empty;
         Assert.Same(rows, vm.ProfileRows);
         Assert.Same(betaRow, vm.ProfileRows.Single(row => row.ModId == beta.Id));
+    }
+
+    [Fact]
+    public async Task WaitForLayoutWritesAsync_WithoutTrackedWrites_ReturnsImmediately()
+    {
+        var vm = CreateViewModel();
+        var started = Stopwatch.StartNew();
+        await vm.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(5));
+        // 没有在飞的写入时不得空等，否则每次正常关闭都会被拖住。
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(1), $"耗时 {started.Elapsed}");
+    }
+
+    [Fact]
+    public async Task WaitForLayoutWritesAsync_WaitsTrackedWriteToFinish()
+    {
+        var vm = CreateViewModel();
+        var write = new TaskCompletionSource();
+        vm.TrackLayoutWrite(write.Task);
+
+        var wait = vm.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(5));
+        await Task.Delay(50);
+        Assert.False(wait.IsCompleted);
+
+        write.SetResult();
+        await wait;
+        Assert.True(wait.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task WaitForLayoutWritesAsync_TimesOutWithoutThrowing()
+    {
+        var vm = CreateViewModel();
+        var write = new TaskCompletionSource();
+        vm.TrackLayoutWrite(write.Task);
+
+        var started = Stopwatch.StartNew();
+        await vm.WaitForLayoutWritesAsync(TimeSpan.FromMilliseconds(100));
+        // 磁盘排队时写入可能远超上限：超时必须放行退出，不能让关闭挂住。
+        Assert.True(started.Elapsed >= TimeSpan.FromMilliseconds(80), $"耗时 {started.Elapsed}");
+        Assert.True(started.Elapsed < TimeSpan.FromSeconds(3), $"耗时 {started.Elapsed}");
+        write.SetResult();
+    }
+
+    [Fact]
+    public async Task TrackLayoutWrite_FaultedWriteDoesNotFailShutdownWait()
+    {
+        var vm = CreateViewModel();
+        var write = new TaskCompletionSource();
+        vm.TrackLayoutWrite(write.Task);
+        write.SetException(new InvalidOperationException("write failed"));
+
+        // 写入失败已由调用方提示用户，关闭等待不应再抛异常阻断退出。
+        await vm.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(5));
     }
 
     private ProfileViewModel CreateViewModel(SettingsService? settings = null)

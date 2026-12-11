@@ -12,6 +12,20 @@
     <Panel>
       <Image x:Name="PreviewImage" Source="{Binding Image}" Stretch="Uniform"
              HorizontalAlignment="Center" VerticalAlignment="Center" Margin="56,64"/>
+      <!-- 原图按需解码，高分辨率图片可能需要较长时间；加载一开始即显示此提示，
+           避免用户误以为点击无效而反复切换图片。 -->
+      <Border x:Name="LoadingPanel" IsVisible="{Binding IsLoading}" Tapped="LoadingPanel_Tapped"
+              Background="{DynamicResource Surface3Brush}" BorderBrush="{DynamicResource BorderBrush}"
+              BorderThickness="1" CornerRadius="8" Padding="24,18"
+              HorizontalAlignment="Center" VerticalAlignment="Center">
+        <StackPanel Spacing="12" HorizontalAlignment="Center">
+          <ProgressBar Width="220" Height="4" IsIndeterminate="True"/>
+          <TextBlock Text="{loc:Loc UI.LoadingOriginalImage}" Foreground="{DynamicResource ImagePreviewForegroundBrush}"
+                     FontSize="14" FontWeight="SemiBold" TextAlignment="Center"/>
+          <TextBlock Text="{loc:Loc UI.LoadingOriginalImageHint}" Foreground="{DynamicResource ImagePreviewForegroundBrush}"
+                     Opacity="0.75" FontSize="12" TextAlignment="Center"/>
+        </StackPanel>
+      </Border>
       <Button Classes="icon-button" Command="{Binding CloseCommand}" HorizontalAlignment="Right" VerticalAlignment="Top"
               Margin="0,16,16,0" ToolTip.Tip="{loc:Loc UI.ClosePreviewEsc}" Foreground="{DynamicResource ImagePreviewForegroundBrush}">
         <controls:UtilityIcon Kind="Close"/>

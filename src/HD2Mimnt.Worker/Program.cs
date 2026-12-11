@@ -1,16 +1,22 @@
 ﻿using HD2Mimnt.Application.Services;
+using HD2Mimnt.Core.Analysis;
+using HD2Mimnt.Core.Hd2IAS;
+using HD2Mimnt.Core.NativeCompanion;
 using HD2Mimnt.Core.AudioPreview;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
+using HD2Mimnt.Infrastructure.Ports;
 using HD2Mimnt.Infrastructure.AudioPreview;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.ModelPreview;
 using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Core.Storage;
 using HD2Mimnt.Infrastructure.Storage;
 using HD2Mimnt.Infrastructure.Workflows;
 using HD2Mimnt.Worker;
+using HD2Mimnt.Infrastructure.Migration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -124,7 +130,8 @@ internal static class Program
     {
         // 与主程序读同一份定位文件（HD2MIMNT_DATA_PATH 由主进程环境继承），
         // 保证隔离测试与存储搬迁后 Worker 打开的是同一个数据库。
-        var storage = new StorageSettingsService(new StorageLocationStore());
+        var storageStore = new StorageLocationStore();
+        var storage = new StorageSettingsService(storageStore, new StorageMigration(storageStore));
         var locations = storage.Current;
         Directory.CreateDirectory(locations.AppDataPath);
         Directory.CreateDirectory(locations.ModsPath);
@@ -135,6 +142,12 @@ internal static class Program
         // 与 UI/CLI 一致：用户覆盖的加载器目录也要在子进程生效，否则导入识别和部署排序会用默认目录。
         LoaderRegistry.Initialize(locations.AppDataPath);
 
+        // Core 端口 → Infrastructure 适配器（与主程序同一套实现）。
+        services.AddInfrastructurePorts();
+        services.AddSingleton<ArchivePasswordService>();
+        services.AddSingleton<IArchiveExtractor>(sp => new PasswordAwareArchiveExtractor(
+            sp.GetRequiredService<ArchivePasswordService>(),
+            sp.GetRequiredService<IPasswordArchiveExtractor>()));
         services.AddSingleton(storage);
         services.AddSingleton(new HD2MimntDbContext(locations.DatabasePath));
         services.AddSingleton<ISettingsRepository>(_ => new SettingsRepository(locations.DatabasePath));
@@ -163,24 +176,15 @@ internal static class Program
             Path.Combine(locations.CachePath, "HellForgeSync")));
         services.AddSingleton(sp => new DeploymentStateMigrationService(
             sp.GetRequiredService<HD2MimntDbContext>(), sp.GetService<ILogger<DeploymentStateMigrationService>>()));
+        services.AddSingleton<IDeploymentStateMigration>(sp => sp.GetRequiredService<DeploymentStateMigrationService>());
 
         services.AddSingleton<IDeploymentMethod, CopyDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, SymbolicLinkDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, HardLinkDeploymentMethod>();
         services.AddSingleton(sp => new Mdl3CompanionService(
-            sp.GetService<IAuthenticodeVerifier>() ?? new AuthenticodeVerifier(),
+            sp.GetRequiredService<IMdl3CompanionInstaller>(),
+            sp.GetRequiredService<IEacCertificateInstaller>(),
             sp.GetService<ILogger<Mdl3CompanionService>>()));
-
-        services.AddSingleton<IIasSystemService>(sp => new IasSystemService(
-            sp.GetRequiredService<ModService>(), sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton<IIasCompanionService>(sp => new IasCompanionService(
-            sp.GetRequiredService<IIasSystemService>(),
-            sp.GetRequiredService<ModService>(),
-            sp.GetRequiredService<IDeploymentRepository>(),
-            sp.GetRequiredService<SettingsService>(),
-            Path.Combine(locations.AppDataPath, "IAS-Transactions"),
-            Path.Combine(locations.AppDataPath, "Cache", "IAS-Generator"),
-            Path.Combine(locations.AppDataPath, "IAS-System", "deployment.json")));
 
         services.AddSingleton(sp => new DeploymentService(
             sp.GetRequiredService<IProfileRepository>(),
@@ -190,13 +194,12 @@ internal static class Program
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<DeploymentStateMigrationService>(),
-            // 与 UI 相同：部署成功后才触发 armor 配套生成，延迟解析避免 ModService↔DeploymentService 构造环。
-            () => sp.GetService<IIasCompanionService>(),
-            sp.GetRequiredService<Mdl3CompanionService>()));
+            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
 
         services.AddSingleton(sp => new ModService(
             sp.GetRequiredService<IModRepository>(),
             locations.ModsPath,
+            sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetService<ILogger<ModService>>(),
             sp.GetRequiredService<DeploymentService>(),
             locations.TempPath,
@@ -219,6 +222,7 @@ internal static class Program
             (GameUnitReferenceReader)sp.GetRequiredService<IGameUnitReferenceReader>());
         services.AddSingleton<IModelPreviewReader, PatchResourceInspectionService>();
         services.AddSingleton<GameAudioBaselineProvider>();
+        services.AddSingleton<IGameAudioBaselineProvider>(sp => sp.GetRequiredService<GameAudioBaselineProvider>());
         services.AddSingleton<IAudioPreviewReader, AudioBankInspectionService>();
         services.AddSingleton<IAudioPlaybackEngine, AudioPlaybackEngine>();
     }

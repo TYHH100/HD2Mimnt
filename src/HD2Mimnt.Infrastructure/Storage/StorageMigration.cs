@@ -1,13 +1,14 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Data;
 using Microsoft.Data.Sqlite;
-using static HD2Mimnt.Infrastructure.Storage.StorageLocationStore;
+using static HD2Mimnt.Core.Storage.StorageLocationStore;
+using HD2Mimnt.Core.Storage;
 
 namespace HD2Mimnt.Infrastructure.Storage;
 
 /// <summary>启动期搬迁。复制完成才发布定位文件；提交日志使中断后的启动可以继续提交。</summary>
-public sealed class StorageMigration(StorageLocationStore store)
+public sealed class StorageMigration(StorageLocationStore store) : IStorageMigrator
 {
     private const string Marker = ".hd2mimnt-migration";
     private StorageLocations Current => store.State.Current;
@@ -50,7 +51,7 @@ public sealed class StorageMigration(StorageLocationStore store)
         }
     }
 
-    public async Task CheckLinkedDeploymentsAsync(StorageLocations next, CancellationToken token)
+    public async Task CheckLinkedDeploymentsAsync(StorageLocations next, CancellationToken token = default)
     {
         if (Same(Current.ModsPath, next.ModsPath) || !File.Exists(Current.DatabasePath)) return;
         await using var connection = Open(Current.DatabasePath, SqliteOpenMode.ReadOnly);
@@ -66,7 +67,7 @@ public sealed class StorageMigration(StorageLocationStore store)
             throw new InvalidOperationException("模组仍有符号链接部署，请先在配置文件页清理部署，再修改模组库位置。");
     }
 
-    public async Task<string?> ApplyAsync(CancellationToken token)
+    public async Task<string?> ApplyAsync(CancellationToken token = default)
     {
         if (store.State.Pending == null) return null;
         // 先把旧版缓存收拢到当前缓存根，再执行用户的跨盘搬迁。

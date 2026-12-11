@@ -15,6 +15,10 @@ namespace HD2Mimnt.UI.ViewModels;
 public partial class DevToolsViewModel : ObservableObject
 {
     public AyakaModsAccountViewModel? AyakaAccount { get; init; }
+
+    /// <summary>由主窗口提供：打开功能引导制作器，开发工具窗口只负责入口展示。</summary>
+    public IRelayCommand? OpenTutorialMakerCommand { get; init; }
+
     public BrowseModsViewModel? BrowseMods { get; init; }
     private readonly TestDataService _testDataService;
     private readonly ProfileService _profileService;
@@ -37,9 +41,6 @@ public partial class DevToolsViewModel : ObservableObject
     private int _progress;
 
     [ObservableProperty]
-    private string _nexusApiKey = string.Empty;
-
-    [ObservableProperty]
     private string _nexusStatusMessage = string.Empty;
 
     [ObservableProperty]
@@ -54,11 +55,6 @@ public partial class DevToolsViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(ApplyNexusOAuthClientIdCommand))]
     private bool _isSavingNexusOAuthClientId;
 
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyNexusApiKeyCommand))]
-    [NotifyCanExecuteChangedFor(nameof(ClearNexusApiKeyCommand))]
-    private bool _isSavingNexusKey;
-
     public DevToolsViewModel(TestDataService testDataService, ProfileService profileService,
         NexusModsTestService nexusModsTestService)
     {
@@ -71,12 +67,9 @@ public partial class DevToolsViewModel : ObservableObject
 
     private void RefreshNexusStatus() => NexusStatusMessage = _nexusModsTestService.IsOAuthSignedIn
         ? $"已登录 N 网：{_nexusModsTestService.UserName}"
-        : _nexusModsTestService.IsAuthenticated
-        ? _nexusModsTestService.IsApiKeySaved ? "已配置 N 网认证，密钥已加密保存（尚未验证密钥）。"
-            : "已配置 N 网认证（尚未验证密钥）。"
-        : "尚未配置 N 网 API 密钥。";
+        : _nexusModsTestService.IsOAuthConfigured ? "尚未登录 N 网。"
+        : "OAuth 应用申请中；个人 API 密钥请在“设置 → 账号”填写。";
 
-    private bool CanChangeNexusKey() => !IsSavingNexusKey;
     private bool CanChangeNexusClientId() => !IsSavingNexusOAuthClientId;
 
     [RelayCommand(CanExecute = nameof(CanChangeNexusClientId))]
@@ -94,37 +87,6 @@ public partial class DevToolsViewModel : ObservableObject
         catch (InvalidOperationException ex) { NexusOAuthConfigurationMessage = ex.Message; }
         catch { NexusOAuthConfigurationMessage = UiLocalization.Current["Nexus.ClientIdSaveFailed"]; }
         finally { IsSavingNexusOAuthClientId = false; }
-    }
-    [RelayCommand(CanExecute = nameof(CanChangeNexusKey))]
-    private async Task ApplyNexusApiKeyAsync()
-    {
-        IsSavingNexusKey = true;
-        try
-        {
-            await _nexusModsTestService.ApplyApiKeyAsync(NexusApiKey);
-            NexusApiKey = string.Empty;
-            RefreshNexusStatus();
-        }
-        catch (ArgumentException)
-        {
-            NexusStatusMessage = "请输入有效的 API 密钥，不能包含换行或控制字符。";
-        }
-        catch { NexusStatusMessage = "密钥保存失败，未更改原密钥，请重试。"; }
-        finally { IsSavingNexusKey = false; }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanChangeNexusKey))]
-    private async Task ClearNexusApiKeyAsync()
-    {
-        IsSavingNexusKey = true;
-        try
-        {
-            await _nexusModsTestService.ClearApiKeyAsync();
-            NexusApiKey = string.Empty;
-            RefreshNexusStatus();
-        }
-        catch { NexusStatusMessage = "密钥清除失败，保存的数据仍保留，请重试。"; }
-        finally { IsSavingNexusKey = false; }
     }
 
     partial void OnIsGeneratingChanged(bool value) => CanCancel = value;

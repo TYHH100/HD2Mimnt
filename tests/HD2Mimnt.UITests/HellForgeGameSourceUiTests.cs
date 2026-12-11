@@ -26,6 +26,10 @@ public sealed partial class FluentAvaloniaUiTests
             window.Show();
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
+            // 游戏分组默认折叠，先展开再验证游戏源切换。
+            view.FindControl<FASettingsExpander>("GameSettings")!.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
 
             var officialRadio = view.FindControl<RadioButton>("OfficialGameSourceRadio")!;
             var hellForgeRadio = view.FindControl<RadioButton>("HellForgeGameSourceRadio")!;

@@ -5,6 +5,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Resources;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -22,7 +23,7 @@ namespace HD2Mimnt.UI.ViewModels;
 /// 模组库 ViewModel
 /// 实现搜索、筛选、排序、批量操作等功能
 /// </summary>
-public partial class LibraryViewModel : ObservableObject
+public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemoHost
 {
     [RelayCommand]
     private async Task LaunchGameAsync()
@@ -84,6 +85,62 @@ public partial class LibraryViewModel : ObservableObject
         }
     }
 
+    /// <summary>库页右键：把 HD2IAS 模组转换为 IAS 2.0 模型（转换后直接入库）。</summary>
+    [RelayCommand]
+    private async Task ConvertModToIas2Async(ModItemViewModel? mod)
+    {
+        // 菜单已按实验开关过滤；这里兜底，避免开关关闭后残留入口仍改写模组库。
+        if (mod is null || _ias2 is null || !IsIas2ConversionEnabled) return;
+        if (_hd2ClBusy || _ias2Busy)
+        {
+            _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        _ias2Busy = true;
+        try
+        {
+            var inspection = await _ias2.InspectAsync(mod.Id);
+            var check = Ias2ConversionGuard.Check(mod.Name, inspection);
+            if (!check.CanConvert)
+            {
+                if (check.IsError) _notificationService.ShowError(check.Message, "IAS 2.0");
+                else _notificationService.ShowInfo(check.Message, "IAS 2.0");
+                return;
+            }
+            var (variant, canceled) = await Ias2VariantSelection.ResolveAsync(_ias2, _ias2VariantPrompt, mod.Id);
+            if (canceled)
+            {
+                _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+                return;
+            }
+            _notificationService.ShowInfo($"正在转换 {mod.Name} 为 IAS 2.0 模型…", "IAS 2.0");
+            var progress = new Progress<string>(message =>
+                _notificationService.ShowInfo(message, "IAS 2.0", 1500));
+            var result = await _ias2.ConvertAsync(mod.Id, variant?.Folders, variant?.Name,
+                inspection.RigPack, progress);
+            await LoadModsAsync();
+            await _searchService.BuildIndexAsync();
+            ImportedModsChanged?.Invoke(this, EventArgs.Empty);
+            var summary = result.SourceDisabled
+                ? $"已生成「{result.Name}」并加入当前配置，源模组已在当前配置中禁用。"
+                : $"已生成「{result.Name}」并导入模组库；当前没有配置文件，源模组未改动。";
+            if (result.Notes is { Count: > 0 }) summary += " 注意：" + string.Join("；", result.Notes);
+            _notificationService.ShowSuccess(summary, "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
+        }
+    }
+
     private readonly ModService _modService;
     public ModVersionsViewModel LocalVersions { get; }
     private readonly SearchService _searchService;
@@ -101,7 +158,10 @@ public partial class LibraryViewModel : ObservableObject
     private readonly TaskService? _taskService;
     private readonly HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService? _hd2Cl;
     private readonly IHd2ClVariantPrompt? _hd2ClVariantPrompt;
+    private readonly HD2Mimnt.Core.Hd2IAS.IIas2ConversionService? _ias2;
+    private readonly IIas2VariantPrompt? _ias2VariantPrompt;
     private bool _hd2ClBusy;
+    private bool _ias2Busy;
     private CancellationTokenSource? _luaExtractionCts;
 
     /// <summary>插件贡献到模组右键菜单的命令（已启用插件、按授权状态标注）。</summary>
@@ -238,6 +298,15 @@ public partial class LibraryViewModel : ObservableObject
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BatchConvertToHd2ClCommand))]
     private bool _hasHd2IrSelection;
+
+    /// <summary>选中项里是否包含还能转成 IAS 2.0 的源模组；已转换成品不再计入。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BatchConvertToIas2Command))]
+    private bool _hasIas2Selection;
+
+    /// <summary>IAS 2.0 转换属实验功能，默认关闭；右键菜单、批量按钮与命令都以此为准。</summary>
+    public bool IsIas2ConversionEnabled =>
+        _settingsService?.GetSetting(SettingKeys.Ias2ConversionEnabled, false) == true;
 
     [ObservableProperty]
     private bool _isAllSelected;
@@ -456,16 +525,20 @@ public partial class LibraryViewModel : ObservableObject
         LuaExtractionService? luaExtraction = null, IPluginService? pluginService = null,
         TaskService? taskService = null, HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService? hd2Cl = null,
         IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null,
-        HellForgeModSyncService? hellForgeSync = null)
+        HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null,
+        HD2Mimnt.Core.Hd2IAS.IIas2ConversionService? ias2 = null, IIas2VariantPrompt? ias2VariantPrompt = null)
     {
         _gpuUsageService = gpuUsageService;
         _taskService = taskService;
         _hd2Cl = hd2Cl;
         _hd2ClVariantPrompt = hd2ClVariantPrompt;
+        _ias2 = ias2;
+        _ias2VariantPrompt = ias2VariantPrompt;
         _pluginService = pluginService;
         ModelPreview = modelPreview;
         AudioPreview = audioPreview;
         Compatibility = compatibility;
+        TextureDownscale = textureDownscale;
         _luaExtraction = luaExtraction;
         _modService = modService;
         _modService?.NoticeDismissed += OnModNoticeDismissed;
@@ -783,6 +856,8 @@ public partial class LibraryViewModel : ObservableObject
                 item.ApplyNoticeStyle(noticeStyle);
                 return item;
             }).ToList());
+            // 预览期间注入的演示模组不来自数据库：重建列表时补回顶部，避免点一次刷新就消失。
+            if (_demoMods.Count > 0) _allMods.InsertRange(0, _demoMods);
             _tagPool = null;
             await LoadTagColorsAsync();
             foreach (var mod in _allMods) mod.CompatibilityBadge = Compatibility?.GetBadge(mod.Id);
@@ -994,6 +1069,18 @@ public partial class LibraryViewModel : ObservableObject
     /// <summary>设置页保存模组库/搜索选项后的运行时响应：搜索规则立即刷新，Lua 自动拆包开关驱动补拆或取消。</summary>
     private void OnLibrarySettingsChanged(object? sender, SettingChangedEventArgs e)
     {
+        if (e.Key == SettingKeys.Ias2ConversionEnabled)
+        {
+            // 实验开关只影响入口：刷新派生状态，已在进行的转换不打断。
+            void ApplyGate()
+            {
+                OnPropertyChanged(nameof(IsIas2ConversionEnabled));
+                UpdateSelectionState();
+            }
+            if (Dispatcher.UIThread.CheckAccess()) ApplyGate();
+            else Dispatcher.UIThread.Post(ApplyGate);
+            return;
+        }
         if (e.Key == SettingKeys.ModNoticeStyle)
         {
             var style = e.NewValue as string;
@@ -1489,6 +1576,45 @@ public partial class LibraryViewModel : ObservableObject
         finally
         {
             IsLoading = false;
+        }
+    }
+
+    /// <summary>把选中的多个 HD2IAS 源模组批量转换为 IAS 2.0 模型。</summary>
+    [RelayCommand(CanExecute = nameof(HasIas2Selection))]
+    private async Task BatchConvertToIas2Async()
+    {
+        if (_ias2 is null || !IsIas2ConversionEnabled) return;
+        if (_hd2ClBusy || _ias2Busy)
+        {
+            _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        var items = SelectedMods
+            .Where(mod => mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false })
+            .Select(mod => new Ias2BatchConversion.Item(mod.Id, mod.Name)).ToList();
+        if (items.Count == 0) return;
+
+        _ias2Busy = true;
+        try
+        {
+            var summary = await Ias2BatchConversion.RunAsync(_ias2, _ias2VariantPrompt, items,
+                message => _notificationService.ShowInfo(message, "IAS 2.0", 1800));
+            await LoadModsAsync();
+            await _searchService.BuildIndexAsync();
+            ImportedModsChanged?.Invoke(this, EventArgs.Empty);
+            _notificationService.ShowSuccess(summary.Describe(), "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 批量转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 批量转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
         }
     }
 
@@ -2324,6 +2450,24 @@ public partial class LibraryViewModel : ObservableObject
         SelectedModDetail = mod;
         IsDetailPanelOpen = true;
 
+        // 演示模组不在数据库里：挂真实编辑/删除回调会把内存假数据写进真实库，
+        // 这里只保留关闭与“从内存移除”，其余一律置空（按钮点了也没反应）。
+        if (_demoMods.Contains(mod))
+        {
+            mod.ToggleEnabledCommand = null;
+            mod.RemoveFromProfileCommand = null;
+            mod.DeleteCommand = new RelayCommand(() => RemoveDemoMod(mod));
+            mod.CloseDetailPanelCommand = new RelayCommand(CloseDetailPanel);
+            mod.CheckUpdatesCommand = null;
+            mod.SaveMetadataHandler = null;
+            mod.AddUserTagHandler = null;
+            mod.RemoveUserTagHandler = null;
+            mod.SetTagColorHandler = null;
+            mod.IsEditingMetadata = false;
+            mod.IsCalculatingHash = false;
+            return;
+        }
+
         // 设置详情面板的命令
         mod.ToggleEnabledCommand = new RelayCommand(async () => await ToggleModEnabledAsync(mod));
         mod.RemoveFromProfileCommand = new RelayCommand(async () => await RemoveModFromProfileAsync(mod));
@@ -2380,6 +2524,111 @@ public partial class LibraryViewModel : ObservableObject
         _detailHashCts?.Cancel();
         IsDetailPanelOpen = false;
         SelectedModDetail = null;
+    }
+
+    private bool _demoDetailOpen;
+    private ModItemViewModel? _detailBeforeDemo;
+    private bool _detailPanelOpenBeforeDemo;
+    private readonly List<ModItemViewModel> _demoMods = [];
+
+    /// <summary>
+    /// 引导预览的虚拟模组详情：只把内存模组挂到详情面板上，不加入真实集合、不算哈希、不写库，
+    /// 因此不会出现在筛选/统计/部署里，预览结束后按进入前的现场恢复。
+    /// </summary>
+    public void ShowDemoModDetail(Mod demoMod)
+    {
+        if (!_demoDetailOpen)
+        {
+            _detailBeforeDemo = SelectedModDetail;
+            _detailPanelOpenBeforeDemo = IsDetailPanelOpen;
+        }
+
+        var item = new ModItemViewModel(demoMod)
+        {
+            CloseDetailPanelCommand = new RelayCommand(CloseDemoModDetail)
+        };
+        _demoDetailOpen = true;
+        SelectedModDetail = item;
+        IsDetailPanelOpen = true;
+    }
+
+    /// <summary>撤掉虚拟模组详情，恢复进入前的选中项与面板开合状态。</summary>
+    public void CloseDemoModDetail()
+    {
+        if (!_demoDetailOpen) return;
+        _demoDetailOpen = false;
+        SelectedModDetail = _detailBeforeDemo;
+        IsDetailPanelOpen = _detailPanelOpenBeforeDemo;
+        _detailBeforeDemo = null;
+    }
+
+    /// <summary>
+    /// 引导预览的「虚拟模组入列」：把一条只存在于内存的模组真正放进列表，列表、搜索、详情都能看到它，
+    /// 但不写库、不参与部署与真实启停；预览结束按进入前的状态移除。
+    /// 与 <see cref="ShowDemoModDetail"/> 的区别是不打开详情面板，也不限定页面。
+    /// </summary>
+    public void AddDemoMod(Mod demoMod)
+    {
+        ArgumentNullException.ThrowIfNull(demoMod);
+        if (_demoMods.Any(mod => mod.Id == demoMod.Id)) return;
+
+        var item = CreateDemoModItem(demoMod);
+        _demoMods.Add(item);
+        _allMods.Insert(0, item);
+
+        // 直接放在当前列表顶部：即使正在搜索或筛选，也能看到注入的这条，
+        // 否则“任何页面都能演示”会被搜索词挡掉。
+        FilteredMods.Insert(0, item);
+        FinishDemoModsChange();
+    }
+
+    /// <summary>移除一条演示模组（详情面板的删除按钮走这里，不会动真实数据）。</summary>
+    public void RemoveDemoMod(ModItemViewModel item)
+    {
+        if (!_demoMods.Remove(item)) return;
+        DetachDemoMod(item);
+        FinishDemoModsChange();
+    }
+
+    /// <summary>撤掉全部演示模组；可重复调用。</summary>
+    public void RemoveDemoMods()
+    {
+        if (_demoMods.Count == 0) return;
+        foreach (var item in _demoMods) DetachDemoMod(item);
+        _demoMods.Clear();
+        FinishDemoModsChange();
+    }
+
+    private void DetachDemoMod(ModItemViewModel item)
+    {
+        _allMods.Remove(item);
+        FilteredMods.Remove(item);
+        SelectedMods.Remove(item);
+        if (!ReferenceEquals(SelectedModDetail, item)) return;
+        IsDetailPanelOpen = false;
+        SelectedModDetail = null;
+    }
+
+    private void FinishDemoModsChange()
+    {
+        FilteredModCount = FilteredMods.Count;
+        IsEmpty = _allMods.Count == 0;
+        UpdateResultState();
+        _ = UpdateStatisticsAsync();
+    }
+
+    /// <summary>
+    /// 演示模组只供展示：删除只在内存里移除，启用/移出配置/检查更新一律禁用，
+    /// 避免误触把真实库或部署状态改掉。
+    /// </summary>
+    private ModItemViewModel CreateDemoModItem(Mod demoMod)
+    {
+        var item = new ModItemViewModel(demoMod);
+        item.DeleteCommand = new RelayCommand(() => RemoveDemoMod(item));
+        item.ToggleEnabledCommand = null;
+        item.RemoveFromProfileCommand = null;
+        item.CheckUpdatesCommand = null;
+        return item;
     }
 
     /// <summary>
@@ -2562,6 +2811,8 @@ public partial class LibraryViewModel : ObservableObject
         SelectedCount = SelectedMods.Count;
         IsAllSelected = FilteredMods.Count > 0 && FilteredMods.All(mod => mod.IsSelected);
         HasHd2IrSelection = SelectedMods.Any(mod => mod.IsHd2Ir);
+        HasIas2Selection = IsIas2ConversionEnabled
+            && SelectedMods.Any(mod => mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false });
         BatchDisableCommand.NotifyCanExecuteChanged();
         RemoveSelectedFromProfileCommand.NotifyCanExecuteChanged();
         BatchDeleteCommand.NotifyCanExecuteChanged();

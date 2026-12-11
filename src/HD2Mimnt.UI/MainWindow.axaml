@@ -47,15 +47,17 @@
         <StaticResource x:Key="NavigationViewTopPaneBackground" ResourceKey="ChromeFillBrush"/>
         <StaticResource x:Key="NavigationViewContentBackground" ResourceKey="ContentFillBrush"/>
       </fa:FANavigationView.Resources>
+      <!-- 顶部导航是最常见的引导目标：显式登记锚点，拾取才能选中“模组库”这一项而不是整条导航。
+           锚点名稳定，页面顺序或可见性变化（设置项开关）都不会改变它。 -->
       <fa:FANavigationView.MenuItems>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Profiles}" IconSource="Folder" Tag="0" IsVisible="{Binding SettingsViewModel.ShowProfilesEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Library}" IconSource="Library" Tag="1" IsVisible="{Binding SettingsViewModel.ShowLibraryEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc Browse.Title}" IconSource="Globe" Tag="5" IsVisible="{Binding SettingsViewModel.ShowBrowseEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc Creator.Title}" IconSource="Edit" Tag="6" IsVisible="{Binding SettingsViewModel.ShowModCreationEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc HellForge.Title}" IconSource="Save" Tag="7" IsVisible="{Binding SettingsViewModel.ShowHellForgeEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Conflicts}" IconSource="Important" Tag="2" IsVisible="{Binding SettingsViewModel.ShowConflictsEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc UI.Tools}" IconSource="Repair" Tag="3" IsVisible="{Binding SettingsViewModel.ShowToolsEntry}"/>
-        <fa:FANavigationViewItem Content="{loc:Loc Settings.Title}" IconSource="Settings" Tag="4"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Profiles}" IconSource="Folder" Tag="0" controls:TutorialAnchor.Key="nav.profiles" IsVisible="{Binding SettingsViewModel.ShowProfilesEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Library}" IconSource="Library" Tag="1" controls:TutorialAnchor.Key="nav.library" IsVisible="{Binding SettingsViewModel.ShowLibraryEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc Browse.Title}" IconSource="Globe" Tag="5" controls:TutorialAnchor.Key="nav.browse" IsVisible="{Binding SettingsViewModel.ShowBrowseEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc Creator.Title}" IconSource="Edit" Tag="6" controls:TutorialAnchor.Key="nav.creator" IsVisible="{Binding SettingsViewModel.ShowModCreationEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc HellForge.Title}" IconSource="Save" Tag="7" controls:TutorialAnchor.Key="nav.hellforge" IsVisible="{Binding SettingsViewModel.ShowHellForgeEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Conflicts}" IconSource="Important" Tag="2" controls:TutorialAnchor.Key="nav.conflicts" IsVisible="{Binding SettingsViewModel.ShowConflictsEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc UI.Tools}" IconSource="Repair" Tag="3" controls:TutorialAnchor.Key="nav.tools" IsVisible="{Binding SettingsViewModel.ShowToolsEntry}"/>
+        <fa:FANavigationViewItem Content="{loc:Loc Settings.Title}" IconSource="Settings" Tag="4" controls:TutorialAnchor.Key="nav.settings"/>
       </fa:FANavigationView.MenuItems>
       <fa:FANavigationView.PaneFooter>
         <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center" Margin="12,0,16,0">
@@ -149,7 +151,8 @@
         </Grid>
       </Border>
     </Border>
-    <controls:ImagePreviewOverlay Grid.RowSpan="3" DataContext="{Binding ImagePreview}" ZIndex="300"/>
+    <!-- 原图预览是临时查看层，需盖住降采样/工具浮层（ZIndex 350~380），但低于全屏拖拽提示。 -->
+    <controls:ImagePreviewOverlay Grid.RowSpan="3" DataContext="{Binding ImagePreview}" ZIndex="390"/>
     <Border Grid.RowSpan="3" IsVisible="{Binding LibraryViewModel.IsDeploymentProgressOpen}"
             Background="{DynamicResource OverlayScrimBrush}" ZIndex="340" motion:MotionEffects.Entrance="True">
       <Border x:Name="DeploymentOperationSurface" Background="{DynamicResource Surface2Brush}"
@@ -187,6 +190,7 @@
     </Border>
     <controls:ModelPreviewOverlay x:Name="ModelPreviewOverlay" Grid.RowSpan="3" DataContext="{Binding ModelPreview}" ZIndex="370"/>
     <controls:AudioPreviewOverlay x:Name="AudioPreviewOverlay" Grid.RowSpan="3" DataContext="{Binding AudioPreview}" ZIndex="375"/>
+    <controls:TextureDownscaleOverlay x:Name="TextureDownscaleOverlay" Grid.RowSpan="3" DataContext="{Binding TextureDownscale}" ZIndex="380"/>
     <controls:ModCompatibilityOverlay x:Name="CompatibilityOverlay" Grid.RowSpan="3" DataContext="{Binding Compatibility}" ZIndex="360"/>
     <controls:ModImportOverlay x:Name="ModImportOverlay" Grid.RowSpan="3" DataContext="{Binding LibraryViewModel}" ZIndex="350"/>
     <Border x:Name="ImportDragHint" Grid.RowSpan="3" Background="{DynamicResource OverlayScrimBrush}"
@@ -201,5 +205,8 @@
       </Border>
     </Border>
   </Grid>
+  <!-- 功能引导：制作器拾取层与预览层，仅开发工具主动开启时可见；不占用内置教程入口。 -->
+  <controls:TutorialGuideOverlay x:Name="TutorialGuideOverlay" ZIndex="560"/>
+  <controls:TutorialPickerOverlay x:Name="TutorialPickerOverlay" ZIndex="600"/>
   </Grid>
 </Window>

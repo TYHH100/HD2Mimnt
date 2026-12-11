@@ -9,6 +9,7 @@
     <PackageReference Include="coverlet.collector" />
     <PackageReference Include="Microsoft.Extensions.Logging" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="ModelContextProtocol" />
     <PackageReference Include="Moq" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" />
@@ -19,15 +20,31 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Update="Infrastructure\schema-snapshot.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\HD2Mimnt.Core\HD2Mimnt.Core.csproj" />
     <ProjectReference Include="..\..\src\HD2Mimnt.Infrastructure\HD2Mimnt.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\HD2Mimnt.Application\HD2Mimnt.Application.csproj" />
     <ProjectReference Include="..\..\src\HD2Mimnt.PluginLua\HD2Mimnt.PluginLua.csproj" />
     <ProjectReference Include="..\..\src\HD2Mimnt.UI\HD2Mimnt.UI.csproj" />
+    <ProjectReference Include="..\HD2Mimnt.TestSupport\HD2Mimnt.TestSupport.csproj" />
     <ProjectReference Include="..\HD2Mimnt.WorkerStub\HD2Mimnt.WorkerStub.csproj" />
     <ProjectReference Include="..\HD2Mimnt.HellForgeCliStub\HD2Mimnt.HellForgeCliStub.csproj" />
-    <!-- 沙箱逃逸探针是编译型插件，只有真正跑起来才能验证进程边界 -->
-    <ProjectReference Include="..\..\samples\plugins\EscapeProbe\EscapeProbe.csproj" />
   </ItemGroup>
+
+  <Target Name="BuildAndCopyNet48PluginFixture" AfterTargets="Build">
+    <MSBuild Projects="..\HD2Mimnt.PluginFixtures\HD2Mimnt.PluginFixtures.csproj"
+             Targets="Restore;Build"
+             Properties="Configuration=$(Configuration)" />
+    <ItemGroup>
+      <Net48PluginFixture Include="..\HD2Mimnt.PluginFixtures\bin\$(Configuration)\net48\HD2Mimnt.PluginFixtures*.dll" />
+      <Net48PluginFixture Include="..\HD2Mimnt.PluginFixtures\bin\$(Configuration)\net48\manifest.json" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Net48PluginFixture)" DestinationFolder="$(OutDir)PluginFixtures\net48" SkipUnchangedFiles="true" />
+  </Target>
 
 </Project>

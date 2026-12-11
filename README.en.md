@@ -10,7 +10,8 @@ A Helldivers 2 mod manager built on .NET 10 and Avalonia, primarily targeting Wi
 - **Configuration system**: multiple profiles for the mods enabled in different scenarios, switched with one click
 - **Several deployment methods**: copy, symbolic links, hard links
 - **Background tasks**: scanning, importing and deployment run asynchronously with progress reporting and cancellation
-- **Plugin system**: an SDK plus a separate host process, so plugins run isolated; supports DLL, Lua and hybrid plugins
+- **Plugin system**: an SDK plus a separate host process, so plugins run isolated; supports .NET 10 / .NET Framework 4.8 DLL, Lua, web, and hybrid plugins
+- **Plugin development**: the official .NET template, API and AI development guides, and samples live in the independent [HD2Mimnt-Plugin-Template](https://github.com/TYHH100/HD2Mimnt-Plugin-Template) repository
 
 ## Tech Stack
 

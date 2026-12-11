@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
@@ -14,6 +15,7 @@ using HD2Mimnt.UI;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.UITests;
 
@@ -56,7 +58,11 @@ public sealed partial class FluentAvaloniaUiTests
             main.NavigateToSettingsCommand.Execute(null);
             preferences.SelectedCategory = "配置文件";
             Layout();
-            var freeOrderToggle = window.GetVisualDescendants().OfType<SettingsView>().Single()
+            var settingsView = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 设置分组默认折叠，先展开配置文件分组再验证锁定开关。
+            settingsView.FindControl<FASettingsExpander>("ProfileSettings")!.IsExpanded = true;
+            Layout();
+            var freeOrderToggle = settingsView
                 .FindControl<ToggleSwitch>("FreeLoaderOrderToggle")!;
             Assert.True(freeOrderToggle.IsChecked);
             Assert.True(freeOrderToggle.IsEnabled);
@@ -136,6 +142,7 @@ public sealed partial class FluentAvaloniaUiTests
             preferences.SelectedCategory = "配置文件"; Layout();
             main.NotificationPanelViewModel.DismissAllToasts(); Layout();
             var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            view.FindControl<FASettingsExpander>("ProfileSettings")!.IsExpanded = true; Layout();
             var toggle = view.FindControl<ToggleSwitch>("LockLoadersToggle")!;
             Click(toggle);
             Assert.False(preferences.LockLoaders);

@@ -1,4 +1,4 @@
-using System.IO.Compression;
+﻿using System.IO.Compression;
 using System.Text.Json.Nodes;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
@@ -6,6 +6,8 @@ using HD2Mimnt.Core.Services;
 using HD2Mimnt.Infrastructure.Archive;
 using HD2Mimnt.Infrastructure.Storage;
 using SharpCompress.Archives;
+using HD2Mimnt.Infrastructure.Ports;
+using HD2Mimnt.Core.Storage;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -18,8 +20,9 @@ public sealed class ModCreationServiceTests : IDisposable
     public ModCreationServiceTests()
     {
         Directory.CreateDirectory(Source);
-        _storage = new(new StorageLocationStore(Path.Combine(_root, "data")));
-        _service = new(_storage);
+        var store = new StorageLocationStore(Path.Combine(_root, "data"));
+        _storage = new(store, new StorageMigration(store));
+        _service = new(new SevenZipArchiveWriterAdapter(), _storage);
     }
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, true); }
     private ModCreationDocument Draft()

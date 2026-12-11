@@ -5,13 +5,13 @@ using System.Text.RegularExpressions;
 using SharpCompress.Archives;
 using SharpCompress.Common;
 using SharpCompress.Readers;
+using HD2Mimnt.Core.ModelConversion.Mmd;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion.Mmd;
 
 public sealed record MmdSourceMetadata(
     string? Name = null, string? Key = null, string? Author = null, string? Icon = null, string? Description = null);
-
-public sealed record MmdSourceOption(string Key, string Name, IReadOnlyList<string> Patches);
 
 public sealed record MmdSourceDocument(
     string SourcePath, IReadOnlyDictionary<string, byte[]> Members, IasValue.Object Meta, IReadOnlyList<string> Patches);

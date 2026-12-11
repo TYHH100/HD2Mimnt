@@ -12,9 +12,9 @@ using TaskStatus = HD2Mimnt.Core.Entities.TaskStatus;
 namespace HD2Mimnt.UI.ViewModels;
 
 public partial class ModImportViewModel(ModService modService, SettingsService? settingsService = null,
-    TaskService? taskService = null) : ObservableObject
+    TaskService? taskService = null, ArchivePasswordService? passwords = null) : ObservableObject
 {
-    public ArchivePasswordsViewModel Passwords { get; } = new(settingsService);
+    public ArchivePasswordsViewModel Passwords { get; } = new(passwords);
     private TaskCompletionSource<string>? _passwordRequest;
     [ObservableProperty] private bool _hasPasswordRequest;
     [ObservableProperty] private string _passwordArchive = "";

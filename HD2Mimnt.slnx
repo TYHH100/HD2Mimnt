@@ -11,15 +11,8 @@
     <Project Path="src/HD2Mimnt.UI/HD2Mimnt.UI.csproj" />
     <Project Path="src/HD2Mimnt.Worker/HD2Mimnt.Worker.csproj" />
   </Folder>
-  <Folder Name="/samples/">
-    <Project Path="samples/plugins/AiSummarizer/AiSummarizer.csproj" />
-    <Project Path="samples/plugins/EscapeProbe/EscapeProbe.csproj" />
-    <Project Path="samples/plugins/HelloWorld/HelloWorld.csproj" />
-    <Project Path="samples/plugins/LuaHybrid/HybridTools.csproj" />
-    <Project Path="samples/plugins/ThemeShowcase/ThemeShowcase.csproj" />
-    <Project Path="samples/plugins/WebUiDashboard/WebUiDashboard.csproj" />
-  </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/HD2Mimnt.TestSupport/HD2Mimnt.TestSupport.csproj" />
     <Project Path="tests/HD2Mimnt.Tests/HD2Mimnt.Tests.csproj" />
     <Project Path="tests/HD2Mimnt.HellForgeCliStub/HD2Mimnt.HellForgeCliStub.csproj" />
     <Project Path="tests/HD2Mimnt.PerformanceTests/HD2Mimnt.PerformanceTests.csproj" />

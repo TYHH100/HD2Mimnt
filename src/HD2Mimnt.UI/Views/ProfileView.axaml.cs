@@ -173,6 +173,14 @@ public partial class ProfileView : UserControl
         if (sender is not Border { DataContext: ProfileModViewModel mod } card
             || DataContext is not ProfileViewModel vm) return;
 
+        // 演示行没有对应的模组文件与配置记录：右键菜单里的删除/移动/添加到其他配置都会落到不存在的目标上，
+        // 干脆不弹菜单，避免教程预览期间误操作真实数据。
+        if (mod.IsDemo)
+        {
+            e.Handled = true;
+            return;
+        }
+
         ShowModContextMenu(card, mod, vm);
         e.Handled = true;
     }
@@ -201,6 +209,8 @@ public partial class ProfileView : UserControl
         if (vm.ModelPreview != null) modEntries.Add(new ContextMenuItem("模型预览", vm.PreviewModelCommand, "Package") { CommandParameter = mod });
         if (mod.SourceInfo is { IsHd2Ir: true })
             modEntries.Add(new ContextMenuItem("转换为 HD2CL 角色库…", vm.ConvertModToHd2ClCommand, "Package") { CommandParameter = mod });
+        if (mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false } && vm.IsIas2ConversionEnabled)
+            modEntries.Add(new ContextMenuItem("转换为 IAS 2.0 模型…", vm.ConvertModToIas2Command, "Package") { CommandParameter = mod });
         if (vm.AudioPreview != null) modEntries.Add(new ContextMenuItem("音频预览", vm.PreviewAudioCommand, "Package") { CommandParameter = mod });
         if (vm.Compatibility != null) modEntries.Add(new ContextMenuItem("兼容性检查与修复", vm.CheckModCompatibilityCommand, "Repair") { CommandParameter = mod });
         modEntries.Add(new ContextMenuItem("添加到其他配置文件…", vm.AddModToOtherProfilesCommand, "Add") { CommandParameter = mod });
@@ -316,7 +326,7 @@ public partial class ProfileView : UserControl
         ClearSortPreview();
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
-        _ = viewModel.MoveProfileAsync(profileId, targetIndex);
+        viewModel.TrackLayoutWrite(viewModel.MoveProfileAsync(profileId, targetIndex));
     }
 
     /// <summary>根据落点 Y 坐标换算插入位置（行中点之前算插入到该行前）。</summary>
@@ -554,7 +564,7 @@ public partial class ProfileView : UserControl
             {
                 var viewModel = DataContext as ProfileViewModel;
                 ClearSortPreview();
-                if (viewModel != null) _ = viewModel.DropModsIntoGroupAsync(group, groupMovingIds);
+                if (viewModel != null) viewModel.TrackLayoutWrite(viewModel.DropModsIntoGroupAsync(group, groupMovingIds));
                 e.Handled = true;
                 return;
             }
@@ -627,7 +637,7 @@ public partial class ProfileView : UserControl
 
         e.DragEffects = DragDropEffects.Move;
         e.Handled = true;
-        _ = vm.MoveModsAsync(movingIds, anchor);
+        vm.TrackLayoutWrite(vm.MoveModsAsync(movingIds, anchor));
     }
 
     /// <summary>根据落点 Y 坐标换算卡片列表的插入位置，使用当前已实现容器的边界。</summary>
@@ -798,9 +808,10 @@ public partial class ProfileView : UserControl
         var vm = (ProfileViewModel)DataContext!;
         var slot = ComputeModInsertIndex(y);
         var expandedIds = vm.ExpandMovingRows(movingIds);
-        // 自身、多选中的卡片与仅用于显示的 Lua 分组标题都不是插入锚点，继续寻找下一个有效项。
+        // 自身、多选中的卡片、仅用于显示的 Lua 分组标题与演示行都不是插入锚点，继续寻找下一个有效项。
         while (slot < vm.ProfileRows.Count
             && (expandedIds.Contains(vm.ProfileRows[slot].ModId)
+                || vm.ProfileRows[slot].IsDemo
                 || vm.ProfileRows[slot] is { IsSeparator: true, IsUserSeparator: false })) slot++;
         return (slot, slot < vm.ProfileRows.Count ? vm.ProfileRows[slot].ModId : null);
     }

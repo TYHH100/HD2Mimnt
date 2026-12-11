@@ -1,3 +1,4 @@
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginHost.IPC;
 using HD2Mimnt.PluginSDK;
 using System.Text.Json;
@@ -105,14 +106,13 @@ class Program
                 ResultJson = "Plugin loaded and initialized"
             });
 
-            // Wait for commands; 协议以 Type 字符串分发，抽象基类不能直接反序列化
+            // Wait for commands; 协议以 Type 字符串分发，解析逻辑与主程序共享 Core 中的同一定义
             while (pipeClient.IsConnected)
             {
                 var json = await pipeClient.ReceiveRawAsync();
                 if (json is null) break;
 
-                if (TryMessageType(json) == nameof(ExecutePluginCommand) &&
-                    JsonSerializer.Deserialize<ExecutePluginCommand>(json) is { } executeCmd)
+                if (PluginHostMessage.ParseFromManager(json) is ExecutePluginCommand executeCmd)
                 {
                     await HandleExecuteCommandAsync(runtime, context, executeCmd, pipeClient, pluginId);
 
@@ -216,20 +216,6 @@ class Program
                 ErrorMessage = ex.Message,
                 StackTrace = ex.StackTrace
             });
-        }
-    }
-
-    /// <summary>从原始 JSON 中读取消息 Type 判别字段。</summary>
-    static string? TryMessageType(string json)
-    {
-        try
-        {
-            using var doc = JsonDocument.Parse(json);
-            return doc.RootElement.TryGetProperty("Type", out var type) ? type.GetString() : null;
-        }
-        catch (JsonException)
-        {
-            return null;
         }
     }
 }

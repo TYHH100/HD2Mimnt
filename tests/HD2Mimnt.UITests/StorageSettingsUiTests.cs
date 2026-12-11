@@ -1,12 +1,14 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Storage;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
+using HD2Mimnt.Core.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HD2Mimnt.UITests;
@@ -30,6 +32,9 @@ public sealed partial class FluentAvaloniaUiTests
         {
             window.Show();
             var view = (SettingsView)window.Content;
+            // 存储位置分组默认折叠，先展开再验证路径输入框。
+            view.FindControl<FASettingsExpander>("StorageSettings")!.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             foreach (var code in new[] { "zh-CN", "zh-TW", "en-US" })
             foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
             {

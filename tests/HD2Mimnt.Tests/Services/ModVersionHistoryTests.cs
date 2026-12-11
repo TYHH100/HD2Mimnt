@@ -7,6 +7,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.Infrastructure.Deployment;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -27,7 +28,7 @@ public sealed class ModVersionHistoryTests : IDisposable
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _repository = new(_db);
         _settings = new(Path.Combine(_root, "settings"));
-        _mods = new(_repository, Library, settingsService: _settings, tempDirectory: Path.Combine(_root, "temp"));
+        _mods = new(_repository, Library, new SharpCompressArchiveExtractor(), settingsService: _settings, tempDirectory: Path.Combine(_root, "temp"));
     }
 
     [Fact]
@@ -86,7 +87,7 @@ public sealed class ModVersionHistoryTests : IDisposable
         await profiles.AddAsync(profile);
         await _mods.ReplaceFromArchiveAsync(id, CreateArchive("2"), link, new PlatformModFile { Id = "file-2", Version = "2" });
         await _mods.UpdateFromLocalArchiveAsync(id, CreateArchive("3"));
-        var reopened = new ModService(_repository, Library, settingsService: _settings);
+        var reopened = new ModService(_repository, Library, new SharpCompressArchiveExtractor(), settingsService: _settings);
         var first = Assert.Single((await reopened.GetLocalVersionsAsync(id)).Where(v => v.Content.Version == "1"));
         var result = await reopened.SwitchLocalVersionAsync(id, first.Id);
         Assert.Equal("1", result.Mod.Version);
@@ -131,7 +132,7 @@ public sealed class ModVersionHistoryTests : IDisposable
         var failing = new Mock<IModRepository>();
         failing.Setup(r => r.GetByIdAsync(id, It.IsAny<CancellationToken>())).Returns(() => _repository.GetByIdAsync(id));
         failing.Setup(r => r.UpdateAsync(It.IsAny<Mod>(), It.IsAny<CancellationToken>())).ThrowsAsync(new IOException("write failed"));
-        var service = new ModService(failing.Object, Library, settingsService: _settings);
+        var service = new ModService(failing.Object, Library, new SharpCompressArchiveExtractor(), settingsService: _settings);
         await Assert.ThrowsAsync<IOException>(() => switching
             ? service.SwitchLocalVersionAsync(id, before[0].Id)
             : service.UpdateFromLocalArchiveAsync(id, CreateArchive("3")));
@@ -280,7 +281,7 @@ public sealed class ModVersionHistoryTests : IDisposable
         await deployments.AddAsync(record);
         var deployment = new DeploymentService(profiles, _repository, deployments,
             new[] { (IDeploymentMethod)new CopyDeploymentMethod() }, settingsService: _settings);
-        var service = new ModService(_repository, Library, deploymentService: deployment, settingsService: _settings);
+        var service = new ModService(_repository, Library, new SharpCompressArchiveExtractor(), deploymentService: deployment, settingsService: _settings);
 
         var result = await service.SwitchLocalVersionAsync(id, saved.Id);
 

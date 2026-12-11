@@ -6,6 +6,7 @@ using HD2Mimnt.UI.Localization;
 using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.ViewModels;
 
@@ -24,7 +25,7 @@ public sealed class ImportCompatibilityCheckTests : IDisposable
         var repository = new Mock<IModRepository>();
         repository.Setup(r => r.GetByIdsAsync(It.IsAny<IEnumerable<Guid>>(), It.IsAny<CancellationToken>())).ReturnsAsync(mods);
         var service = new ModCompatibilityService(repository.Object, new ModCompatibilityAnalyzer(),
-            new ModService(repository.Object, Path.Combine(_root, "storage")));
+            new ModService(repository.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor()));
         return (service, repository);
     }
 

@@ -2,6 +2,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Application.Cli;
 
@@ -73,6 +74,7 @@ internal static partial class CliHandlers
         {
             var args = new CliArgs(context.Request.Arguments);
             var search = args.Option("--search");
+            var limit = args.Option("--limit");
             if (args.UnknownFlags() is { Count: > 0 } unknown)
                 return CliCommandResponse.Usage("未知选项: " + string.Join(' ', unknown));
 
@@ -82,7 +84,7 @@ internal static partial class CliHandlers
                 ? await mods.GetAllModsAsync(ct)
                 : await mods.SearchModsAsync(search, ct);
             var ordered = source.OrderBy(mod => mod.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            if (int.TryParse(args.Option("--limit"), out var limit) && limit > 0) ordered = ordered.Take(limit).ToList();
+            if (int.TryParse(limit, out var limitCount) && limitCount > 0) ordered = ordered.Take(limitCount).ToList();
 
             var data = ordered.Select(mod => new
             {
@@ -581,11 +583,11 @@ internal static partial class CliHandlers
 
         public static Task<CliCommandResponse> LoaderListAsync(CliCommandContext context, CancellationToken ct)
         {
-            var snapshot = HD2Mimnt.Infrastructure.Analysis.LoaderRegistry.Current;
+            var snapshot = HD2Mimnt.Core.Analysis.LoaderRegistry.Current;
             var data = new
             {
                 ruleVersion = snapshot.RuleVersion,
-                initializationError = HD2Mimnt.Infrastructure.Analysis.LoaderRegistry.InitializationError,
+                initializationError = HD2Mimnt.Core.Analysis.LoaderRegistry.InitializationError,
                 loaders = snapshot.Loaders.Select(loader => new
                 {
                     id = loader.Id,
@@ -599,24 +601,6 @@ internal static partial class CliHandlers
             var message = "加载器识别配置：\n" + string.Join("\n", snapshot.Loaders.Select(loader =>
                 $"  {loader.DisplayName}  角色 {loader.Role}  优先级 {loader.Priority}"));
             return Task.FromResult(CliCommandResponse.Ok(message, data));
-        }
-
-        public static async Task<CliCommandResponse> IasStatusAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var ias = context.Get<IIasSystemService>();
-            var location = await ias.GetInstallLocationAsync(ct);
-            var active = await ias.GetActiveRuntimeIdAsync(ct);
-            IReadOnlyList<string> runtimes = location == null ? [] : await ias.DiscoverRuntimeIdsAsync(location, ct);
-            var data = new { installLocation = location, activeRuntimeId = active, runtimes };
-            var message = $"IAS 安装位置：{location ?? "(未设置)"}\n活动 Runtime：{active ?? "(未设置)"}\n发现 Runtime：{runtimes.Count} 个";
-            return CliCommandResponse.Ok(message, data);
-        }
-
-        public static async Task<CliCommandResponse> IasComponentsAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var components = await context.Get<IIasSystemService>().GetModelComponentsAsync(ct);
-            var data = components.Select(component => new { modId = component.ModId, modName = component.ModName, fileCount = component.Files.Count });
-            return CliCommandResponse.Ok($"共 {components.Count} 个 IAS 模型组件。", data);
         }
 
         private static string? ReadValue(SettingsService settings, string key) => key switch

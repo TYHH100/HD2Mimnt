@@ -60,6 +60,29 @@ public sealed class HelloCommand : IPluginCommand
 
 > **宿主启动时机（懒加载）**：应用启动、安装、启用插件都**不会**拉起插件进程，只有第一次执行该插件的命令（且所需权限已授予）时才启动宿主并调用 `InitializeAsync`。因此界面贡献（页面/菜单/浮窗）在安装后立即出现——它们直接来自 manifest 的静态解析，不依赖插件运行；而 `InitializeAsync` 里的日志要到首次使用才会出现，这是设计行为。不要在 `InitializeAsync` 里假设"应用刚启动"，也不要用它做必须开机执行的工作。
 
+### 2.1 .NET Framework 4.8 开发
+
+`HD2Mimnt.PluginSDK` 同时提供 `net10.0` 与 `net48` 两个目标。插件作者可以只安装 **Visual Studio 2022 与 .NET Framework 4.8 开发包（targeting pack）**，不需要安装 .NET 10 SDK。
+
+> `net48` 插件仍由 `.NET 10 HD2Mimnt.PluginHost.exe` 加载，**不是**在 .NET Framework CLR 中执行。WPF、`System.Web`、Remoting 等 Framework 独有 API 不在兼容范围内；第三方依赖也必须能在 .NET 10 中加载。自动依赖解析覆盖入口所在目录与插件根目录中的托管 DLL，原生依赖不在自动解析承诺内。
+
+官方插件模板与示例维护在独立仓库，默认目标为 `net48`，并提供 `net10.0` 构建与打包脚本；仓库入口见本项目 README 的插件开发说明。模板通过本仓库发布的 `HD2Mimnt.PluginSDK` NuGet 包编译，不引用主仓库源码。
+
+插件包可以只放某个目标的输出目录，也可以同时包含两版：
+
+```text
+MyPlugin/
+├── manifest.json
+├── net10.0/
+│   ├── MyPlugin.dll
+│   └── 其它托管依赖.dll
+└── net48/
+    ├── MyPlugin.dll
+    └── 其它托管依赖.dll
+```
+
+入口选择顺序为：根目录文件 → `net10.0/` → `net48/`。`runtime` 只是元数据，不参与目标框架选择。安装时记录实际选中入口的 SHA-256，因此不要只复制单个 DLL；应保留该目标输出目录所需的完整依赖。
+
 ## 3. 插件形态
 
 插件有四种常见形态，共用同一套清单、权限与界面模型：
@@ -104,7 +127,7 @@ WebPanel/
     └── app.js
 ```
 
-`web` 插件不能声明 `commands`，也不会启动插件宿主。页面可以用普通 JavaScript 在本地完成交互；只有需要访问管理器数据、部署模组、读写插件存储或 AI 时，才改用 `lua` / `dotnet`，或添加混合运行时。完整示例见 `samples/plugins/WebUiStatic`。
+`web` 插件不能声明 `commands`，也不会启动插件宿主。页面可以用普通 JavaScript 在本地完成交互；只有需要访问管理器数据、部署模组、读写插件存储或 AI 时，才改用 `lua` / `dotnet`，或添加混合运行时。完整示例见独立插件模板仓库的 `WebUiStatic` 示例。
 
 ### 3.1 目录结构
 
@@ -242,7 +265,7 @@ public sealed class DigestCommand : IPluginCommand
 | `id` | 是 | 稳定标识，反向域名或 GUID 均可（内部按字符串传递，不再强制 GUID） |
 | `name` / `version` / `author` / `description` | 是 / 是 / 否 / 否 | 展示信息；`version` 需为 2–4 段数字 |
 | `apiVersion` | 建议 | SDK 契约版本；主版本高于宿主会被拒绝安装 |
-| `runtime` | 否 | 目标运行时，如 `net10.0`；纯网页插件可写 `web` |
+| `runtime` | 否 | 目标运行时元数据，如 `net10.0` / `net48`；入口实际按根目录、`net10.0/`、`net48/` 布局选择，纯网页插件可写 `web` |
 | `permissionMode` | 否 | `Sandbox`（默认）或 `FullAccess` |
 | `requestedPermissions` | 否 | 权限标识列表，见下表 |
 | `commands` | 否 | 命令声明，供界面在宿主启动前展示 |
@@ -354,7 +377,7 @@ return hd2.result.ok("加载完成", nil, { title = "仪表盘", count = 3 })
 - Windows 需要 Microsoft Edge WebView2 Runtime。缺失时页面显示三语错误与“重新加载”按钮，不影响其它插件页面。
 - WebView2 是原生子窗口，不能参与 Avalonia 的透明、变换和浮层合成；页面标题与状态栏仍由管理器渲染，网页内容应自行适配深色背景。
 
-完整示例见 `samples/plugins/WebUiDashboard`，构建后安装其输出目录中的 `manifest.json` 即可。
+完整示例见独立插件模板仓库的 `WebUiDashboard` 示例，构建后安装其输出目录中的 `manifest.json` 即可。
 
 ### 区块类型
 
@@ -456,7 +479,7 @@ var result = await context.AI.CompleteAsync(
 
 要真正阻断，需要 OS 级沙箱（受限令牌 / AppContainer / 独立低权限账户），尚未实现。任何“插件已隔离”的表述都应带上这个前提。
 
-验证方式：仓库内 `samples/plugins/SandboxProbe`（脚本层）与 `samples/plugins/EscapeProbe`（进程层）分别覆盖这两层边界，后者对应测试为 `tests/HD2Mimnt.Tests/Plugins/EscapeProbeTests.cs`。
+验证方式：独立插件模板仓库中的 `SandboxProbe`（脚本层）与 `EscapeProbe`（进程层）分别覆盖这两层边界。本仓库保留 SandboxProbe 测试夹具和 `net48` 插件加载回归，EscapeProbe 测试随示例迁移到模板仓库。
 
 ## 7. 版本策略：SDK 不单独拉分支
 
@@ -465,30 +488,20 @@ SDK 是**对外契约**，不是独立产品，因此不拆到单独分支：
 - 独立分支会与主程序双向漂移，插件的兼容性只能靠人工记忆；
 - 契约版本已由 `PluginSdkInfo.Version` 与 manifest 的 `apiVersion` 表达，宿主按**主版本兼容**校验，破坏性变更提升主版本并明确拒绝旧插件；
 - 需要并行维护旧契约时，用发布标签（tag）+ NuGet/本地包引用即可，不需要长期分支；
-- 示例插件随仓库主干演进，能在每次构建中验证契约没有回归。
+- 示例插件在独立模板仓库演进，并通过该仓库的构建与测试验证契约。
 
 ## 8. 示例插件
 
-| 目录 | 演示内容 |
-|---|---|
-| `samples/plugins/HelloWorld` | 生命周期、命令贡献、参数解析、私有存储计数 |
-| `samples/plugins/AiSummarizer` | `ai.use` 权限、AI 代理调用、模组右键菜单命令、独立页面、浮窗、功能菜单与模组库工具栏入口 |
-| `samples/plugins/ThemeShowcase` | `ui.theme` 权限、设计令牌主题包（两套配色）、声明式说明页 |
-| `samples/plugins/WebUiStatic` | `kind: "web"` 纯网页插件：无 DLL、无 Lua，只含 manifest 与本地网页 |
-| `samples/plugins/WebUiDashboard` | `kind: "webView2"` 本地 HTML 页面、`window.hd2.invoke`、结构化 JSON 回传 |
-| `samples/plugins/LuaModCheck` | 纯 Lua 插件：无编译产物、脚本读写私有存储、脚本生成报告与浮窗 |
-| `samples/plugins/LuaHybrid` | 混合插件：`main.lua` 编排界面，`HybridTools.dll` 计算 SHA-256 并回传区块 |
-| `samples/plugins/SandboxProbe` | 安全测试：以恶意插件的姿势撞脚本层边界（全局环境、模块加载逃逸、存储穿越），逐项给出拦截判定 |
-| `samples/plugins/EscapeProbe` | 安全测试：0 权限 + `Sandbox` 模式下直接调用 .NET，实测进程层越界（读写文件、起进程、枚举环境变量、外联） |
+示例插件与 .NET 模板维护在独立仓库，入口见本项目 README 的插件开发说明。示例覆盖：
 
-构建后 `bin/Debug/net10.0/` 里只有插件 dll 与 manifest（SDK 由宿主提供），整个目录即可作为安装源：
+- `HelloWorld`：最小生命周期与命令，构建 `net10.0` / `net48`。
+- `AiSummarizer`：AI 权限、页面、浮窗与菜单。
+- `ThemeShowcase`：声明式主题令牌。
+- `WebUiStatic` / `WebUiDashboard`：纯网页与 WebView2。
+- `LuaModCheck` / `LuaHybrid`：Lua 与 DLL 混合。
+- `SandboxProbe` / `EscapeProbe`：脚本层与进程层安全探针。
 
-```powershell
-dotnet build samples/plugins/HelloWorld/HelloWorld.csproj
-# 设置 → 插件 → 安装，选择 bin/Debug/net10.0/manifest.json
-
-# 纯网页插件无需构建，直接安装 samples/plugins/WebUiStatic/manifest.json
-```
+模板仓库通过本仓库发布的 `HD2Mimnt.PluginSDK` NuGet 包构建。安装时选择对应目标输出目录中的 `manifest.json`，不要只复制单个 DLL。
 
 ## 9. 调试
 

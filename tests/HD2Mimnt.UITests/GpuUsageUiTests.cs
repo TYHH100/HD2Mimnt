@@ -12,6 +12,7 @@ using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
 using static HD2Mimnt.Tests.Services.GpuUsageFixture;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.UITests;
 

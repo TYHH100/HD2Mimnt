@@ -97,8 +97,18 @@ public partial class ProfileModViewModel : ObservableObject
     public bool IsLuaDependency => BslRole == BslModRole.Dependency;
     public bool HasLuaResources { get; init; }
     public bool IsLuaMod => HasLuaResources || IsBslMember;
-    public bool CanSelect => !IsSeparator && (!LoaderLockEnabled || !IsBslLoader && !IsSmoothBoot);
-    public bool CanDrag => CanSelect || IsUserSeparator;
+
+    /// <summary>
+    /// 引导预览注入的虚拟模组行：只用于展示，不属于当前配置。
+    /// 不可选中、不可拖动，也不参与部署顺序、部署与写库，预览结束即随列表一起消失。
+    /// </summary>
+    public bool IsDemo { get; init; }
+
+    public bool CanSelect => !IsDemo && !IsSeparator && (!LoaderLockEnabled || !IsBslLoader && !IsSmoothBoot);
+    public bool CanDrag => !IsDemo && (CanSelect || IsUserSeparator);
+
+    /// <summary>“固定位置”提示只对真实模组有意义：演示行本来就不可移动，标出来只会干扰阅读。</summary>
+    public bool ShowsFixedPositionHint => !CanDrag && !IsDemo;
 
     [ObservableProperty]
     private Guid _profileId;

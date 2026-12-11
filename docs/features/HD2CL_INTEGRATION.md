@@ -39,8 +39,8 @@ HD2CL 是角色库工具的缩写（CL = Character Library）。本功能把 `Wo
 | Infrastructure | `ModelConversion/Mmd/MmdAdapter.cs` | `mmd_adapter.inspect/convert` |
 | Infrastructure | `ModelConversion/Mmd/MmdMdl3Reader.cs` | MDL3 注册表/镜头/音轨脚本解析（上游 `mmd_adapter` 不支持） |
 | Infrastructure | `ModelConversion/Mmd/MmdAudio.cs` | MS-ADPCM 解码与 48 kHz 重采样（无上游对应实现） |
-| Application | `src/HD2Mimnt.Application/Services/MmdAdaptationService.cs` | 拉起 Worker、导入成品、加入配置、导出 7z |
-| Application | `src/HD2Mimnt.Application/Services/Hd2ClArchiveExport.cs` | 导出命名清洗与去重、追加 `▲` 并改写包内清单 `Name`、临时包写完再改名 |
+| Application | `src/HD2Mimnt.Application/Services/Hd2IAS/MmdAdaptationService.cs` | 拉起 Worker、导入成品、加入配置、导出 7z |
+| Application | `src/HD2Mimnt.Application/Services/Hd2IAS/Hd2ClArchiveExport.cs` | 导出命名清洗与去重、追加 `▲` 并改写包内清单 `Name`、临时包写完再改名 |
 | Worker | `src/HD2Mimnt.Worker/MmdAdaptationWorkerTask.cs` | `Action=inspect/convert` |
 | UI | `MmdAdaptationViewModel.cs`、`MmdSourceInfoPromptService.cs`、`Hd2ClMmdView.axaml`、`MoreView.axaml` | 工具页标签页与来源信息弹窗 |
 
@@ -62,7 +62,7 @@ MDL3 与合集另外用真实资源核对过：管理器导入的 13 首 MDL3 �
 | Infrastructure | `IasMorphFormat.cs` / `IasMorphInputs.cs` | `morph_format`、`morph_inputs`（sidecar 完整性、项目归属与 Unit 摘要配对） |
 | Infrastructure | `IasNativeMorph.cs` / `IasNativeMorphMaterial.cs` / `IasNativeMorphShader.cs` | `native_morph_companion`、`morph_conversion`（v3 顶点流、私有材质、DXBC 注入与 WARP 校验） |
 | Infrastructure | `IasUnit.cs` / `IasCompanion.cs` / `IasArchive.cs` 等 | Unit、Rig/物理/共享、Stingray Archive、序列化 |
-| Application | `src/HD2Mimnt.Application/Services/Hd2ClConversionService.cs` | 候选扫描、版本识别、拉起 Worker、导入成品、配置切换、导出 7z |
+| Application | `src/HD2Mimnt.Application/Services/Hd2IAS/Hd2ClConversionService.cs` | 候选扫描、版本识别、拉起 Worker、导入成品、配置切换、导出 7z |
 | Worker | `src/HD2Mimnt.Worker/Hd2ClConversionWorkerTask.cs` | 接收参数并驱动 `Hd2ClArtifactBuilder` |
 | UI | `Hd2ClViewModel.cs`、`Hd2ClVariantPromptService.cs`、`Hd2ClBatchConversion.cs`、`MoreView.axaml`、`LibraryView.axaml.cs` | 工具页卡片、版本选择浮窗、多选批量转换与模组右键入口 |
 

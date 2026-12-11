@@ -1,3 +1,5 @@
+using HD2Mimnt.Core.IPC;
+
 namespace HD2Mimnt.Core.Interfaces;
 
 /// <summary>

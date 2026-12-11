@@ -4,6 +4,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Infrastructure;
 
@@ -99,7 +100,7 @@ public sealed class SqlSafetyTimingTests : IDisposable
         using var _ = db;
         var repository = new ModRepository(db);
         var library = Path.Combine(_root, "library");
-        var service = new ModService(repository, library);
+        var service = new ModService(repository, library, new SharpCompressArchiveExtractor());
         var source = Path.Combine(_root, "source");
         Directory.CreateDirectory(source);
         await File.WriteAllBytesAsync(Path.Combine(source, "0123456789abcdef.patch_0"), [1, 3, 5, 7]);
@@ -123,7 +124,7 @@ public sealed class SqlSafetyTimingTests : IDisposable
         using var _ = db;
         var repository = new ModRepository(db);
         var library = Path.Combine(_root, "library");
-        var service = new ModService(repository, library);
+        var service = new ModService(repository, library, new SharpCompressArchiveExtractor());
         var source = Path.Combine(_root, "source");
         Directory.CreateDirectory(source);
         await File.WriteAllBytesAsync(Path.Combine(source, "0123456789abcdef.patch_0"), [1, 3, 5, 7]);

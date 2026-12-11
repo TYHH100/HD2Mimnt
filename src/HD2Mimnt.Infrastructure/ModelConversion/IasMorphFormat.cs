@@ -8,6 +8,7 @@ using System.Numerics;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion;
 

@@ -30,12 +30,52 @@ public partial class ProfileViewModel : ObservableObject
     private readonly ImagePreviewService? _imagePreview;
     private readonly IHd2ClConversionService? _hd2Cl;
     private readonly IHd2ClVariantPrompt? _hd2ClVariantPrompt;
+    private readonly IIas2ConversionService? _ias2;
+    private readonly IIas2VariantPrompt? _ias2VariantPrompt;
     private bool _hd2ClBusy;
+    private bool _ias2Busy;
+
+    // 拖放落点在视图层走 fire-and-forget：写入可能仍在飞行时用户就点了关闭。
+    // 关闭流程据此等一个有限窗口，否则本次排序会随进程退出被 SQLite 回滚。
+    private readonly object _layoutWriteGate = new();
+    private Task _pendingLayoutWrites = Task.CompletedTask;
+
+    /// <summary>登记一次视图层直接发起的布局写入（排序/分组），供关闭前等待。</summary>
+    public void TrackLayoutWrite(Task write)
+    {
+        lock (_layoutWriteGate) _pendingLayoutWrites = Task.WhenAll(_pendingLayoutWrites, ObserveAsync(write));
+    }
+
+    /// <summary>等待在飞的布局写入；超时即放行，宁可丢弃本次排序也不让退出卡在磁盘队列上。</summary>
+    public async Task WaitForLayoutWritesAsync(TimeSpan timeout)
+    {
+        Task pending;
+        lock (_layoutWriteGate) pending = _pendingLayoutWrites;
+        if (pending.IsCompleted) return;
+        try { await pending.WaitAsync(timeout); }
+        catch (TimeoutException) { }
+    }
+
+    private static async Task ObserveAsync(Task task)
+    {
+        // 失败已在写入方法内部提示过用户；关闭等待不应因历史失败再抛一次。
+        try { await task; }
+        catch (Exception) { }
+    }
 
     /// <summary>选中项里是否包含可转换的 HD2IAS 模组；批量转换按钮据此显示。</summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BatchConvertToHd2ClCommand))]
     private bool _hasHd2IrSelection;
+
+    /// <summary>选中项里是否包含还能转成 IAS 2.0 的源模组；已转换成品不再计入。</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(BatchConvertToIas2Command))]
+    private bool _hasIas2Selection;
+
+    /// <summary>IAS 2.0 转换属实验功能，默认关闭；右键菜单、批量按钮与命令都以此为准。</summary>
+    public bool IsIas2ConversionEnabled =>
+        _settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false);
 
     public Func<Task>? ActiveProfileChanged { get; set; }
     public event EventHandler<ProfileModViewModel>? ConflictModLocationRequested;
@@ -189,6 +229,8 @@ public partial class ProfileViewModel : ObservableObject
     {
         SelectedModCount = ProfileMods.Count(mod => mod.CanSelect && mod.IsSelected);
         HasHd2IrSelection = ProfileMods.Any(mod => mod.CanSelect && mod.IsSelected && mod.SourceInfo?.IsHd2Ir == true);
+        HasIas2Selection = IsIas2ConversionEnabled && ProfileMods.Any(mod => mod.CanSelect && mod.IsSelected
+            && mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false });
         BatchEnableModsCommand.NotifyCanExecuteChanged();
         BatchDisableModsCommand.NotifyCanExecuteChanged();
         RemoveSelectedModsCommand.NotifyCanExecuteChanged();
@@ -255,7 +297,7 @@ public partial class ProfileViewModel : ObservableObject
                 foreach (var mod in selected) ProfileMods.Remove(mod);
                 RenumberProfileMods();
                 ApplyModFilter();
-                IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+                UpdateProfileModsEmptyFlag();
             }
         }
         catch (Exception ex) { _notificationService.ShowError($"批量移除模组失败: {ex.Message}", "配置文件"); }
@@ -286,7 +328,7 @@ public partial class ProfileViewModel : ObservableObject
                 profile.ModCount = Math.Max(0, profile.ModCount - selected.Length);
                 RenumberProfileMods();
                 ApplyModFilter();
-                IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+                UpdateProfileModsEmptyFlag();
             }
             if (ModDeleted != null) await ModDeleted();
             _notificationService.ShowSuccess($"已删除 {selected.Length} 个模组", "删除模组");
@@ -477,12 +519,15 @@ public partial class ProfileViewModel : ObservableObject
     public bool HasNoAvailableMods => AvailableLibraryMods.Count == 0;
 
     public ProfileViewModel(ProfileService profileService, ModService modService, NotificationService notificationService, IConfirmationService confirmationService, SettingsService settingsService, ImagePreviewService? imagePreview = null, DeploymentService? deploymentService = null, ModCompatibilityViewModel? compatibility = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null, OptionTranslationService? optionTranslation = null, IHd2ClConversionService? hd2Cl = null,
-        IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null)
+        IHd2ClVariantPrompt? hd2ClVariantPrompt = null, ModGpuUsageService? gpuUsageService = null,
+        IIas2ConversionService? ias2 = null, IIas2VariantPrompt? ias2VariantPrompt = null)
     {
         _gpuUsageService = gpuUsageService;
         _optionTranslation = optionTranslation;
         _hd2Cl = hd2Cl;
         _hd2ClVariantPrompt = hd2ClVariantPrompt;
+        _ias2 = ias2;
+        _ias2VariantPrompt = ias2VariantPrompt;
         ModelPreview = modelPreview;
         AudioPreview = audioPreview;
         Compatibility = compatibility;
@@ -548,6 +593,102 @@ public partial class ProfileViewModel : ObservableObject
         }
     }
 
+    /// <summary>配置页右键：把当前 Profile 中的 HD2IAS 模组转换为 IAS 2.0 模型（转换后直接入库）。</summary>
+    [RelayCommand]
+    private async Task ConvertModToIas2Async(ProfileModViewModel? mod)
+    {
+        // 菜单已按实验开关过滤；这里兜底，避免开关关闭后残留入口仍改写模组库。
+        if (mod is null || _ias2 is null || !IsIas2ConversionEnabled) return;
+        if (_hd2ClBusy || _ias2Busy)
+        {
+            _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        _ias2Busy = true;
+        try
+        {
+            var inspection = await _ias2.InspectAsync(mod.ModId);
+            var check = Ias2ConversionGuard.Check(mod.ModName, inspection);
+            if (!check.CanConvert)
+            {
+                if (check.IsError) _notificationService.ShowError(check.Message, "IAS 2.0");
+                else _notificationService.ShowInfo(check.Message, "IAS 2.0");
+                return;
+            }
+            var (variant, canceled) = await Ias2VariantSelection.ResolveAsync(_ias2, _ias2VariantPrompt, mod.ModId);
+            if (canceled)
+            {
+                _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+                return;
+            }
+            _notificationService.ShowInfo($"正在转换 {mod.ModName} 为 IAS 2.0 模型…", "IAS 2.0");
+            var progress = new Progress<string>(message =>
+                _notificationService.ShowInfo(message, "IAS 2.0", 1500));
+            var result = await _ias2.ConvertAsync(mod.ModId, variant?.Folders, variant?.Name,
+                inspection.RigPack, progress);
+            await RefreshAfterProfilesChangedAsync();
+            if (ModContentChanged != null) await ModContentChanged();
+            var summary = result.SourceDisabled
+                ? $"已生成「{result.Name}」并加入当前配置，源模组已在当前配置中禁用。"
+                : $"已生成「{result.Name}」并导入模组库；当前没有配置文件，源模组未改动。";
+            if (result.Notes is { Count: > 0 }) summary += " 注意：" + string.Join("；", result.Notes);
+            _notificationService.ShowSuccess(summary, "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
+        }
+    }
+
+    /// <summary>配置页批量入口：把选中的多个 HD2IAS 源模组转换为 IAS 2.0 模型。</summary>
+    [RelayCommand(CanExecute = nameof(HasIas2Selection))]
+    private async Task BatchConvertToIas2Async()
+    {
+        if (_ias2 is null || !IsIas2ConversionEnabled) return;
+        if (_hd2ClBusy || _ias2Busy || IsBatchModOperationRunning)
+        {
+            _notificationService.ShowInfo("已有操作正在进行，请等待完成。", "IAS 2.0");
+            return;
+        }
+        var items = ProfileMods
+            .Where(mod => mod.CanSelect && mod.IsSelected
+                          && mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false })
+            .Select(mod => new Ias2BatchConversion.Item(mod.ModId, mod.ModName)).ToList();
+        if (items.Count == 0) return;
+
+        _ias2Busy = true;
+        IsBatchModOperationRunning = true;
+        try
+        {
+            var summary = await Ias2BatchConversion.RunAsync(_ias2, _ias2VariantPrompt, items,
+                message => _notificationService.ShowInfo(message, "IAS 2.0", 1800));
+            await RefreshAfterProfilesChangedAsync();
+            if (ModContentChanged != null) await ModContentChanged();
+            _notificationService.ShowSuccess(summary.Describe(), "IAS 2.0");
+        }
+        catch (OperationCanceledException)
+        {
+            _notificationService.ShowInfo("IAS 2.0 批量转换已取消。", "IAS 2.0");
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"IAS 2.0 批量转换失败：{ex.Message}", "IAS 2.0");
+        }
+        finally
+        {
+            _ias2Busy = false;
+            IsBatchModOperationRunning = false;
+        }
+    }
+
     /// <summary>配置页批量入口：把选中的多个 HD2IAS 模组转换为 HD2CL 角色库模型。</summary>
     [RelayCommand(CanExecute = nameof(HasHd2IrSelection))]
     private async Task BatchConvertToHd2ClAsync()
@@ -601,6 +742,18 @@ public partial class ProfileViewModel : ObservableObject
 
     private void OnDeploymentDirectionChanged(object? sender, SettingChangedEventArgs e)
     {
+        if (e.Key == SettingKeys.Ias2ConversionEnabled)
+        {
+            // 实验开关只影响入口：刷新派生状态，已在进行的转换不打断。
+            void ApplyGate()
+            {
+                OnPropertyChanged(nameof(IsIas2ConversionEnabled));
+                UpdateModSelectionState();
+            }
+            if (Avalonia.Application.Current == null || Dispatcher.UIThread.CheckAccess()) ApplyGate();
+            else Dispatcher.UIThread.Post(ApplyGate);
+            return;
+        }
         if (e.Key == SettingKeys.ShowGpuUsage)
         {
             void ApplyGpuUsage()
@@ -980,6 +1133,9 @@ public partial class ProfileViewModel : ObservableObject
             }
         }
         MarkGroupSlabs(rows);
+        // 演示行只参与显示：插在可见列表最前面，不进 ProfileMods，也不影响分组与保存顺序。
+        // 搜索词同样挡不住它——演示时作者要能直接点到自己刚注入的那一条。
+        if (_demoRows.Count > 0) rows.InsertRange(0, _demoRows);
         var visible = rows.Where(row => !row.IsSeparator).ToList();
         // 同一配置内只改变成员/顺序时就地同步，避免整表换新导致容器与样式全部重建。
         if (SyncRows(VisibleProfileMods, visible) == false)
@@ -1098,7 +1254,7 @@ public partial class ProfileViewModel : ObservableObject
             });
             IsSeparatorDialogOpen = false;
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
         }
         catch (Exception ex) { SeparatorError = $"保存分组失败: {ex.Message}"; }
     }
@@ -1133,7 +1289,7 @@ public partial class ProfileViewModel : ObservableObject
             if (SelectedProfile != profile) return;
             ProfileSeparators.Remove(separator);
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
         }
         catch (Exception ex) { _notificationService.ShowError($"删除分隔符失败: {ex.Message}", "配置文件"); }
     }
@@ -1364,7 +1520,7 @@ public partial class ProfileViewModel : ObservableObject
             ArrangeBslDisplay();
             RenumberProfileMods();
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
             await RefreshActiveProfileDeploymentStatusAsync();
             _ = LoadProfileModIconsAsync(cancellationToken);
             MarkGpuUsageDirty();
@@ -1391,6 +1547,58 @@ public partial class ProfileViewModel : ObservableObject
                 IsProfileModsLoading = false;
             }
         }
+    }
+
+    /// <summary>
+    /// 引导预览注入的虚拟模组行。它们不在 <see cref="ProfileMods"/> 里，只参与列表渲染，
+    /// 因此拖动排序、启停、移除、部署与写库都碰不到它们；预览结束整批移除。
+    /// </summary>
+    private readonly List<ProfileModViewModel> _demoRows = [];
+
+    /// <summary>
+    /// 「虚拟模组入列」在配置页的那一半：把内存模组作为一张只读卡片插到当前配置的列表顶部，
+    /// 让“当前配置里有哪些模组”这类步骤在真实模组为空时也能演示。
+    /// 与模组库那边不同，这里不碰 <see cref="ProfileMods"/>，配置内容签名与持久化顺序保持不变。
+    /// </summary>
+    public void AddDemoMod(Mod demoMod)
+    {
+        ArgumentNullException.ThrowIfNull(demoMod);
+        if (_demoRows.Any(row => row.ModId == demoMod.Id)) return;
+
+        var row = new ProfileModViewModel
+        {
+            ProfileId = SelectedProfile?.Id ?? Guid.Empty,
+            ModId = demoMod.Id,
+            ModName = demoMod.Name,
+            ModVersion = demoMod.PlatformLink?.InstalledVersion ?? demoMod.Version,
+            SourceInfo = new ModItemViewModel(demoMod) { CompatibilityBadge = Compatibility?.GetBadge(demoMod.Id) },
+            // 演示模组不在配置里，但卡片要长得像真实模组：启用态、选项清单都有，
+            // 复选框/选项弹窗的改动只留内存；它没有保存位次，位次胶囊由“含演示数据”徽标替代。
+            Enabled = true,
+            IsDeployed = false,
+            Order = -1,
+            BslRole = BslProfilePolicy.Role(demoMod),
+            LoaderLockEnabled = false,
+            KeepLoaderGroups = false,
+            HasLuaResources = false,
+            ModPath = demoMod.Path,
+            ThumbnailPath = demoMod.ThumbnailPath,
+            IsDemo = true
+        };
+        row.InitializeOptions(demoMod.Manifest, new ProfileModOptionsState());
+        _demoRows.Add(row);
+
+        ApplyModFilter();
+        UpdateProfileModsEmptyFlag();
+    }
+
+    /// <summary>撤掉全部演示行；可重复调用。</summary>
+    public void RemoveDemoMods()
+    {
+        if (_demoRows.Count == 0) return;
+        _demoRows.Clear();
+        ApplyModFilter();
+        UpdateProfileModsEmptyFlag();
     }
 
     public void ApplyDeploymentState(IReadOnlySet<Guid> deployedModIds)
@@ -1791,6 +1999,13 @@ public partial class ProfileViewModel : ObservableObject
     {
         if (profileMod == null || SelectedProfile == null) return;
 
+        // 演示行不属于配置：启停只翻内存里的开关，让教程能演示这个动作，但绝不写库。
+        if (profileMod.IsDemo)
+        {
+            profileMod.Enabled = !profileMod.Enabled;
+            return;
+        }
+
         var enabled = !profileMod.Enabled;
         try
         {
@@ -2095,6 +2310,9 @@ public partial class ProfileViewModel : ObservableObject
     {
         if (SelectedProfile == null) return;
 
+        // 演示模组的选项改动只留在内存：它不在配置里，写库会生成一条指向虚拟模组的配置项。
+        if (profileMod.IsDemo) return;
+
         try
         {
             await SuppressLocalChangeAsync(() =>
@@ -2111,6 +2329,15 @@ public partial class ProfileViewModel : ObservableObject
     {
         if (profileMod == null || SelectedProfile == null) return;
 
+        // 演示行没有对应的配置记录：只把这张卡片从当前列表撤掉，别去删真实的配置项。
+        if (profileMod.IsDemo)
+        {
+            _demoRows.Remove(profileMod);
+            ApplyModFilter();
+            UpdateProfileModsEmptyFlag();
+            return;
+        }
+
         try
         {
             await SuppressLocalChangeAsync(() =>
@@ -2120,7 +2347,7 @@ public partial class ProfileViewModel : ObservableObject
             SelectedProfile.ModCount = Math.Max(0, SelectedProfile.ModCount - 1);
             RenumberProfileMods();
             ApplyModFilter();
-            IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0;
+            UpdateProfileModsEmptyFlag();
         }
         catch (Exception ex)
         {
@@ -2307,4 +2534,8 @@ public partial class ProfileViewModel : ObservableObject
             ProfileMods[index].Position = index + 1;
         }
     }
+
+    /// <summary>没有真实模组、也没有演示行时才算空配置，否则“暂无模组”会压住演示卡片。</summary>
+    private void UpdateProfileModsEmptyFlag()
+        => IsProfileModsEmpty = ProfileMods.Count == 0 && ProfileSeparators.Count == 0 && _demoRows.Count == 0;
 }

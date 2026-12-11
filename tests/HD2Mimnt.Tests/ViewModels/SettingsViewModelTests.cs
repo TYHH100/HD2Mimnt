@@ -196,8 +196,10 @@ public sealed class SettingsViewModelTests : IDisposable
     public async Task MergedCategories_ShouldKeepSectionVisibilityAndLegacyEntryIds()
     {
         using var vm = CreateViewModel("invalid-game-path");
-        Assert.Equal(12, vm.SettingsCategories.Count());
+        Assert.Equal(14, vm.SettingsCategories.Count());
         Assert.Contains("关于", vm.SettingsCategories);
+        Assert.Contains("实验功能", vm.SettingsCategories);
+        Assert.Contains("模组创建", vm.SettingsCategories);
         foreach (var (previous, current) in new[] { ("部署", "配置文件"), ("搜索", "模组库"), ("缓存", "存储位置") })
         {
             Assert.DoesNotContain(previous, vm.SettingsCategories);
@@ -216,6 +218,69 @@ public sealed class SettingsViewModelTests : IDisposable
         await vm.LoadAsync();
         Assert.DoesNotContain("模组库", vm.SettingsCategories);
         Assert.Equal("入口自定义", vm.SelectedCategory);
+    }
+
+    [Fact]
+    public async Task ExperimentalCategory_ShouldDefaultOffAndPersistToggle()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        await vm.LoadAsync();
+        vm.SelectedCategory = "实验功能";
+        Assert.True(vm.IsExperimentalCategoryVisible);
+        // 实验功能默认关闭，界面入口不应在首次启动时出现。
+        Assert.False(vm.TextureDownscaleEnabled);
+        Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        Assert.False(vm.Ias2ConversionEnabled);
+        Assert.False(_settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false));
+
+        vm.TextureDownscaleEnabled = true;
+        vm.Ias2ConversionEnabled = true;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.True(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        Assert.True(_settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false));
+
+        await vm.ResetCommand.ExecuteAsync(null);
+        Assert.False(vm.TextureDownscaleEnabled);
+        Assert.False(vm.Ias2ConversionEnabled);
+        // 重置后回到默认值：开关关闭，入口不再出现。
+        Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        Assert.False(_settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false));
+        // 重置只清实验分类，不牵动其它设置。
+        Assert.True(vm.IsExperimentalCategoryVisible);
+    }
+
+    [Fact]
+    public async Task CreatorCategory_ShouldDefaultOnSaveTogglesAndResetOnlyCreator()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        await vm.LoadAsync();
+        vm.SelectedCategory = "模组创建";
+        Assert.True(vm.IsCreatorCategoryVisible);
+        // 两个联动默认开启：不打开设置也应该有跳转与双击回顶。
+        Assert.True(vm.CreatorJumpToSubOption);
+        Assert.True(vm.CreatorDoubleClickScrollTop);
+        Assert.True(vm.CreatorEnableOptionTree);
+        Assert.True(vm.CreatorAutoExpandOptionTree);
+
+        vm.CreatorJumpToSubOption = false;
+        vm.CreatorDoubleClickScrollTop = false;
+        vm.CreatorEnableOptionTree = false;
+        vm.CreatorAutoExpandOptionTree = false;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorJumpToSubOption, true));
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorDoubleClickScrollTop, true));
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorEnableOptionTree, true));
+        Assert.False(_settingsService.GetSetting(SettingKeys.CreatorAutoExpandOptionTree, true));
+
+        await _settingsService.SetSettingAsync(SettingKeys.ShowModThumbnails, false);
+        await vm.ResetCommand.ExecuteAsync(null);
+        Assert.True(vm.CreatorJumpToSubOption);
+        Assert.True(vm.CreatorDoubleClickScrollTop);
+        Assert.True(vm.CreatorEnableOptionTree);
+        Assert.True(vm.CreatorAutoExpandOptionTree);
+        Assert.True(_settingsService.GetSetting(SettingKeys.CreatorJumpToSubOption, true));
+        // 重置只清 Creator 前缀，不牵动模组库。
+        Assert.False(_settingsService.GetSetting(SettingKeys.ShowModThumbnails, true));
     }
 
     [Theory]
@@ -310,6 +375,59 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(vm.ShowBrowseEntry);
         Assert.Contains("存储位置", vm.SettingsCategories);
         Assert.Equal("Light", _settingsService.GetSetting(SettingKeys.Theme, "Dark"));
+    }
+
+    [Fact]
+    public async Task ToolEntryVisibility_ShouldPersistFilterAndFallBackToFirstVisibleCategory()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        vm.SelectedCategory = "入口自定义";
+        Assert.Equal(MoreViewModel.AllCategories.Count, vm.ToolEntries.Count);
+
+        vm.ToolEntries.Single(entry => entry.Id == "tools.logs").IsVisible = false;
+        await vm.SaveCommand.ExecuteAsync(null);
+
+        Assert.Contains("tools.logs", new SettingsService(_rootDirectory)
+            .GetSetting(SettingKeys.HiddenEntries, Array.Empty<string>()));
+
+        var more = new MoreViewModel { SelectedCategory = "日志" };
+        more.ApplyHiddenEntries(vm.HiddenEntryIds);
+        Assert.DoesNotContain("日志", more.Categories);
+        Assert.Equal("直链下载", more.SelectedCategory);
+        Assert.False(more.IsLogsVisible);
+
+        more.ApplyHiddenEntries(Array.Empty<string>());
+        Assert.Contains("日志", more.Categories);
+        Assert.Equal(MoreViewModel.AllCategories.Count, more.Categories.Length);
+    }
+
+    [Fact]
+    public void ToolCategories_AllHidden_ShouldExposeEmptyState()
+    {
+        var more = new MoreViewModel();
+        more.ApplyHiddenEntries(MoreViewModel.AllCategories.Select(category => category.Id).ToArray());
+
+        Assert.Empty(more.Categories);
+        Assert.False(more.HasVisibleCategories);
+        Assert.Equal(string.Empty, more.SelectedCategory);
+    }
+
+    [Fact]
+    public void ToolCategories_UnavailableEntries_ShouldHideAndRestoreWithoutLosingHiddenState()
+    {
+        var more = new MoreViewModel { SelectedCategory = "IAS 2.0 模型转换" };
+        more.ApplyHiddenEntries(new[] { "tools.logs" });
+        more.ApplyUnavailableEntries(new[] { MoreViewModel.Ias2CategoryId });
+
+        // 实验开关关闭：IAS 2.0 分类消失，当前选中退回第一个可见分类，入口自定义的隐藏项仍生效。
+        Assert.DoesNotContain("IAS 2.0 模型转换", more.Categories);
+        Assert.DoesNotContain("日志", more.Categories);
+        Assert.Equal("直链下载", more.SelectedCategory);
+
+        // 开关打开：恢复分类，但不恢复用户主动隐藏的「日志」。
+        more.ApplyUnavailableEntries(Array.Empty<string>());
+        Assert.Contains("IAS 2.0 模型转换", more.Categories);
+        Assert.DoesNotContain("日志", more.Categories);
     }
 
     [Fact]
@@ -479,7 +597,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var viewModel = CreateViewModel("invalid-game-path");
         viewModel.SelectedCategory = "下载";
         viewModel.DownloadParallelSegments = 8;
-        viewModel.DownloadSegmentSizeMiB = 16;
+        viewModel.DownloadSegmentSizeKiB = 768;
         viewModel.DownloadMaxRetries = 5;
         viewModel.DownloadRetryDelayMs = 1200;
         viewModel.DownloadEnableResume = false;
@@ -489,14 +607,14 @@ public sealed class SettingsViewModelTests : IDisposable
         var reopened = new DownloadSettingsService(new SettingsService(_rootDirectory));
         var options = await reopened.GetOptionsAsync();
         Assert.Equal(8, options.MaxParallelSegments);
-        Assert.Equal(16 * 1024 * 1024, options.MinimumSegmentSize);
+        Assert.Equal(768 * 1024, options.MinimumSegmentSize);
         Assert.Equal(5, options.MaxRetries);
         Assert.Equal(TimeSpan.FromMilliseconds(1200), options.RetryDelay);
         Assert.False(options.EnableResume);
         var reloaded = CreateViewModel("");
         await reloaded.LoadAsync();
         Assert.Equal(8, reloaded.DownloadParallelSegments);
-        Assert.Equal(16, reloaded.DownloadSegmentSizeMiB);
+        Assert.Equal(768, reloaded.DownloadSegmentSizeKiB);
         Assert.Equal(5, reloaded.DownloadMaxRetries);
         Assert.Equal(1200, reloaded.DownloadRetryDelayMs);
         Assert.False(reloaded.DownloadEnableResume);
@@ -514,7 +632,7 @@ public sealed class SettingsViewModelTests : IDisposable
         vm.SelectedCategory = "下载";
         await vm.ResetCommand.ExecuteAsync(null);
         Assert.Equal(4, vm.DownloadParallelSegments);
-        Assert.Equal(4, vm.DownloadSegmentSizeMiB);
+        Assert.Equal(256, vm.DownloadSegmentSizeKiB);
         Assert.Equal(2, vm.DownloadMaxRetries);
         Assert.Equal(500, vm.DownloadRetryDelayMs);
         Assert.True(vm.DownloadEnableResume);
@@ -540,7 +658,7 @@ public sealed class SettingsViewModelTests : IDisposable
     [InlineData(0, 4, 2, 500)]
     [InlineData(257, 4, 2, 500)]
     [InlineData(4, 0, 2, 500)]
-    [InlineData(4, 257, 2, 500)]
+    [InlineData(4, 262145, 2, 500)]
     [InlineData(4, 4, 11, 500)]
     [InlineData(4, 4, 2, -1)]
     public async Task DownloadCategory_Invalid_Values_Should_Not_Persist(int parallel, int size, int retries, int delay)
@@ -548,7 +666,7 @@ public sealed class SettingsViewModelTests : IDisposable
         var vm = CreateViewModel("");
         vm.SelectedCategory = "下载";
         vm.DownloadParallelSegments = parallel;
-        vm.DownloadSegmentSizeMiB = size;
+        vm.DownloadSegmentSizeKiB = size;
         vm.DownloadMaxRetries = retries;
         vm.DownloadRetryDelayMs = delay;
         await vm.SaveCommand.ExecuteAsync(null);

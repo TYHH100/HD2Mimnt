@@ -124,63 +124,54 @@ public class TaskRepository : ITaskRepository
     /// <summary>
     /// 添加新 Task
     /// </summary>
-    public async Task AddAsync(ModTask task, CancellationToken cancellationToken = default)
-    {
-        // 重试机制处理 SQLite 并发锁
-        const int maxRetries = 3;
-        for (int retry = 0; retry < maxRetries; retry++)
+    public Task AddAsync(ModTask task, CancellationToken cancellationToken = default)
+        // 锁竞争与数据盘抖动统一交给 SqliteResilience 重试（原来只认 SQLITE_BUSY、只在本方法内重试）。
+        => SqliteResilience.RunAsync(async () =>
         {
-            try
-            {
-                using var connection = await _context.OpenConnectionAsync(cancellationToken);
-                using var command = connection.CreateCommand();
-                command.CommandText = @"
-                    INSERT INTO Tasks (Id, Name, Type, Status, Progress, Stage, CurrentItem, Message,
-                                      StartTime, EndTime, Errors, Result)
-                    VALUES (@id, @name, @type, @status, @progress, @stage, @currentItem, @message,
-                           @startTime, @endTime, @errors, @result)";
+            using var connection = await _context.OpenConnectionAsync(cancellationToken);
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
+                INSERT INTO Tasks (Id, Name, Type, Status, Progress, Stage, CurrentItem, Message,
+                                  StartTime, EndTime, Errors, Result)
+                VALUES (@id, @name, @type, @status, @progress, @stage, @currentItem, @message,
+                       @startTime, @endTime, @errors, @result)";
 
-                AddParameters(command, task);
-                await command.ExecuteNonQueryAsync(cancellationToken);
-                return; // 成功，退出重试循环
-            }
-            catch (SqliteException ex) when (ex.SqliteErrorCode == 5 && retry < maxRetries - 1) // SQLITE_BUSY
-            {
-                // 等待后重试
-                await Task.Delay(100 * (retry + 1), cancellationToken);
-            }
-        }
-    }
+            AddParameters(command, task);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }, cancellationToken);
 
     /// <summary>
     /// 更新 Task
     /// </summary>
-    public async Task UpdateAsync(ModTask task, CancellationToken cancellationToken = default)
-    {
-        using var connection = await _context.OpenConnectionAsync(cancellationToken);
-        using var command = connection.CreateCommand();
-        command.CommandText = @"
-            UPDATE Tasks
-            SET Name = @name, Type = @type, Status = @status, Progress = @progress,
-                Stage = @stage, CurrentItem = @currentItem, Message = @message,
-                StartTime = @startTime, EndTime = @endTime, Errors = @errors, Result = @result
-            WHERE Id = @id";
+    public Task UpdateAsync(ModTask task, CancellationToken cancellationToken = default)
+        // 进度落库频率最高（任务期间约 5 次/秒），单条 UPDATE 自带回滚语义，可安全整体重试。
+        => SqliteResilience.RunAsync(async () =>
+        {
+            using var connection = await _context.OpenConnectionAsync(cancellationToken);
+            using var command = connection.CreateCommand();
+            command.CommandText = @"
+                UPDATE Tasks
+                SET Name = @name, Type = @type, Status = @status, Progress = @progress,
+                    Stage = @stage, CurrentItem = @currentItem, Message = @message,
+                    StartTime = @startTime, EndTime = @endTime, Errors = @errors, Result = @result
+                WHERE Id = @id";
 
-        AddParameters(command, task);
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
+            AddParameters(command, task);
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }, cancellationToken);
 
     /// <summary>
     /// 删除 Task
     /// </summary>
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        using var connection = await _context.OpenConnectionAsync(cancellationToken);
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM Tasks WHERE Id = @id";
-        command.Parameters.AddWithValue("@id", id.ToString());
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        => SqliteResilience.RunAsync(async () =>
+        {
+            using var connection = await _context.OpenConnectionAsync(cancellationToken);
+            using var command = connection.CreateCommand();
+            command.CommandText = "DELETE FROM Tasks WHERE Id = @id";
+            command.Parameters.AddWithValue("@id", id.ToString());
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }, cancellationToken);
 
     private static void AddParameters(SqliteCommand command, ModTask task)
     {

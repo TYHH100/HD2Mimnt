@@ -7,6 +7,8 @@ using HD2Mimnt.Infrastructure.SoundFix;
 using Moq;
 using static HD2Mimnt.Tests.Services.CompatibilityFixture;
 using static HD2Mimnt.Tests.Services.SoundFixFixture;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Infrastructure.Ports;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -32,8 +34,8 @@ public sealed class SoundFixTests : IDisposable
         var repository = new Mock<IModRepository>();
         repository.Setup(r => r.GetAllAsync(It.IsAny<CancellationToken>())).ReturnsAsync(library);
         foreach (var mod in library) repository.Setup(r => r.GetByIdAsync(mod.Id, It.IsAny<CancellationToken>())).ReturnsAsync(mod);
-        var mods = new ModService(repository.Object, Path.Combine(_root, "library"));
-        return (new(repository.Object, mods, new(reader), settings, BackupRoot), mods, repository);
+        var mods = new ModService(repository.Object, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor());
+        return (new(repository.Object, mods, new SoundFixInspector(reader), new SoundFixBackupStoreAdapter(), settings, BackupRoot), mods, repository);
     }
 
     [Fact]

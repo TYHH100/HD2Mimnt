@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -42,7 +43,7 @@ internal static class AgentLauncher
         return DetachedProcess.Start(agentExe, "serve", Path.GetDirectoryName(agentExe));
     }
 
-    /// <summary>run-once 兜底：子进程继承当前控制台直接输出，阻塞等待并透传退出码。</summary>
+    /// <summary>run-once 兜底：显式转发子进程输出，避免父进程重定向 stdio 时结果丢失。</summary>
     public static async Task<int> RunOnceAsync(string agentExe, CliInvocation invocation, IReadOnlyList<string> tokens, CancellationToken ct)
     {
         var arguments = BuildRunOnceArguments(invocation, tokens);
@@ -53,17 +54,44 @@ internal static class AgentLauncher
                 FileName = agentExe,
                 Arguments = arguments,
                 UseShellExecute = false,
-                CreateNoWindow = true
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8
             });
             if (process == null) return 1;
-            await process.WaitForExitAsync(ct);
-            return process.ExitCode;
+
+            var stdout = ForwardAsync(process.StandardOutput, Console.Out);
+            var stderr = ForwardAsync(process.StandardError, Console.Error);
+            try
+            {
+                await process.WaitForExitAsync(ct);
+                await Task.WhenAll(stdout, stderr);
+                return process.ExitCode;
+            }
+            catch (OperationCanceledException)
+            {
+                try
+                {
+                    if (!process.HasExited) process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+                throw;
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
         {
             Console.Error.WriteLine("启动 Agent 兜底执行失败：" + ex.Message);
             return 1;
         }
+    }
+
+    private static async Task ForwardAsync(StreamReader reader, TextWriter writer)
+    {
+        while (await reader.ReadLineAsync() is { } line)
+            await writer.WriteLineAsync(line);
     }
 
     internal static string BuildRunOnceArguments(CliInvocation invocation, IReadOnlyList<string> tokens)

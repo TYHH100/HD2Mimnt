@@ -6,6 +6,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
 using HD2Mimnt.UI.ViewModels;
 using Moq;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 

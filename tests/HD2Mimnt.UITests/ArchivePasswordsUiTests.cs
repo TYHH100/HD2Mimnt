@@ -6,6 +6,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.UI.Controls;
 using HD2Mimnt.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Infrastructure.Ports;
 
 namespace HD2Mimnt.UITests;
 
@@ -19,7 +20,7 @@ public sealed partial class FluentAvaloniaUiTests
     {
         await using var scope = await UiScope.CreateAsync();
         var settings = scope.Services.GetRequiredService<SettingsService>();
-        var passwords = new ArchivePasswordsViewModel(settings);
+        var passwords = new ArchivePasswordsViewModel(new ArchivePasswordService(settings, new DpapiArchivePasswordProtector()));
         var editor = new ArchivePasswordsControl { DataContext = passwords };
         var window = new Window { Content = editor, Width = 560, Height = 600 };
         try
@@ -36,9 +37,9 @@ public sealed partial class FluentAvaloniaUiTests
             var creation = scope.Services.GetRequiredService<ModCreationViewModel>();
             Assert.True(creation.Passwords.UsePassword);
             Assert.Equal(FakePassword("test ", "pass!word"), creation.Passwords.GetExportPassword());
-            var change = await new ArchivePasswordService(settings).SaveAsync("另一个默认", "changed", true);
+            var change = await new ArchivePasswordService(settings, new DpapiArchivePasswordProtector()).SaveAsync("另一个默认", "changed", true);
             Assert.Equal("changed", creation.Passwords.GetExportPassword());
-            await new ArchivePasswordService(settings).DeleteAsync(change.Id);
+            await new ArchivePasswordService(settings, new DpapiArchivePasswordProtector()).DeleteAsync(change.Id);
             Assert.Null(creation.Passwords.GetExportPassword());
             passwords.MakeDefault = true;
             await passwords.SaveCommand.ExecuteAsync(null);
@@ -54,7 +55,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.True(File.Exists(archive), creation.StatusMessage);
 
             // 清空库后用真实 UI ViewModel 等待密码，错误密码后仍可重试。
-            var service = new ArchivePasswordService(settings);
+            var service = new ArchivePasswordService(settings, new DpapiArchivePasswordProtector());
             await service.DeleteAsync(Assert.Single(service.Read().Entries).Id);
             var library = scope.Services.GetRequiredService<LibraryViewModel>();
             var import = library.Import;

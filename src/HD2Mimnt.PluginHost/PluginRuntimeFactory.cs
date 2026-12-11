@@ -1,3 +1,4 @@
+using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginHost.IPC;
 using HD2Mimnt.PluginLua;
 using HD2Mimnt.PluginSDK;
@@ -44,8 +45,7 @@ internal static class PluginRuntimeFactory
         ILuaDllBridge dll = NullLuaDllBridge.Instance;
         if (manifest.IsHybrid)
         {
-            var assemblyPath = Core.IO.PathGuard.ResolveInsideRoot(manifestDirectory,
-                Path.Combine(manifestDirectory, manifest.Assembly),
+            var assemblyPath = Core.IO.PluginPackageLayout.ResolveEntryPath(manifestDirectory, manifest.Assembly,
                 "插件清单 Assembly 越出插件目录，已拒绝加载。");
             dll = new PluginAssemblyBridge(pluginId, assemblyPath);
         }

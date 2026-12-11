@@ -27,7 +27,7 @@ public static class PluginKinds
     /// </summary>
     public static string Normalize(string? kind)
     {
-        if (string.IsNullOrWhiteSpace(kind))
+        if (kind is null || string.IsNullOrWhiteSpace(kind))
         {
             return DotNet;
         }

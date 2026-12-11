@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
@@ -18,6 +18,7 @@ using HD2Mimnt.UI.Controls;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.UITests;
 

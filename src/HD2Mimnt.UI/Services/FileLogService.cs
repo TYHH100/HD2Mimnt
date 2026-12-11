@@ -310,6 +310,9 @@ internal sealed class LogFileSink : IDisposable
     private readonly object _gate = new();
     private StreamWriter? _writer;
     private DateOnly _openedDay;
+    // 逐行调用 BaseStream.Length 会在每次写日志时多一次文件元数据系统调用，磁盘繁忙时排队；
+    // 改为累计写入字节数，只在打开/切换文件时读一次真实长度。
+    private long _bytesWritten;
 
     public LogFileSink(string directory, string fileStem, Func<int> retentionDays)
     {
@@ -327,7 +330,8 @@ internal sealed class LogFileSink : IDisposable
             {
                 EnsureOpen();
                 _writer!.WriteLine(line);
-                if (_writer.BaseStream.Length >= LogLineFormat.MaxFileBytes) SwitchFile(_openedDay);
+                _bytesWritten += Encoding.UTF8.GetByteCount(line) + Environment.NewLine.Length;
+                if (_bytesWritten >= LogLineFormat.MaxFileBytes) SwitchFile(_openedDay);
             }
             catch (Exception writeError) when (writeError is IOException or UnauthorizedAccessException)
             {
@@ -376,6 +380,7 @@ internal sealed class LogFileSink : IDisposable
 
         var stream = new FileStream(path, FileMode.Append, FileAccess.Write,
             FileShare.ReadWrite | FileShare.Delete, 8 * 1024);
+        _bytesWritten = stream.Length;
         _writer = new StreamWriter(stream, new UTF8Encoding(false)) { AutoFlush = true };
         _openedDay = day;
     }

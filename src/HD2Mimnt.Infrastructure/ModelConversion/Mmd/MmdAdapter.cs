@@ -2,24 +2,10 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using HD2Mimnt.Core.ModelConversion.Mmd;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion.Mmd;
-
-public sealed record MmdResourceOverride(string Type, string Id, string Later);
-
-public sealed record MmdInspectionTrack(
-    string Id, string Title, int Fps, double Duration, string IdlePlayback, int Frames,
-    bool Music, bool Camera, IReadOnlyList<string> OriginalSlots, string Playback);
-
-public sealed record MmdInspection(
-    string Kind, string Name, string Source, IReadOnlyList<MmdSourceOption> SourceOptions,
-    string? SelectedOption, string IdlePlayback, string Status, IReadOnlyList<MmdInspectionTrack> Tracks,
-    IReadOnlyList<string> Warnings, IReadOnlyList<MmdResourceOverride> Overrides,
-    int OutputNativeReplacements, IReadOnlyList<string> UnreferencedPatches, bool HasPreview);
-
-public sealed record MmdConvertResult(
-    string OutputDirectory, string Id, string Title, string Delivery, int Fps, string IdlePlayback,
-    int Frames, double Duration, IReadOnlyList<string> OriginalSlots, int Resources);
 
 public sealed class MmdSpec
 {

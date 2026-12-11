@@ -69,6 +69,12 @@
   <data name="UI.ClosePreviewEsc" xml:space="preserve">
     <value>Close preview (Esc)</value>
   </data>
+  <data name="UI.LoadingOriginalImage" xml:space="preserve">
+    <value>Loading original image…</value>
+  </data>
+  <data name="UI.LoadingOriginalImageHint" xml:space="preserve">
+    <value>High-resolution images may take a moment.</value>
+  </data>
   <data name="UI.ModDetails" xml:space="preserve">
     <value>Mod details</value>
   </data>
@@ -225,6 +231,54 @@
   <data name="UI.Tools" xml:space="preserve">
     <value>Tools</value>
   </data>
+  <data name="UI.McpSupport" xml:space="preserve">
+    <value>MCP support</value>
+  </data>
+  <data name="UI.McpSupportDescription" xml:space="preserve">
+    <value>Expose the manager's commandable features to MCP clients. The server starts with the client and does not need to stay running.</value>
+  </data>
+  <data name="UI.McpSupportStatus" xml:space="preserve">
+    <value>Status</value>
+  </data>
+  <data name="UI.McpSupportAvailable" xml:space="preserve">
+    <value>Ready</value>
+  </data>
+  <data name="UI.McpSupportUnavailable" xml:space="preserve">
+    <value>MCP server executable not found</value>
+  </data>
+  <data name="UI.McpSupportTransport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="UI.McpSupportToolCount" xml:space="preserve">
+    <value>{0} tools</value>
+  </data>
+  <data name="UI.McpSupportConfirmationToolCount" xml:space="preserve">
+    <value>{0} operations require confirmation</value>
+  </data>
+  <data name="UI.McpSupportServerPath" xml:space="preserve">
+    <value>Server executable</value>
+  </data>
+  <data name="UI.McpSupportConfiguration" xml:space="preserve">
+    <value>Client configuration</value>
+  </data>
+  <data name="UI.McpSupportConfigurationHint" xml:space="preserve">
+    <value>Merge this JSON into your client's mcpServers configuration. Paths reflect the current installation.</value>
+  </data>
+  <data name="UI.McpSupportCopyConfiguration" xml:space="preserve">
+    <value>Copy configuration</value>
+  </data>
+  <data name="UI.McpSupportConfirmationHint" xml:space="preserve">
+    <value>Writes, deletions, deployments, downloads and other destructive operations require MCP elicitation confirmation. Clients without confirmation support can only use read-only tools.</value>
+  </data>
+  <data name="UI.McpSupportGuiHint" xml:space="preserve">
+    <value>File pickers, browser OAuth and other UI-only interactions still need to be completed in the manager.</value>
+  </data>
+  <data name="UI.McpConfigurationCopied" xml:space="preserve">
+    <value>MCP configuration copied</value>
+  </data>
+  <data name="UI.McpCopyFailed" xml:space="preserve">
+    <value>Copy failed: {0}</value>
+  </data>
   <data name="UI.OpenTaskCenter" xml:space="preserve">
     <value>Open task center</value>
   </data>
@@ -299,15 +353,6 @@
   </data>
   <data name="UI.DeveloperTools" xml:space="preserve">
     <value>Developer tools</value>
-  </data>
-  <data name="UI.NexusModsAPIKeyTesting" xml:space="preserve">
-    <value>Nexus Mods API key (testing)</value>
-  </data>
-  <data name="UI.TheKeyIsEncryptedInTheLocalDatabaseAndRestoredAtStartupClearingItAlsoD" xml:space="preserve">
-    <value>The key is encrypted in the local database and restored at startup. Clearing it also deletes the saved key.</value>
-  </data>
-  <data name="UI.PasteNexusModsAPIKey" xml:space="preserve">
-    <value>Paste Nexus Mods API key</value>
   </data>
   <data name="UI.SaveAndApplyKey" xml:space="preserve">
     <value>Save and apply key</value>
@@ -533,6 +578,33 @@ This will delete the records, remove their profile references, and clean their t
   </data>
   <data name="UI.ExternalTools" xml:space="preserve">
     <value>External tools</value>
+  </data>
+  <data name="UI.Ias2Title" xml:space="preserve">
+    <value>IAS 2.0 model conversion</value>
+  </data>
+  <data name="UI.Ias2Description" xml:space="preserve">
+    <value>Compile an ordinary armor replacement into a standard HD2MM model: private Units, an F4 entry and native equipment dependencies are generated automatically, and the imported product is tagged IAS 2.0.</value>
+  </data>
+  <data name="UI.Ias2Refresh" xml:space="preserve">
+    <value>Refresh models</value>
+  </data>
+  <data name="UI.Ias2Convert" xml:space="preserve">
+    <value>Convert</value>
+  </data>
+  <data name="UI.Ias2Export" xml:space="preserve">
+    <value>Export ZIP…</value>
+  </data>
+  <data name="UI.Ias2ExportPickTitle" xml:space="preserve">
+    <value>Choose export folder</value>
+  </data>
+  <data name="UI.Ias2PickRigPack" xml:space="preserve">
+    <value>Select rig pack…</value>
+  </data>
+  <data name="UI.Ias2RigPackPickTitle" xml:space="preserve">
+    <value>Choose IAS rig pack (.hd2irpack.zip)</value>
+  </data>
+  <data name="UI.Ias2Loading" xml:space="preserve">
+    <value>Scanning models…</value>
   </data>
   <data name="UI.Hd2ClTitle" xml:space="preserve">
     <value>HD2CL character library</value>
@@ -1100,11 +1172,11 @@ Deny: do not install this plugin</value>
   <data name="Settings.Download.HighConcurrencyWarning" xml:space="preserve">
     <value>Download settings saved. More than 64 concurrent connections may be throttled or rejected by the server; keeping it at 64 or lower is recommended.</value>
   </data>
-  <data name="UI.MinimumSegmentSizeMiB" xml:space="preserve">
-    <value>Minimum segment size (MiB)</value>
+  <data name="UI.MinimumSegmentSizeKiB" xml:space="preserve">
+    <value>Minimum segment size (KiB)</value>
   </data>
-  <data name="UI.RangeMiBLargerSegmentsReduceConnectionsForSmallFiles" xml:space="preserve">
-    <value>Range: 1–256 MiB. Larger segments reduce connections for small files.</value>
+  <data name="UI.RangeKiBSmallerSegmentsUseMoreConnectionsForSmallFiles" xml:space="preserve">
+    <value>Range: 1–262144 KiB. Smaller segments use more connections for small files, up to the concurrency limit.</value>
   </data>
   <data name="UI.RetriesAfterASegmentFails" xml:space="preserve">
     <value>Retries after a segment fails</value>
@@ -1278,7 +1350,7 @@ Deny: do not install this plugin</value>
     <value>Nexus Mods rejected this authorization. Use the same account to request a new “Mod manager download” link on the file page and try again.</value>
   </data>
   <data name="UI.TheServerRejectedAuthenticationReapplyAValidAPIKeyInToolsDeveloperTool" xml:space="preserve">
-    <value>The server rejected authentication. Reapply a valid API key in Tools → Developer tools and confirm it has not been revoked.</value>
+    <value>The server rejected the current authentication. Reapply a valid API key in Settings → Accounts, and confirm the key is still active and not revoked.</value>
   </data>
   <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
     <value>The download server rejected this link's authorization. Check updates again to obtain a new link.</value>
@@ -1779,7 +1851,7 @@ Clean up the previous deployment and deploy in profile order?</value>
     <value>Task “{0}” failed: {1}</value>
   </data>
   <data name="UI.CouldNotReadTheSavedNexusModsKeyEnterAndSaveItAgainInDeveloperTools" xml:space="preserve">
-    <value>Could not read the saved Nexus Mods key. Enter and save it again in Developer tools.</value>
+    <value>Could not read the saved Nexus Mods key. Enter and save it again in Settings → Accounts.</value>
   </data>
   <data name="UI.NexusModsAuthentication" xml:space="preserve">
     <value>Nexus Mods authentication</value>
@@ -3605,14 +3677,47 @@ Cache: {2}</value>
   <data name="Nexus.ManageAuthorization" xml:space="preserve">
     <value>Manage authorization</value>
   </data>
-  <data name="Nexus.KeyTestingHint" xml:space="preserve">
-    <value>Personal API keys are for development testing or personal use only. Public releases use the registered OAuth application. Applying a test key replaces the current login.</value>
+  <data name="Nexus.ApiKeySectionTitle" xml:space="preserve">
+    <value>Personal API key</value>
+  </data>
+  <data name="Nexus.ApiKeyHelp" xml:space="preserve">
+    <value>Get a personal API key on the Nexus Mods website and paste it here. The key is encrypted on this device only and never uploaded; the app does not bundle any key. Applying a key replaces the current Nexus account sign-in.</value>
+  </data>
+  <data name="Nexus.ApiKeyApplyLink" xml:space="preserve">
+    <value>Get a personal API key</value>
+  </data>
+  <data name="Nexus.ApiKeyPlaceholder" xml:space="preserve">
+    <value>Paste your Nexus Mods API key</value>
+  </data>
+  <data name="Nexus.ApiKeyApplied" xml:space="preserve">
+    <value>Personal API key saved and applied.</value>
+  </data>
+  <data name="Nexus.ApiKeyCleared" xml:space="preserve">
+    <value>Personal API key deleted from this device.</value>
+  </data>
+  <data name="Nexus.ApiKeyInvalid" xml:space="preserve">
+    <value>Enter a valid API key without line breaks or control characters.</value>
+  </data>
+  <data name="Nexus.ApiKeySaveFailed" xml:space="preserve">
+    <value>Could not save the key. The previous key is unchanged; please retry.</value>
+  </data>
+  <data name="Nexus.ApiKeyClearFailed" xml:space="preserve">
+    <value>Could not clear the key. The saved value remains; please retry.</value>
+  </data>
+  <data name="Nexus.OAuthSectionTitle" xml:space="preserve">
+    <value>Nexus Mods account sign-in (OAuth)</value>
+  </data>
+  <data name="Nexus.OAuthSectionHelp" xml:space="preserve">
+    <value>Optional. Requires an approved OAuth application Client ID; sign-in opens the system browser and stores tokens encrypted on this device.</value>
+  </data>
+  <data name="Nexus.AuthRequiredHint" xml:space="preserve">
+    <value>No Nexus Mods authentication is configured yet. Enter a personal API key above, or sign in with a Nexus Mods account below.</value>
   </data>
   <data name="Nexus.SignedIn" xml:space="preserve">
     <value>Logged in to Nexus Mods: {0}</value>
   </data>
   <data name="Nexus.UsingKey" xml:space="preserve">
-    <value>Using a personal API key for testing.</value>
+    <value>Using a personal API key.</value>
   </data>
   <data name="Nexus.SignedOut" xml:space="preserve">
     <value>Not logged in to Nexus Mods.</value>
@@ -3681,13 +3786,13 @@ Cache: {2}</value>
     <value>Nexus Mods login has changed. Please retry the operation.</value>
   </data>
   <data name="Nexus.LoginRequired" xml:space="preserve">
-    <value>Log in to Nexus Mods in Settings → Accounts, or apply a personal API key in Developer Tools for testing.</value>
+    <value>Sign in to Nexus Mods in Settings → Accounts, or enter a personal API key there first.</value>
   </data>
   <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>Could not read saved Nexus Mods credentials. Log in again in Settings → Accounts, or enter a personal key in Developer Tools.</value>
+    <value>Could not read the saved Nexus Mods credentials. Sign in again on the Accounts page in Settings, or re-enter your personal API key there.</value>
   </data>
   <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>The server rejected the current authentication. Log in again in Settings → Accounts; for personal key testing, apply a valid key in Developer Tools.</value>
+    <value>The server rejected the current authentication. Sign in to Nexus Mods again in Settings → Accounts, or reapply a valid personal API key there.</value>
   </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>The temporary link belongs to a different Nexus Mods account. Use the current account in the browser and get a new link, or log in again.</value>
@@ -3761,13 +3866,12 @@ Cache: {2}</value>
   <data name="Nexus.PublicKeyRequestFailed" xml:space="preserve">
     <value>Could not request Nexus Mods signing keys (HTTP {0}). Please retry later.</value>
   </data>
-  <data name="Nexus.AccountTestingHint" xml:space="preserve">
-    <value>For development testing only: open Tools → Developer tools, enter the Client ID issued by Nexus Mods under OAuth Client ID testing, select Save and apply Client ID, then return here to log in. Personal API key testing is also available under Nexus Mods API key testing in the same window.</value>
-  </data>
   <data name="Settings.Entries.Title" xml:space="preserve"><value>Entry customization</value></data>
-  <data name="Settings.Entries.Help" xml:space="preserve"><value>Choose which navigation entries and settings categories to show. Save to apply. Settings and Entry customization always remain available. Hiding an entry does not disable its features.</value></data>
+  <data name="Settings.Entries.Help" xml:space="preserve"><value>Choose which navigation entries, settings categories and tool categories to show. Save to apply. Settings and Entry customization always remain available. Hiding an entry does not disable its features.</value></data>
   <data name="Settings.Entries.Navigation" xml:space="preserve"><value>Top navigation</value></data>
   <data name="Settings.Entries.Categories" xml:space="preserve"><value>Settings categories</value></data>
+  <data name="Settings.Entries.Tools" xml:space="preserve"><value>Tool categories</value></data>
+  <data name="Settings.Entries.ToolsEmpty" xml:space="preserve"><value>All tool categories are hidden. Restore them in Settings → Entry customization.</value></data>
   <data name="Settings.Entries.Saved" xml:space="preserve"><value>Entry visibility saved and applied</value></data>
   <data name="Settings.Entries.Reset" xml:space="preserve"><value>All entries are visible again</value></data>
   <data name="Settings.Profiles.LockLoaders" xml:space="preserve"><value>Lock loader positions</value></data>
@@ -4078,6 +4182,7 @@ Last checked: {7}</value>
   <data name="Creator.MappingHint" xml:space="preserve"><value>One relative folder per line; use . for the root. Only patches directly in these folders are included. Checked with no paths means no files; unchecked omits Include (a parent may rely on its sub-options; unmapped leaves can deploy all files).</value></data>
   <data name="Creator.AddSubOption" xml:space="preserve"><value>Add variant</value></data>
   <data name="Creator.SubOptionName" xml:space="preserve"><value>Variant name *</value></data>
+  <data name="Creator.SubOptionOrderHint" xml:space="preserve"><value>Drag the handle in the left tree or on the variant cards to reorder; variants can only move within their own option.</value></data>
   <data name="Creator.Preview" xml:space="preserve"><value>JSON preview</value></data>
   <data name="Creator.Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Creator.Ready" xml:space="preserve"><value>Choose a source folder and fill in the mod information.</value></data>
@@ -4156,6 +4261,21 @@ Last checked: {7}</value>
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>When importing mods without manifests, automatically generate V1 format instead of legacy format. When enabled, mods without manifests in the library can also be auto-upgraded to V1.</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>Show GPU resource usage</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>Display the static GPU resource size on library and profile cards. The background scan reads mod resource files and can briefly slow the interface, so it is off by default.</value></data>
+  <data name="Settings.Creator.Title" xml:space="preserve"><value>Create Mod</value></data>
+  <data name="Settings.Creator.JumpToSubOption" xml:space="preserve"><value>Click a sub-option to jump to its card</value></data>
+  <data name="Settings.Creator.JumpToSubOptionHelp" xml:space="preserve"><value>Clicking a sub-option in the left tree scrolls the editor to the matching card and focuses its name field, so long option groups are quicker to edit.</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTop" xml:space="preserve"><value>Double-click an option to return to the top</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTopHelp" xml:space="preserve"><value>Double-clicking the option that is already selected scrolls the editor back to the top. A single click only selects, so the scroll position is not reset by accident.</value></data>
+  <data name="Settings.Creator.EnableTree" xml:space="preserve"><value>Show sub-options in the left list</value></data>
+  <data name="Settings.Creator.EnableTreeHelp" xml:space="preserve"><value>When off, the left list shows options only; sub-options are edited on the right and cannot be reordered from the tree.</value></data>
+  <data name="Settings.Creator.AutoExpandTree" xml:space="preserve"><value>Auto-expand the selected option</value></data>
+  <data name="Settings.Creator.AutoExpandTreeHelp" xml:space="preserve"><value>Expand the selected option's sub-options automatically. When off, click the arrow to expand or collapse an option manually. Only applies while the tree is enabled.</value></data>
+  <data name="Settings.Experimental.Title" xml:space="preserve"><value>Experimental features</value></data>
+  <data name="Settings.Experimental.Help" xml:space="preserve"><value>Features here are still under validation. They stay off by default and may change, behave unexpectedly, or be removed in a later version. Enable only if you are willing to test them.</value></data>
+  <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>Texture downscale tool</value></data>
+  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>Adds "Downscale textures…" to the mod library context menu. It rewrites textures inside the mod's patch files, replacing high-resolution sources with downscaled copies and rebuilding the mip chain. Target sizes range from 1×1 to 4K. Mods are backed up before writing and each texture rolls back on failure, but image quality and in-game behaviour still need verification. Off by default.</value></data>
+  <data name="Settings.Experimental.Ias2" xml:space="preserve"><value>IAS 2.0 model conversion</value></data>
+  <data name="Settings.Experimental.Ias2Help" xml:space="preserve"><value>Adds IAS 2.0 model conversion to the tools page and to the mod library and profile context menus. Conversion builds a standard HD2MM model and imports it automatically, but colour options, skeleton retargeting and in-game behaviour are still being debugged and may produce unusable output. Off by default.</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>Local versions</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>Update this mod from an archive, or switch to a saved version. The current version is shown below in the mod details.</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>Update from archive…</value></data>
@@ -4990,4 +5110,487 @@ Resources read: {3}</value>
   <data name="CpuScheduling.Restore" xml:space="preserve"><value>Restore now</value></data>
   <data name="CpuScheduling.RestoreDone" xml:space="preserve"><value>Original scheduling restored.</value></data>
   <data name="CpuScheduling.RestoreFailed" xml:space="preserve"><value>Could not restore the original scheduling; see the status detail.</value></data>
+  <data name="TutorialMaker.Title" xml:space="preserve">
+    <value>Feature Guide Maker</value>
+  </data>
+  <data name="TutorialMaker.Subtitle" xml:space="preserve">
+    <value>Pick feature areas on the live UI, describe what each one does, then arrange, preview and save the steps as a reusable configuration.</value>
+  </data>
+  <data name="TutorialMaker.New" xml:space="preserve">
+    <value>New guide</value>
+  </data>
+  <data name="TutorialMaker.Save" xml:space="preserve">
+    <value>Save guide</value>
+  </data>
+  <data name="TutorialMaker.Preview" xml:space="preserve">
+    <value>Preview guide</value>
+  </data>
+  <data name="TutorialMaker.StopPreview" xml:space="preserve">
+    <value>Stop preview</value>
+  </data>
+  <data name="TutorialMaker.Import" xml:space="preserve">
+    <value>Import config</value>
+  </data>
+  <data name="TutorialMaker.Export" xml:space="preserve">
+    <value>Export JSON</value>
+  </data>
+  <data name="TutorialMaker.UnsavedHint" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="TutorialMaker.SavedSection" xml:space="preserve">
+    <value>Saved guides</value>
+  </data>
+  <data name="TutorialMaker.StepsSuffix" xml:space="preserve">
+    <value>steps</value>
+  </data>
+  <data name="TutorialMaker.LoadSelected" xml:space="preserve">
+    <value>Open selected</value>
+  </data>
+  <data name="TutorialMaker.DeleteSelected" xml:space="preserve">
+    <value>Delete selected</value>
+  </data>
+  <data name="TutorialMaker.RefreshLibrary" xml:space="preserve">
+    <value>Refresh list</value>
+  </data>
+  <data name="TutorialMaker.LibraryPathLabel" xml:space="preserve">
+    <value>Config folder:</value>
+  </data>
+  <data name="TutorialMaker.StepsSection" xml:space="preserve">
+    <value>Steps</value>
+  </data>
+  <data name="TutorialMaker.MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="TutorialMaker.MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="TutorialMaker.DuplicateStep" xml:space="preserve">
+    <value>Duplicate step</value>
+  </data>
+  <data name="TutorialMaker.RemoveStep" xml:space="preserve">
+    <value>Remove step</value>
+  </data>
+  <data name="TutorialMaker.AddStep" xml:space="preserve">
+    <value>Add step</value>
+  </data>
+  <data name="TutorialMaker.DocumentSection" xml:space="preserve">
+    <value>Guide info</value>
+  </data>
+  <data name="TutorialMaker.DocumentHint" xml:space="preserve">
+    <value>Title and summary identify the guide in the list; final copy can be replaced wholesale later.</value>
+  </data>
+  <data name="TutorialMaker.FieldTitle" xml:space="preserve">
+    <value>Guide title</value>
+  </data>
+  <data name="TutorialMaker.TitlePlaceholder" xml:space="preserve">
+    <value>e.g. Importing and deploying mods</value>
+  </data>
+  <data name="TutorialMaker.FieldDescription" xml:space="preserve">
+    <value>Summary</value>
+  </data>
+  <data name="TutorialMaker.DescriptionPlaceholder" xml:space="preserve">
+    <value>What this guide covers</value>
+  </data>
+  <data name="TutorialMaker.FieldId" xml:space="preserve">
+    <value>Guide ID</value>
+  </data>
+  <data name="TutorialMaker.FieldUpdated" xml:space="preserve">
+    <value>Updated</value>
+  </data>
+  <data name="TutorialMaker.StepTextSection" xml:space="preserve">
+    <value>Step copy</value>
+  </data>
+  <data name="TutorialMaker.EmptySelectionHint" xml:space="preserve">
+    <value>Select a step on the left to edit it.</value>
+  </data>
+  <data name="TutorialMaker.FieldStepTitle" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="TutorialMaker.StepTitlePlaceholder" xml:space="preserve">
+    <value>What happens in this step</value>
+  </data>
+  <data name="TutorialMaker.FieldStepBody" xml:space="preserve">
+    <value>What it does and what to do</value>
+  </data>
+  <data name="TutorialMaker.StepBodyPlaceholder" xml:space="preserve">
+    <value>Explain the feature and what the user should do next</value>
+  </data>
+  <data name="TutorialMaker.TargetSection" xml:space="preserve">
+    <value>Target area</value>
+  </data>
+  <data name="TutorialMaker.PickTarget" xml:space="preserve">
+    <value>Pick target</value>
+  </data>
+  <data name="TutorialMaker.TargetHint" xml:space="preserve">
+    <value>The maker hides itself: click any element of the app, or drag to frame a rectangle. Esc cancels.</value>
+  </data>
+  <data name="TutorialMaker.NoTarget" xml:space="preserve">
+    <value>No target area (intro step)</value>
+  </data>
+  <data name="TutorialMaker.NoTargetHint" xml:space="preserve">
+    <value>This step points at nothing: the whole window is dimmed, the card sits centered and the current page is kept (no page switch), with no highlight or cut-out. Use it for opening intros and chapter summaries; drag the card during preview to switch to free placement.</value>
+  </data>
+  <data name="TutorialMaker.NoTargetSummary" xml:space="preserve">
+    <value>No target (intro step)</value>
+  </data>
+  <data name="TutorialMaker.DemoSection" xml:space="preserve">
+    <value>Demo data</value>
+  </data>
+  <data name="TutorialMaker.DemoHint" xml:space="preserve">
+    <value>Preview can inject virtual data first, so pages that need real data still work with an empty library. "Sample mod added to the library" puts the sample mod straight into the list, usable from any page; the detail and model-preview scenes open their own surfaces. The data is saved with the tutorial, exists only during preview, and is removed without touching the real library.</value>
+  </data>
+  <data name="TutorialMaker.Demo.None" xml:space="preserve">
+    <value>None (use real data)</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModDetail" xml:space="preserve">
+    <value>Virtual mod detail</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModelPreview" xml:space="preserve">
+    <value>Virtual model preview</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModListed" xml:space="preserve">
+    <value>Sample mod added to the library</value>
+  </data>
+  <data name="TutorialMaker.DemoOptional" xml:space="preserve">
+    <value>This scene can run without JSON: leaving it empty uses the built-in sample mod. Fill it in only if you want to override fields such as name, author or tags.</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonLabel" xml:space="preserve">
+    <value>Sample JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonPlaceholder" xml:space="preserve">
+    <value>Paste demo JSON (fields: name, author, version, description, tags), or use Import JSON to load a file.</value>
+  </data>
+  <data name="TutorialMaker.DemoImport" xml:space="preserve">
+    <value>Import sample…</value>
+  </data>
+  <data name="TutorialMaker.DemoClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="TutorialMaker.DemoImportDialogTitle" xml:space="preserve">
+    <value>Choose sample data JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoImported" xml:space="preserve">
+    <value>Sample data imported; preview will inject the virtual data first.</value>
+  </data>
+  <data name="TutorialMaker.DemoImportFailed" xml:space="preserve">
+    <value>Could not read the sample data: {0}</value>
+  </data>
+  <data name="TutorialMaker.DemoInvalidJson" xml:space="preserve">
+    <value>Sample data must be a JSON object; fix it before saving or previewing.</value>
+  </data>
+  <data name="TutorialMaker.DemoCleared" xml:space="preserve">
+    <value>Sample data cleared.</value>
+  </data>
+  <data name="TutorialMaker.DemoBadge" xml:space="preserve">
+    <value>Demo data</value>
+  </data>
+  <data name="TutorialMaker.DemoUnavailable" xml:space="preserve">
+    <value>The demo data for this step could not be injected (often a missing required field such as a model file), so real data is shown. Check the scene and JSON under "Demo data" and try again.</value>
+  </data>
+  <data name="TutorialMaker.PickHintDemo" xml:space="preserve">
+    <value>The demo data for this step is injected: you can click or drag over the virtual content now. If it is not on the current page, hold Ctrl and click the top navigation to switch there (a plain click only selects the nav item itself).</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingDemoData" xml:space="preserve">
+    <value>demo data is missing</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidDemoData" xml:space="preserve">
+    <value>demo data is not a valid JSON object</value>
+  </data>
+  <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
+    <value>Mode:</value>
+  </data>
+  <data name="TutorialMaker.AnchorKeyLabel" xml:space="preserve">
+    <value>Anchor key</value>
+  </data>
+  <data name="TutorialMaker.AnchorKeyPlaceholder" xml:space="preserve">
+    <value>e.g. name:LibraryView or anchor:library.import</value>
+  </data>
+  <data name="TutorialMaker.ClearTarget" xml:space="preserve">
+    <value>Clear target</value>
+  </data>
+  <data name="TutorialMaker.PaddingLabel" xml:space="preserve">
+    <value>Highlight padding</value>
+  </data>
+  <data name="TutorialMaker.PlacementLabel" xml:space="preserve">
+    <value>Card position</value>
+  </data>
+  <data name="TutorialMaker.AdvanceOnClick" xml:space="preserve">
+    <value>Clicking the target advances to the next step</value>
+  </data>
+  <data name="TutorialMaker.GuideSection" xml:space="preserve">
+    <value>How to author</value>
+  </data>
+  <data name="TutorialMaker.GuideStep1" xml:space="preserve">
+    <value>1. Add a step and pick its feature area on the live UI.</value>
+  </data>
+  <data name="TutorialMaker.GuideStep2" xml:space="preserve">
+    <value>2. Fill in the title and copy; the preview walks them in order.</value>
+  </data>
+  <data name="TutorialMaker.GuideStep3" xml:space="preserve">
+    <value>3. Reorder with Move up/down, then preview to confirm the highlight does not hide the card.</value>
+  </data>
+  <data name="TutorialMaker.GuideStep4" xml:space="preserve">
+    <value>4. Save locally, or export JSON for plugins and later copy revision.</value>
+  </data>
+  <data name="TutorialMaker.EntryTitle" xml:space="preserve">
+    <value>Feature guide maker</value>
+  </data>
+  <data name="TutorialMaker.EntryHint" xml:space="preserve">
+    <value>Pick feature areas directly on the UI and arrange guide steps; the result can be exported and reused.</value>
+  </data>
+  <data name="TutorialMaker.EntryAction" xml:space="preserve">
+    <value>Open guide maker</value>
+  </data>
+  <data name="TutorialMaker.PickHint" xml:space="preserve">
+    <value>Picking: click a feature area to select it</value>
+  </data>
+  <data name="TutorialMaker.PickHintDetail" xml:space="preserve">
+    <value>Click a control to select it (mod rows in a list and the switches inside them can be selected on their own); clicking the top navigation selects the nav item itself, hold Ctrl to switch pages instead (the step records the new page); drag with the left button to frame an area; the wheel scrolls the page; Esc or right-click cancels.</value>
+  </data>
+  <data name="TutorialMaker.TargetUnavailable" xml:space="preserve">
+    <value>The target for this step is not on the current page; it may be hidden or renamed. Skip it, or pick the target again.</value>
+  </data>
+  <data name="TutorialMaker.NextStep" xml:space="preserve">
+    <value>Next</value>
+  </data>
+  <data name="TutorialMaker.Finish" xml:space="preserve">
+    <value>Finish guide</value>
+  </data>
+  <data name="TutorialMaker.ClosePreview" xml:space="preserve">
+    <value>Close preview</value>
+  </data>
+  <data name="TutorialMaker.UntitledStep" xml:space="preserve">
+    <value>(untitled step)</value>
+  </data>
+  <data name="TutorialMaker.PageText" xml:space="preserve">
+    <value>Page {0}</value>
+  </data>
+  <data name="TutorialMaker.PageUnspecified" xml:space="preserve">
+    <value>Page not recorded (preview will not switch pages)</value>
+  </data>
+  <data name="TutorialMaker.TargetUnset" xml:space="preserve">
+    <value>No target yet</value>
+  </data>
+  <data name="TutorialMaker.RegionSummary" xml:space="preserve">
+    <value>Area x {0}% y {1}% · {2}%×{3}%</value>
+  </data>
+  <data name="TutorialMaker.DefaultTitle" xml:space="preserve">
+    <value>New feature guide</value>
+  </data>
+  <data name="TutorialMaker.Ready" xml:space="preserve">
+    <value>Ready. Add a step, then pick its target on the main window.</value>
+  </data>
+  <data name="TutorialMaker.LibraryReadFailed" xml:space="preserve">
+    <value>Failed to read the guide list: {0}</value>
+  </data>
+  <data name="TutorialMaker.NewCreated" xml:space="preserve">
+    <value>New empty guide created.</value>
+  </data>
+  <data name="TutorialMaker.StepAdded" xml:space="preserve">
+    <value>Step added. Pick its target area.</value>
+  </data>
+  <data name="TutorialMaker.StepRemoved" xml:space="preserve">
+    <value>Step removed.</value>
+  </data>
+  <data name="TutorialMaker.StepDuplicated" xml:space="preserve">
+    <value>Step duplicated.</value>
+  </data>
+  <data name="TutorialMaker.Picking" xml:space="preserve">
+    <value>Pick a target on the main window (Esc to cancel).</value>
+  </data>
+  <data name="TutorialMaker.PickCancelled" xml:space="preserve">
+    <value>Picking cancelled.</value>
+  </data>
+  <data name="TutorialMaker.PickApplied" xml:space="preserve">
+    <value>Target set: {0}</value>
+  </data>
+  <data name="TutorialMaker.TargetCleared" xml:space="preserve">
+    <value>Target cleared.</value>
+  </data>
+  <data name="TutorialMaker.NoSteps" xml:space="preserve">
+    <value>Add at least one step before previewing.</value>
+  </data>
+  <data name="TutorialMaker.PreviewUnavailable" xml:space="preserve">
+    <value>Cannot preview: the main window is not ready.</value>
+  </data>
+  <data name="TutorialMaker.PreviewRunning" xml:space="preserve">
+    <value>Preview running. Press Esc to return to the maker.</value>
+  </data>
+  <data name="TutorialMaker.PreviewEnded" xml:space="preserve">
+    <value>Preview ended.</value>
+  </data>
+  <data name="TutorialMaker.SavedTo" xml:space="preserve">
+    <value>Saved as {0}</value>
+  </data>
+  <data name="TutorialMaker.SaveFailed" xml:space="preserve">
+    <value>Save failed: {0}</value>
+  </data>
+  <data name="TutorialMaker.Loaded" xml:space="preserve">
+    <value>Opened {0}</value>
+  </data>
+  <data name="TutorialMaker.LoadFailed" xml:space="preserve">
+    <value>Failed to open: {0}</value>
+  </data>
+  <data name="TutorialMaker.Deleted" xml:space="preserve">
+    <value>Deleted {0}</value>
+  </data>
+  <data name="TutorialMaker.DeleteFailed" xml:space="preserve">
+    <value>Delete failed: {0}</value>
+  </data>
+  <data name="TutorialMaker.Imported" xml:space="preserve">
+    <value>Imported {0} steps.</value>
+  </data>
+  <data name="TutorialMaker.ImportFailed" xml:space="preserve">
+    <value>Import failed: {0}</value>
+  </data>
+  <data name="TutorialMaker.ExportDialogTitle" xml:space="preserve">
+    <value>Export guide configuration</value>
+  </data>
+  <data name="TutorialMaker.ImportDialogTitle" xml:space="preserve">
+    <value>Import guide configuration</value>
+  </data>
+  <data name="TutorialMaker.Exported" xml:space="preserve">
+    <value>Exported to {0}</value>
+  </data>
+  <data name="TutorialMaker.ExportFailed" xml:space="preserve">
+    <value>Export failed: {0}</value>
+  </data>
+  <data name="TutorialMaker.ValidationFailed" xml:space="preserve">
+    <value>{0} issue(s); step {1}: {2}</value>
+  </data>
+  <data name="TutorialMaker.Issue.EmptyTitle" xml:space="preserve">
+    <value>missing title</value>
+  </data>
+  <data name="TutorialMaker.Issue.EmptyBody" xml:space="preserve">
+    <value>missing description</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingTarget" xml:space="preserve">
+    <value>no target area</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidRegion" xml:space="preserve">
+    <value>invalid area</value>
+  </data>
+  <data name="TutorialMaker.Issue.DuplicateStepId" xml:space="preserve">
+    <value>duplicate step id</value>
+  </data>
+  <data name="TutorialMaker.Issue.Unknown" xml:space="preserve">
+    <value>unknown issue</value>
+  </data>
+  <data name="TutorialMaker.Placement.Auto" xml:space="preserve">
+    <value>Auto</value>
+  </data>
+  <data name="TutorialMaker.Placement.Top" xml:space="preserve">
+    <value>Top</value>
+  </data>
+  <data name="TutorialMaker.Placement.Bottom" xml:space="preserve">
+    <value>Bottom</value>
+  </data>
+  <data name="TutorialMaker.Placement.Left" xml:space="preserve">
+    <value>Left</value>
+  </data>
+  <data name="TutorialMaker.Placement.Right" xml:space="preserve">
+    <value>Right</value>
+  </data>
+  <data name="TutorialMaker.Placement.Center" xml:space="preserve">
+    <value>Center</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopLeft" xml:space="preserve">
+    <value>Top left</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopRight" xml:space="preserve">
+    <value>Top right</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomLeft" xml:space="preserve">
+    <value>Bottom left</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomRight" xml:space="preserve">
+    <value>Bottom right</value>
+  </data>
+  <data name="TutorialMaker.Placement.Free" xml:space="preserve">
+    <value>Free (drag in preview)</value>
+  </data>
+  <data name="TutorialMaker.FreePlacementHint" xml:space="preserve">
+    <value>Preview and drag the card anywhere you want; the position is saved with this step.</value>
+  </data>
+  <data name="TutorialMaker.CardMoved" xml:space="preserve">
+    <value>Card position saved; this step now uses free placement.</value>
+  </data>
+  <data name="TutorialMaker.ActionSection" xml:space="preserve">
+    <value>Action demo (animation)</value>
+  </data>
+  <data name="TutorialMaker.ActionHint" xml:space="preserve">
+    <value>Preview shows a virtual pointer doing the move, click, drag or scroll; it is only an animation and never operates the real controls.</value>
+  </data>
+  <data name="TutorialMaker.ActionAdd" xml:space="preserve">
+    <value>Add action</value>
+  </data>
+  <data name="TutorialMaker.ActionRemove" xml:space="preserve">
+    <value>Remove action</value>
+  </data>
+  <data name="TutorialMaker.ActionLoop" xml:space="preserve">
+    <value>Loop playback</value>
+  </data>
+  <data name="TutorialMaker.ActionTargetLabel" xml:space="preserve">
+    <value>Start (empty = step target)</value>
+  </data>
+  <data name="TutorialMaker.ActionDestinationLabel" xml:space="preserve">
+    <value>Drag destination</value>
+  </data>
+  <data name="TutorialMaker.ActionPick" xml:space="preserve">
+    <value>Pick</value>
+  </data>
+  <data name="TutorialMaker.Action.FollowStep" xml:space="preserve">
+    <value>Follows the step target</value>
+  </data>
+  <data name="TutorialMaker.Action.DestinationUnset" xml:space="preserve">
+    <value>No destination, drag cannot play</value>
+  </data>
+  <data name="TutorialMaker.Action.Region" xml:space="preserve">
+    <value>Framed area</value>
+  </data>
+  <data name="TutorialMaker.ActionDuration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="TutorialMaker.Action.Move" xml:space="preserve">
+    <value>Move</value>
+  </data>
+  <data name="TutorialMaker.Action.Click" xml:space="preserve">
+    <value>Click</value>
+  </data>
+  <data name="TutorialMaker.Action.DoubleClick" xml:space="preserve">
+    <value>Double click</value>
+  </data>
+  <data name="TutorialMaker.Action.Drag" xml:space="preserve">
+    <value>Drag</value>
+  </data>
+  <data name="TutorialMaker.Action.Scroll" xml:space="preserve">
+    <value>Scroll</value>
+  </data>
+  <data name="TutorialMaker.Action.Wait" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="TutorialMaker.ActionCount" xml:space="preserve">
+    <value>{0} action(s)</value>
+  </data>
+  <data name="TutorialMaker.ActionAdded" xml:space="preserve">
+    <value>Action added: {0}</value>
+  </data>
+  <data name="TutorialMaker.ActionRemoved" xml:space="preserve">
+    <value>Action removed</value>
+  </data>
+  <data name="TutorialMaker.ActionPickApplied" xml:space="preserve">
+    <value>Action target set to: {0}</value>
+  </data>
+  <data name="TutorialMaker.ActionEmptyHint" xml:space="preserve">
+    <value>No actions yet: pick a type, then Add action. Drag-and-drop, toggles and other operations can all be demonstrated.</value>
+  </data>
+  <data name="TutorialMaker.Issue.IncompleteAction" xml:space="preserve">
+    <value>A drag action is missing its destination</value>
+  </data>
+  <data name="TutorialMaker.ActionReplay" xml:space="preserve">
+    <value>Replay demo</value>
+  </data>
+  <data name="TutorialMaker.ActionPickOtherPage" xml:space="preserve">
+    <value>The action target is on page {0} while the step is on page {1}: preview plays only the current page, so this action will be skipped.</value>
+  </data>
 </root>

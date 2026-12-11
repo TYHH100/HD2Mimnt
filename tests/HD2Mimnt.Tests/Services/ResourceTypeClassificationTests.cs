@@ -5,6 +5,8 @@ using HD2Mimnt.Core.Resources;
 using HD2Mimnt.Infrastructure.Analysis;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -79,7 +81,7 @@ public sealed class ResourceTypeClassificationTests : IDisposable
         using var db = new HD2MimntDbContext(Path.Combine(_root, "mods.db"));
         await db.InitializeDatabaseAsync();
         var repository = new ModRepository(db);
-        var import = new ModImportService(repository, Path.Combine(_root, "library"));
+        var import = new ModImportService(repository, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor());
         var id = await import.ImportModAsync(source);
         var imported = (await repository.GetByIdAsync(id))!;
         Assert.Equal(new[] { Texture, Mesh, ulong.MaxValue }, imported.ResourceTypeIds);
@@ -93,7 +95,7 @@ public sealed class ResourceTypeClassificationTests : IDisposable
         imported.Tags.Add("user-tag");
         await repository.UpdateAsync(imported);
         var modifiedAt = imported.ModifiedAt;
-        var service = new ModService(repository, Path.Combine(_root, "library"));
+        var service = new ModService(repository, Path.Combine(_root, "library"), new SharpCompressArchiveExtractor());
         var backfilled = (await service.GetModByIdAsync(id))!;
         Assert.Equal(new[] { Texture, Mesh, ulong.MaxValue }, backfilled.ResourceTypeIds);
         Assert.Equal(modifiedAt, backfilled.ModifiedAt);

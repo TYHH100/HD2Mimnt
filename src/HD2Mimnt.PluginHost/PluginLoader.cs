@@ -9,14 +9,15 @@ namespace HD2Mimnt.PluginHost;
 /// </summary>
 public class PluginLoader : IDisposable
 {
-    private readonly AssemblyLoadContext _loadContext;
+    private readonly string _pluginId;
+    private AssemblyLoadContext? _loadContext;
     private readonly Dictionary<string, IPluginCommand> _commands = new(StringComparer.OrdinalIgnoreCase);
     private Assembly? _pluginAssembly;
     private IPlugin? _pluginInstance;
 
     public PluginLoader(string pluginId)
     {
-        _loadContext = new AssemblyLoadContext($"Plugin_{pluginId}", isCollectible: true);
+        _pluginId = pluginId;
     }
 
     /// <summary>
@@ -42,8 +43,8 @@ public class PluginLoader : IDisposable
             throw new InvalidOperationException("Failed to deserialize plugin manifest");
         }
 
-        // Load assembly into isolated context
-        _pluginAssembly = _loadContext.LoadFromAssemblyPath(assemblyPath);
+        var loadContext = GetLoadContext(assemblyPath, Path.GetDirectoryName(Path.GetFullPath(manifestPath))!);
+        _pluginAssembly = loadContext.LoadFromAssemblyPath(assemblyPath);
 
         // Find entry type
         var entryType = _pluginAssembly.GetType(manifest.EntryType);
@@ -81,7 +82,8 @@ public class PluginLoader : IDisposable
             throw new FileNotFoundException($"Plugin assembly not found: {assemblyPath}");
         }
 
-        _pluginAssembly = _loadContext.LoadFromAssemblyPath(assemblyPath);
+        var loadContext = GetLoadContext(assemblyPath, Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!);
+        _pluginAssembly = loadContext.LoadFromAssemblyPath(assemblyPath);
         DiscoverCommands();
         return Task.CompletedTask;
     }
@@ -117,6 +119,10 @@ public class PluginLoader : IDisposable
         catch (ReflectionTypeLoadException ex)
         {
             types = ex.Types.Where(t => t != null).Cast<Type>().ToArray();
+            foreach (var loaderException in ex.LoaderExceptions.OfType<Exception>().Distinct(new ExceptionMessageComparer()))
+            {
+                CommandLoadErrors.Add(loaderException.Message);
+            }
         }
 
         foreach (var type in types)
@@ -166,6 +172,57 @@ public class PluginLoader : IDisposable
         _pluginInstance = null;
         _pluginAssembly = null;
         _commands.Clear();
-        _loadContext.Unload();
+        _loadContext?.Unload();
+    }
+
+    private AssemblyLoadContext GetLoadContext(string assemblyPath, string pluginDirectory)
+    {
+        if (_loadContext is null)
+        {
+            var assemblyDirectory = Path.GetDirectoryName(Path.GetFullPath(assemblyPath))!;
+            _loadContext = new PluginAssemblyLoadContext($"Plugin_{_pluginId}", assemblyDirectory, pluginDirectory);
+        }
+
+        return _loadContext;
+    }
+
+    private sealed class PluginAssemblyLoadContext : AssemblyLoadContext
+    {
+        private readonly string[] _directories;
+
+        public PluginAssemblyLoadContext(string name, params string[] directories)
+            : base(name, isCollectible: true)
+        {
+            _directories = directories.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        }
+
+        protected override Assembly? Load(AssemblyName assemblyName)
+        {
+            if (string.IsNullOrWhiteSpace(assemblyName.Name)
+                || assemblyName.Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                || assemblyName.Name == typeof(IPlugin).Assembly.GetName().Name)
+            {
+                return null;
+            }
+
+            foreach (var directory in _directories)
+            {
+                var candidate = Path.Combine(directory, assemblyName.Name + ".dll");
+                if (File.Exists(candidate))
+                {
+                    return LoadFromAssemblyPath(candidate);
+                }
+            }
+
+            return null;
+        }
+    }
+
+    private sealed class ExceptionMessageComparer : IEqualityComparer<Exception>
+    {
+        public bool Equals(Exception? x, Exception? y)
+            => string.Equals(x?.Message, y?.Message, StringComparison.Ordinal);
+
+        public int GetHashCode(Exception obj) => obj.Message.GetHashCode(StringComparison.Ordinal);
     }
 }

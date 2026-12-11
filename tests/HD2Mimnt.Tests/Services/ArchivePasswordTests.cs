@@ -3,6 +3,8 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Archive;
 using Moq;
+using HD2Mimnt.Core.Archive;
+using HD2Mimnt.Infrastructure.Ports;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -27,7 +29,7 @@ public sealed class ArchivePasswordTests : IDisposable
                 return Task.CompletedTask;
             });
         _settings = new(_repository.Object, _root);
-        _passwords = new(_settings);
+        _passwords = new(_settings, new DpapiArchivePasswordProtector());
     }
 
     private async Task<string> CreateArchiveAsync(string extension, string password)
@@ -35,7 +37,7 @@ public sealed class ArchivePasswordTests : IDisposable
         var source = Path.Combine(_root, "source");
         Directory.CreateDirectory(source);
         await File.WriteAllTextAsync(Path.Combine(source, "测试.patch_0"), "完整的加密内容");
-        var service = new ModCreationService();
+        var service = new ModCreationService(new SevenZipArchiveWriterAdapter());
         var document = service.Create();
         document.SourceDirectory = source;
         document.Manifest.Name = "Encrypted mod";
@@ -53,7 +55,7 @@ public sealed class ArchivePasswordTests : IDisposable
         Assert.DoesNotContain(secret, persisted);
         Assert.DoesNotContain("常用", persisted);
         Assert.DoesNotContain(secret, entry.ToString());
-        var restarted = new ArchivePasswordService(new SettingsService(_repository.Object, _root));
+        var restarted = new ArchivePasswordService(new SettingsService(_repository.Object, _root), new DpapiArchivePasswordProtector());
         Assert.Equal(entry, Assert.Single(restarted.Read().Entries));
         Assert.Equal(entry.Id, restarted.Read().DefaultId);
         var updated = await _passwords.SaveAsync("常用", "new value", false);
@@ -105,7 +107,7 @@ public sealed class ArchivePasswordTests : IDisposable
         var archive = await CreateArchiveAsync(extension, "correct");
         await _passwords.SaveAsync("正确", "correct", false);
         await _passwords.SaveAsync("默认但不匹配", "wrong", true);
-        var extractor = new PasswordAwareArchiveExtractor(_passwords);
+        var extractor = new PasswordAwareArchiveExtractor(_passwords, new SharpCompressArchiveExtractor());
         var destination = Path.Combine(_root, "imported");
         await extractor.ExtractToDirectoryAsync(archive, destination);
         Assert.Equal("完整的加密内容", await File.ReadAllTextAsync(Path.Combine(destination, "测试.patch_0")));
@@ -115,7 +117,7 @@ public sealed class ArchivePasswordTests : IDisposable
     public async Task Import_Prompt_ShouldAllowCorrectionAndCancelWaitingWithoutLeavingFiles()
     {
         var archive = await CreateArchiveAsync("zip", "correct");
-        var extractor = new PasswordAwareArchiveExtractor(_passwords);
+        var extractor = new PasswordAwareArchiveExtractor(_passwords, new SharpCompressArchiveExtractor());
         var requests = 0;
         using (PasswordAwareArchiveExtractor.BeginRequest((name, token) =>
         {
@@ -159,7 +161,7 @@ public sealed class ArchivePasswordTests : IDisposable
         Directory.CreateDirectory(source);
         await File.WriteAllTextAsync(Path.Combine(source, "测试.patch_0"), "完整内容");
         await File.WriteAllBytesAsync(Path.Combine(source, "空文件.txt"), []);
-        var service = new ModCreationService();
+        var service = new ModCreationService(new SevenZipArchiveWriterAdapter());
         var document = service.Create();
         document.SourceDirectory = source;
         document.Manifest.Name = "Unencrypted mod";
@@ -169,7 +171,7 @@ public sealed class ArchivePasswordTests : IDisposable
         using var scope = PasswordAwareArchiveExtractor.BeginRequest((name, _) =>
             throw new InvalidOperationException($"不应为 {name} 请求密码"));
         var destination = Path.Combine(_root, "unencrypted-extracted");
-        await new PasswordAwareArchiveExtractor(_passwords).ExtractToDirectoryAsync(archive, destination);
+        await new PasswordAwareArchiveExtractor(_passwords, new SharpCompressArchiveExtractor()).ExtractToDirectoryAsync(archive, destination);
 
         Assert.Equal("完整内容", await File.ReadAllTextAsync(Path.Combine(destination, "测试.patch_0")));
         Assert.Empty(await File.ReadAllBytesAsync(Path.Combine(destination, "空文件.txt")));
@@ -181,7 +183,7 @@ public sealed class ArchivePasswordTests : IDisposable
         var archive = Path.Combine(_root, "broken.zip");
         await File.WriteAllTextAsync(archive, "not an archive");
         using var scope = PasswordAwareArchiveExtractor.BeginRequest((_, _) => throw new Exception("Should not prompt"));
-        await Assert.ThrowsAsync<InvalidDataException>(() => new PasswordAwareArchiveExtractor(_passwords)
+        await Assert.ThrowsAsync<InvalidDataException>(() => new PasswordAwareArchiveExtractor(_passwords, new SharpCompressArchiveExtractor())
             .ExtractToDirectoryAsync(archive, Path.Combine(_root, "corrupt")));
     }
 

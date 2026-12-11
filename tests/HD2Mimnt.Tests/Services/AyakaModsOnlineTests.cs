@@ -7,6 +7,7 @@ using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Repositories;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -29,7 +30,7 @@ public sealed class AyakaModsOnlineTests
             platform.SetupGet(p => p.Id).Returns("ayakamods");
             platform.Setup(p => p.GetFilesAsync("42", null, It.IsAny<CancellationToken>())).ReturnsAsync(new List<PlatformModFile>());
             var registry = new PlatformRegistry(); registry.RegisterPlatform(platform.Object);
-            var online = new ModOnlineService(registry, new ModService(repository.Object, root), new(registry));
+            var online = new ModOnlineService(registry, new ModService(repository.Object, root, new SharpCompressArchiveExtractor()), new(registry));
             var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => online.UpdateFromBrowserFileAsync(mod.Id, link,
                 new PlatformModFile { Id = "ayaka-file:9:10", Version = "2.0" }, "must-not-open.zip"));
             Assert.Contains(changedBinding ? "链接已变更" : "已不可用", exception.Message);
@@ -80,7 +81,7 @@ public sealed class AyakaModsOnlineTests
                 var repository = new ModRepository(database);
                 await repository.AddAsync(mod);
                 await new ProfileRepository(database).AddAsync(profile);
-                var mods = new ModService(repository, Path.Combine(root, "storage"));
+                var mods = new ModService(repository, Path.Combine(root, "storage"), new SharpCompressArchiveExtractor());
                 var links = new ModLinkService(registry, mods);
                 var link = await links.FetchAsync("https://ayakamods.com/mods/armor.42/?tab=history");
                 await links.SaveAsync(mod.Id, link);
@@ -93,7 +94,7 @@ public sealed class AyakaModsOnlineTests
                 var bound = (await repository.GetByIdAsync(mod.Id))!;
                 Assert.Equal("ayakamods", bound.PlatformId);
                 Assert.Equal("42", bound.PlatformLink!.ModId);
-                var mods = new ModService(repository, Path.Combine(root, "storage"));
+                var mods = new ModService(repository, Path.Combine(root, "storage"), new SharpCompressArchiveExtractor());
                 var online = new ModOnlineService(registry, mods, new(registry));
                 var info = await online.CheckAsync(mod.Id);
                 Assert.Equal(file.Id, Assert.Single(info.Files).Id);

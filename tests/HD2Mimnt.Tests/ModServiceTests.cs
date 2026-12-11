@@ -4,6 +4,7 @@ using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests;
 
@@ -24,7 +25,7 @@ public class ModServiceTests : IDisposable
         _dbContext.InitializeDatabaseAsync().Wait();
 
         _modRepository = new ModRepository(_dbContext);
-        _modService = new ModService(_modRepository, _testStoragePath);
+        _modService = new ModService(_modRepository, _testStoragePath, new SharpCompressArchiveExtractor());
     }
 
     [Fact]

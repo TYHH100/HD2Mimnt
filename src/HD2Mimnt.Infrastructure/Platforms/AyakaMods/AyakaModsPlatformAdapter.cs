@@ -11,7 +11,7 @@ namespace HD2Mimnt.Infrastructure.Platforms.AyakaMods;
 
 /// <summary>Read-only Ayaka tool integration. Provider identities and HTTP details stay in this module.</summary>
 public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePlatform,
-    IModFileDownloadPlatform, IModDownloadAccessPlatform, IDisposable
+    IModFileDownloadPlatform, IModDownloadAccessPlatform, IApiKeyPlatform, IPagedBrowsePlatform, IDisposable
 {
     public const string Helldivers2GameId = "119";
     private readonly AyakaModsApiClient _api;
@@ -25,7 +25,6 @@ public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePl
     public override PlatformCapabilities Capabilities => PlatformCapabilities.Metadata | PlatformCapabilities.Versions |
         PlatformCapabilities.Files | PlatformCapabilities.Download | PlatformCapabilities.Authentication;
     public bool IsAuthenticated => _api.IsAuthenticated;
-    public static string ValidateApiKey(string value) => AyakaModsApiClient.ValidateKey(value);
 
     public AyakaModsPlatformAdapter(HttpClient apiClient, IDownloadOptionsProvider? options = null,
         string? resumeDirectory = null, string? tempDirectory = null, HttpMessageHandler? downloadTransport = null,

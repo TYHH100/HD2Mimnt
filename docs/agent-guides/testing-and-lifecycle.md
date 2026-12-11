@@ -24,6 +24,8 @@
 
 - 修改后先顺序执行 `dotnet build HD2Mimnt.slnx --no-restore` 和相关测试；共享 SQLite 输出的测试程序集已禁用类级并行，避免全局池清理互相干扰。
 - 主套件分快速/慢速两层：SQL 时序门禁 10 类 + Worker 子进程 4 类共 14 个类标有 `[Trait("Category","Slow")]`。日常验证跑快速层 `dotnet test tests/HD2Mimnt.Tests --no-build --filter "Category!=Slow"`；提交前、慢层相关改动或排查时再跑全量或 `--filter "Category=Slow"`。给慢层新增用例必须同步加 Trait，否则快速层周期会被拖长；`scripts/run-sql-safety-tests.ps1` 按 FQN 过滤，不受 Category 影响。
+- 分层规则由 `tests/HD2Mimnt.Tests/Architecture/` 的架构测试守护（`dotnet test tests/HD2Mimnt.Tests --no-build --filter "FullyQualifiedName~HD2Mimnt.Tests.Architecture"`）：Core 只能依赖 PluginSDK；PluginSDK 自包含；Infrastructure 不依赖 Application 与各进程宿主；Application 不依赖 UI 与进程宿主；PluginHost 不携带 Infrastructure/Application；Worker/Agent/Cli 不依赖 UI；UI 的 View/ViewModel 不直接访问 SQLite 与 DbContext。Application、UI 引用 Infrastructure 具体实现的存量记录在 `ArchitectureRules` 的基线里，**基线只允许缩减**：出现“新增越界类型”说明新代码越过了抽象层，应补 Core 接口或改走 Application 服务，不要把类型加进基线。测试失败信息会列出每个越界类型及其引用的具体实现。
+- 架构测试没有引入 NetArchTest（当前 NuGet 镜像无此包），用反射 + IL 解析自实现。扩展扫描器时注意：.NET Core 上 `OpCode.Value` 是内部紧凑编号而不是 IL 字节，真实编码取自 `System.Reflection.Metadata.ILOpCode`，操作数类型取自 `OpCodes`，两者按字段名关联（`Tail` 对应 `Tailcall`）；模块级编译器生成类型（匿名类型、闭包，名称以 `<` 开头）无法归属业务类型，扫描时跳过。`Scan_ResolvesEveryReferencedToken_True` 保证没有解析失败的令牌，该用例失败时其余规则的结论不可信。来源：[ECMA-335 指令集](https://learn.microsoft.com/dotnet/api/system.reflection.metadata.ilopcode)、[OpCodes](https://learn.microsoft.com/dotnet/api/system.reflection.emit.opcodes)。
 - `HD2Mimnt.StabilityTests` 已删除（2026-11-21）：仅有的两个 5-10 分钟用例长期 `Skip` 手动跑，默认运行零贡献且无外部引用；需要长期稳定性验收时按 `HD2Mimnt.PerformanceTests` 的手动层模式搭建。同批清理了无 csproj 的 `HD2Mimnt.ModelConversion.Tests` 空壳目录（仅剩 bin/obj 残留）。
 - SQL 数据安全门禁：`pwsh scripts/run-sql-safety-tests.ps1`（`-NoBuild` 跳过构建）顺序执行外键级联、删除顺序、并发删除、恢复被写锁阻塞、迁移候选库损坏等用例；恢复被锁阻塞的用例会等待约 5 秒 busy_timeout，属于预期耗时。故障注入使用触发器或真实锁，不用 sleep 猜测时序。
 - CI 门禁：`.github/workflows/sql-safety.yml` 在 `dev`/`master` 推送提交时执行同一脚本；不做每日定时或 PR 重复触发。
@@ -51,6 +53,8 @@
 - 应用设置由 `SettingsService` 通过 `ISettingsRepository` 保存到 SQLite `Settings` 表，`Value` 是保留类型的 JSON 文本。旧 `settings.json` 仅迁移一次，数据库已有键优先；导入与 `SettingsMigrations` 标记同事务提交，成功加载后才删除旧文件。不能只凭空表判断是否迁移，否则重置后残留 JSON 会复活旧值。新备份只含数据库；旧备份先在临时数据库导入其 JSON 并校验，再覆盖当前库，不能混入当前目录的旧 JSON。恢复覆盖与设置写入共用设置闸门，成功后重载并发布变化。来源：https://www.sqlite.org/lang_transaction.html 、https://www.sqlite.org/lang_upsert.html
 
 - `Microsoft.Data.Sqlite` 的异步 API 实际同步执行，设置写事务在后台线程使用短连接；启动加载直接同步读取，禁止用 `Wait()` 等待会回到 UI 调度器的异步方法。短连接禁用连接池，避免备份恢复/目录搬迁时留下文件占用。数据库失败测试使用 SQLite 事务/触发器制造写入错误，不能再锁 `settings.json`。启动定位用的 `storage-locations.json` 负责在数据库打开前定位数据目录，不属于应用偏好设置。来源：https://learn.microsoft.com/dotnet/standard/data/sqlite/async 、https://learn.microsoft.com/dotnet/standard/data/sqlite/connection-strings
+
+- 表结构演进没有迁移框架：`HD2MimntDbContext.InitializeSchemaAsync` 用 `CREATE TABLE IF NOT EXISTS` 建新表，历史新增列靠 `ALTER TABLE ... ADD COLUMN` 逐列补齐（补列前先查 `pragma_table_info`）。**新增列必须同时改 CREATE TABLE 和补列逻辑**，只改前者会让旧库升级后缺列。守护测试在 `tests/HD2Mimnt.Tests/Infrastructure/DatabaseSchemaTests.cs`：结构快照 `schema-snapshot.txt`（268 项）锁住当前列集合，历史补列清单 `HistoricalColumns` 删除后重新初始化必须全部恢复，另验证重复初始化幂等。新增补列时同步 `HistoricalColumns` 与快照文件，并在失败信息里确认旧库升级路径。来源：https://www.sqlite.org/lang_altertable.html
 
 - 设置的同步读取不能等待跨越数据库 `await` 的写入闸门：保存续体等待 UI 线程、配置页刷新在 UI 线程等待读锁时会死锁。读操作使用最近一次提交的只读字典快照，写入/重置/恢复仍串行，数据库成功后整体发布新快照，再释放闸门并通知；失败不发布。回归用受控挂起写入验证读取立即返回旧值，并覆盖成功、失败及实际部署方式保存后的分类点击。来源：https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios
 

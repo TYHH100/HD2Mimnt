@@ -1,0 +1,9 @@
+{
+  "id": "com.hd2mimnt.fixtures.framework",
+  "name": "Framework fixture",
+  "version": "1.0.0",
+  "apiVersion": "1.5.0",
+  "runtime": "net48",
+  "assembly": "HD2Mimnt.PluginFixtures.dll",
+  "entryType": "HD2Mimnt.PluginFixtures.FrameworkFixturePlugin"
+}

@@ -6,6 +6,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Migration;
 using Microsoft.Data.Sqlite;
 using HD2Mimnt.Infrastructure.Analysis;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Infrastructure.Migration;
 

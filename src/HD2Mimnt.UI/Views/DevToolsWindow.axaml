@@ -19,7 +19,7 @@
     </Design.DataContext>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
 
         <!-- Title -->
         <TextBlock Grid.Row="0"
@@ -30,25 +30,16 @@
                   Margin="0,0,0,24"/>
 
         <Border Grid.Row="1" Classes="card" Margin="0,0,0,16">
+            <StackPanel Spacing="10">
+                <TextBlock Text="{loc:Loc TutorialMaker.EntryTitle}" Classes="section-title" />
+                <TextBlock Text="{loc:Loc TutorialMaker.EntryHint}" Classes="muted" TextWrapping="Wrap" />
+                <Button x:Name="OpenTutorialMakerButton" Content="{loc:Loc TutorialMaker.EntryAction}"
+                        Command="{Binding OpenTutorialMakerCommand}" Classes="accent" HorizontalAlignment="Left" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="2" Classes="card" Margin="0,0,0,16">
             <StackPanel Spacing="12">
-                <TextBlock Text="{loc:Loc UI.NexusModsAPIKeyTesting}" Classes="section-title" />
-                <TextBlock Text="{loc:Loc Nexus.KeyTestingHint}" Classes="muted" TextWrapping="Wrap"/>
-                <TextBlock Text="{loc:Loc UI.TheKeyIsEncryptedInTheLocalDatabaseAndRestoredAtStartupClearingItAlsoD}"
-                           Classes="muted" TextWrapping="Wrap" />
-                <TextBox x:Name="NexusApiKeyInput"
-                         Text="{Binding NexusApiKey, Mode=TwoWay}"
-                         IsEnabled="{Binding !IsSavingNexusKey}"
-                         PasswordChar="●"
-                         PlaceholderText="{loc:Loc UI.PasteNexusModsAPIKey}" />
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <Button x:Name="ApplyNexusApiKeyButton" Content="{loc:Loc UI.SaveAndApplyKey}"
-                            Classes="accent" Command="{Binding ApplyNexusApiKeyCommand}" />
-                    <Button x:Name="ClearNexusApiKeyButton" Content="{loc:Loc UI.ClearKey}"
-                            Command="{Binding ClearNexusApiKeyCommand}" />
-                </StackPanel>
-                <TextBlock Text="{loc:LocalizedBinding NexusStatusMessage}" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondaryBrush}" />
-                <Separator />
                 <TextBlock Text="{loc:Loc Nexus.ClientIdTesting}" Classes="section-title" />
                 <TextBlock Text="{loc:Loc Nexus.ClientIdTestingHint}" Classes="muted" TextWrapping="Wrap" />
                 <TextBox x:Name="NexusOAuthClientIdInput"
@@ -62,10 +53,12 @@
                         Classes="accent" Command="{Binding ApplyNexusOAuthClientIdCommand}" />
                 <TextBlock Text="{loc:LocalizedBinding NexusOAuthConfigurationMessage}" TextWrapping="Wrap"
                            Foreground="{DynamicResource TextSecondaryBrush}" />
+                <TextBlock Text="{loc:LocalizedBinding NexusStatusMessage}" TextWrapping="Wrap"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="6" Classes="card" Margin="0,16,0,0">
+        <Border Grid.Row="7" Classes="card" Margin="0,16,0,0">
             <StackPanel Spacing="12">
             <StackPanel DataContext="{Binding AyakaAccount}" x:DataType="vm:AyakaModsAccountViewModel" Spacing="12">
                 <TextBlock Text="{loc:Loc Ayaka.KeyTitle}" Classes="section-title"/>
@@ -93,7 +86,7 @@
             </StackPanel>
         </Border>
         <!-- Mod Count Input -->
-        <Border Grid.Row="2"
+        <Border Grid.Row="3"
                Background="Transparent"
                Padding="16"
                CornerRadius="0"
@@ -115,7 +108,7 @@
         </Border>
 
         <!-- Action Buttons -->
-        <StackPanel Grid.Row="3" Spacing="12">
+        <StackPanel Grid.Row="4" Spacing="12">
             <Button Content="{loc:Loc UI.GenerateTestMods}"
                    Command="{Binding GenerateTestModsCommand}"
                    IsEnabled="{Binding !IsGenerating}"
@@ -146,7 +139,7 @@
         </StackPanel>
 
         <!-- Progress Bar -->
-        <Border Grid.Row="4"
+        <Border Grid.Row="5"
                IsVisible="{Binding IsGenerating}"
                Background="Transparent"
                Padding="16"
@@ -165,7 +158,7 @@
         </Border>
 
         <!-- Status Message -->
-        <Border Grid.Row="5"
+        <Border Grid.Row="6"
                Background="Transparent"
                Padding="16"
                CornerRadius="0"

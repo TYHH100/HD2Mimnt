@@ -4,6 +4,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
 using Moq;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -109,7 +110,7 @@ public sealed class CompatibilityResourceNameTests : IDisposable
             { Resources = new Dictionary<ulong, string> { [15418518113916889238UL] = "Helmet A-9 Helljumper" },
                 Archives = new Dictionary<ulong, string> { [0x1d6dc4216e7ce52d] = "A-9 Helljumper" } });
         var service = new ModCompatibilityService(repository.Object, new ModCompatibilityAnalyzer(),
-            new ModService(repository.Object, Path.Combine(_root, "storage")), names: names.Object);
+            new ModService(repository.Object, Path.Combine(_root, "storage"), new SharpCompressArchiveExtractor()), names: names.Object);
         var report = Assert.Single(await service.CheckModsAsync([mod.Id, mod.Id], CompatibilityFixture.CurrentVersion));
         Assert.Equal(ModCompatibilityStatus.Compatible, report.Status);
         Assert.Equal("A-9 Helljumper", report.Patches[0].ArchiveName);

@@ -4,6 +4,7 @@ using System.Text.Json;
 using HD2Mimnt.Infrastructure.ModelConversion;
 using HD2Mimnt.Infrastructure.ModelConversion.Mmd;
 using Xunit;
+using HD2Mimnt.Core.ModelConversion.Mmd;
 
 namespace HD2Mimnt.Tests.ModelConversion;
 

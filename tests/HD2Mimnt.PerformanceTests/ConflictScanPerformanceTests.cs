@@ -8,6 +8,7 @@ using HD2Mimnt.UI.ViewModels;
 using Moq;
 using Xunit;
 using Xunit.Abstractions;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.PerformanceTests;
 

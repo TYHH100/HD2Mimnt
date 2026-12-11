@@ -1,3 +1,5 @@
+﻿using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 
 namespace HD2Mimnt.Infrastructure.Data;
@@ -6,7 +8,7 @@ namespace HD2Mimnt.Infrastructure.Data;
 /// SQLite 数据库上下文
 /// 使用 WAL 模式以提高并发性能
 /// </summary>
-public class HD2MimntDbContext : IDisposable
+public class HD2MimntDbContext : IDisposable, IAppDatabase
 {
     private readonly string _connectionString;
     private readonly SemaphoreSlim _initializationGate = new(1, 1);
@@ -17,10 +19,12 @@ public class HD2MimntDbContext : IDisposable
     public HD2MimntDbContext(string databasePath)
     {
         DatabasePath = databasePath;
+        // DefaultTimeout 是 Microsoft.Data.Sqlite 自己实现的 BUSY 重试上限：数据盘被外部写入占满时
+        // 提交可能排队数秒，5 秒会把瞬时抖动直接抛成 SQLITE_BUSY，故放宽到 15 秒。
         _connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = databasePath, Mode = SqliteOpenMode.ReadWriteCreate,
-            Pooling = true, DefaultTimeout = 5
+            Pooling = true, DefaultTimeout = 15
         }.ToString();
     }
 
@@ -33,8 +37,14 @@ public class HD2MimntDbContext : IDisposable
         {
             await connection.OpenAsync(cancellationToken);
             using var timeout = connection.CreateCommand();
-            // 外键必须显式开启，不依赖 SQLite 构建时的默认值；与 busy_timeout 共用一次往返。
-            timeout.CommandText = "PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;";
+            // 一次往返设置全部连接级 PRAGMA：
+            // - busy_timeout 与 DefaultTimeout 一致，双保险处理写锁竞争（含外部进程占用）；
+            // - foreign_keys 必须显式开启，不依赖 SQLite 构建时的默认值；
+            // - temp_store/cache_size/mmap_size 让排序与常用页留在内存，数据盘繁忙时读操作不再排队。
+            //   库通常只有数 MB，16MB 页缓存 + 64MB 映射足够整库常驻。
+            timeout.CommandText =
+                "PRAGMA busy_timeout=15000; PRAGMA foreign_keys=ON; PRAGMA temp_store=MEMORY; " +
+                "PRAGMA cache_size=-16000; PRAGMA mmap_size=67108864;";
             await timeout.ExecuteNonQueryAsync(cancellationToken);
             return connection;
         }
@@ -47,6 +57,27 @@ public class HD2MimntDbContext : IDisposable
         try { await InitializeSchemaAsync(cancellationToken); }
         finally { _initializationGate.Release(); }
     }
+
+    /// <summary>VACUUM INTO 生成一致快照；备份包内只需要这一份自洽的数据库文件。</summary>
+    public async Task CreateSnapshotAsync(string destinationPath, CancellationToken cancellationToken = default)
+    {
+        using var connection = await OpenConnectionAsync(cancellationToken);
+        await using var command = connection.CreateCommand();
+        command.CommandText = "VACUUM INTO @destination";
+        command.Parameters.AddWithValue("@destination", destinationPath);
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    /// <summary>端口实现：校验任意数据库文件的完整性。</summary>
+    public Task<bool> IsHealthyAsync(string databasePath, CancellationToken cancellationToken = default)
+        => DatabaseIntegrityGuard.IsHealthyAsync(databasePath, cancellationToken);
+
+    /// <summary>端口实现：建表补齐结构。</summary>
+    Task IAppDatabase.InitializeAsync(CancellationToken cancellationToken)
+        => InitializeDatabaseAsync(cancellationToken);
+
+    /// <summary>端口实现：打开指定文件上的设置仓储。</summary>
+    public ISettingsRepository OpenSettingsRepository(string databasePath) => new SettingsRepository(databasePath);
 
     /// <summary>
     /// 以在线备份方式把外部数据库文件的内容替换导入当前库（事务替换，不关闭其它操作的连接）。

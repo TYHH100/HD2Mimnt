@@ -51,4 +51,68 @@ public sealed partial class FluentAvaloniaUiTests
         }
         finally { preview.Close(); }
     }
+
+    [AvaloniaFact]
+    public async Task ShowOriginalAsync_LoadingFeedbackAndStaleResults_ShouldKeepOnlyLatestRequest()
+    {
+        await using var scope = await UiScope.CreateAsync();
+        var preview = scope.Services.GetRequiredService<ImagePreviewService>();
+        try
+        {
+            var firstRead = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var secondRead = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var first = preview.ShowOriginalAsync(() => firstRead.Task, "first");
+            Assert.True(preview.IsOpen);
+            Assert.True(preview.IsLoading);
+            Assert.Null(preview.Image);
+            Assert.Equal("first", preview.Title);
+
+            var second = preview.ShowOriginalAsync(() => secondRead.Task, "second");
+            firstRead.SetResult(CreatePngBytes(32, 16));
+            await first;
+
+            // 旧请求先完成也不能覆盖最后点击的图片，加载提示应保持到最后一次请求结束。
+            Assert.True(preview.IsOpen);
+            Assert.True(preview.IsLoading);
+            Assert.Null(preview.Image);
+            Assert.Equal("second", preview.Title);
+
+            secondRead.SetResult(CreatePngBytes(64, 32));
+            await second;
+
+            Assert.True(preview.IsOpen);
+            Assert.False(preview.IsLoading);
+            Assert.Equal(new PixelSize(64, 32), preview.Image!.PixelSize);
+            Assert.Equal("second", preview.Title);
+        }
+        finally { preview.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task ShowOriginalAsync_WithoutBytes_ShouldClearLoadingState()
+    {
+        await using var scope = await UiScope.CreateAsync();
+        var preview = scope.Services.GetRequiredService<ImagePreviewService>();
+        try
+        {
+            await preview.ShowOriginalAsync(() => Task.FromResult<byte[]?>(null), "empty");
+
+            Assert.True(preview.IsOpen);
+            Assert.False(preview.IsLoading);
+            Assert.Null(preview.Image);
+            Assert.Equal("原图不可用", preview.Title);
+        }
+        finally { preview.Close(); }
+    }
+
+    private static byte[] CreatePngBytes(int width, int height)
+    {
+        using var bitmap = new System.Drawing.Bitmap(width, height);
+        using var graphics = System.Drawing.Graphics.FromImage(bitmap);
+        graphics.Clear(System.Drawing.Color.CornflowerBlue);
+        using var stream = new MemoryStream();
+        bitmap.Save(stream, System.Drawing.Imaging.ImageFormat.Png);
+        return stream.ToArray();
+    }
 }

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- 测试支撑程序集：被主套件、UITests、PerformanceTests 共同引用的夹具与工作负载集中在这里，
+       不再通过 <Compile Include> 跨项目借用源文件。只依赖产品程序集，不引用任何测试框架，
+       也不引用测试替身程序（替身文件由各测试项目自己的输出目录提供）。 -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="K4os.Compression.LZ4" />
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HD2Mimnt.Core\HD2Mimnt.Core.csproj" />
+    <ProjectReference Include="..\..\src\HD2Mimnt.Infrastructure\HD2Mimnt.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\HD2Mimnt.Application\HD2Mimnt.Application.csproj" />
+  </ItemGroup>
+
+</Project>

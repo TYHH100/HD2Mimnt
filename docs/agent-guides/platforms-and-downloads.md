@@ -4,6 +4,8 @@
 
 ## 易错点与正确做法
 
+- Application 的平台服务只依赖 Core 接口，不引用具体平台适配器：认证状态与密钥切换用 `IApiKeyPlatform`，分页浏览用 `IPagedBrowsePlatform`；链接解析（`NexusModsLinkParser`、`AyakaModsLinkParser`）、A 网编号规范化与 API Key 格式校验（`ApiKeyFormat.Validate`）都是纯函数，放在 `Core/Platforms`。新增平台能力时先在 Core 定义接口、适配器实现它，不要在 Application 里 `as XxxPlatformAdapter`；仍直接引用 Infrastructure 的 Application 类型记录在 `ArchitectureRules` 基线里，只允许缩减。
+
 - A/N 网的等待授权、文件下载、导入和在线更新通过 `PlatformDownloadTaskRunner` 登记为 `TaskService` 的 `PlatformDownload` 任务。切页、视图卸载和关闭更新面板只收起界面，不取消下载；页面上的取消、任务中心取消和确认退出才取消并等待清理。普通查询、账号登录和图片预览仍随页面生命周期停止。任务中心只保存名称、文件和进度消息，运行委托及 NXM/签名链接不入库；进度限频且在后台串行写库，不能把 UI 状态快照的读取移到后台线程。多个待授权任务按游戏/模组/文件准确分发，后台回调不强行跳页。新增构造依赖要覆盖 `App.ConfigureServices` 与 Library 的手动构造链。依据：[.NET 协作取消](https://learn.microsoft.com/dotnet/standard/parallel-programming/task-cancellation)、[Avalonia UI 线程](https://docs.avaloniaui.net/docs/guides/development-guides/accessing-the-ui-thread)。
 
 - HD2IAS 更新优先直连官方 Raw，连接失败才顺序尝试用户指定的公益源；不能并发竞速或后台高频探测。版本列表缓存 15 分钟，已校验 ZIP 复用，下载单连接且不自动重试。同主机公益源请求至少间隔 2 秒，失败冷却 5 分钟；429 立即停止，不能轮换源规避限流。缓存包重新验证后才能复用；缓存损坏时先保留旧文件，下载校验成功后再替换。见 [HD2IAS 管理](../features/HD2IAS_MANAGEMENT.md#备用下载与请求频率)，来源为用户指定的 [gitproxy](https://api.gitproxy.dev/)、[gh-proxy](https://gh-proxy.com/)、[fastgit](https://fastgit.cc/) 和[官方 Raw](https://raw.githubusercontent.com/Estecsky/HD2-Integrated-Armor-System/refs/heads/main/UPDATE_HISTORY.txt)。
@@ -46,13 +48,13 @@
 
 - 模组平台字段新增或用于关联时，须同时核对 Core 实体、SQLite 补列、Repository 的 INSERT/UPDATE/读取与参数绑定；实体存在 `PlatformId` 等属性不代表已持久化。N 网页面编号用于更新/下载调用，全局 ID 仅用于其 API 内部路由；规范页面与 API 信息保存到独立来源 JSON 和 Mod 行兼容镜像，删模组时一起删除，不保存签名下载地址或密钥。JSON 读取使用 `FileShare.Delete`，让原子替换及后台清理不被读流锁住；失败回滚同时清理临时文件和空目录。回归须覆盖数据库重开、旧库补列、删除及更新/下载读取。来源：[Nexus API](https://api-docs.nexusmods.com/)、[FileShare](https://learn.microsoft.com/dotnet/api/system.io.fileshare)。
 
-- N 网个人 API Key 仅用于开发测试或个人使用；计划面向普通用户公开提供 API 功能时，有可演示的测试构建后联系官方注册应用，不能把个人 Key 输入入口当作正式应用认证。API 请求同时携带稳定的 `Application-Name` 和从当前 UI 程序集读取的 `Application-Version`，不能漏版本头、硬编码旧版本或冒充其它应用；用户 Key 不上传开发者服务器，使用须由用户操作发起。来源：https://help.nexusmods.com/article/114-api-acceptable-use-policy
+- N 网个人 API Key 是用户自备的认证入口（“设置 → 账号”，申请页 https://www.nexusmods.com/settings/api-keys），应用不内置、不代持任何密钥；其适用范围仍遵循官方的个人使用限制，代表项目对外提供集中 API 服务时须另行注册应用。API 请求同时携带稳定的 `Application-Name` 和从当前 UI 程序集读取的 `Application-Version`，不能漏版本头、硬编码旧版本或冒充其它应用；用户 Key 不上传开发者服务器，使用须由用户操作发起。来源：https://help.nexusmods.com/article/114-api-acceptable-use-policy
 
 - 在线更新保留原 Mod ID 和 ProfileMods，不能用“删除后重新导入”替换。先在独立目录准备、校验并计算 Hash，清理追踪的旧部署后提交原行的新路径，提交成功才删除旧库内文件；失败清理未提交副本。下载必须使用用户所选的文件版本全局 ID 并再次校验可下载状态，不能回退成当时的默认主文件；已安装文件版本与远端默认版本分开保存。取消/关闭等待执行体释放临时文件，排队进度验证当前操作和阶段，避免覆盖解析或最终结果。来源：https://api-docs.nexusmods.com/
 
 - 免费账户 nxm 授权使用 v1 网站模组/文件编号和 GET download_link.json 的 key/expires，不能发给 v3 download-repacked 或当成全局文件版本 ID。先校验链接属于当前模组且未过期，再用 users/validate.json 比对 user_id；下载时重新验证所选文件。临时凭据仅用于当前操作，不入数据库、任务历史或错误文本；网站安装文件 ID 与全局版本 ID 分开保存。SSO 是账户登录方式，不等于 Premium 下载权限。来源：https://app.swaggerhub.com/apis-docs/NexusMods/nexus-mods_public_api_params_in_form_data/1.0?view=elementsDocs
 
-- NXM 网页授权回传必须进入原运行实例。已有下载/更新等待时，仅匹配当前游戏、模组及网站文件编号；没有等待任务时，有效链接可独立下载并导入，无需先选库中模组、检查 Premium 或再次打开网页授权，不盲目替换已有模组。NXM 的文件下载许可与 API 账号认证分开：复用当前登录，缺少认证引导“设置 → 账号”，不能把“没有等待任务”误报成“必须先用开发工具填 Key”。显式取消后的同目标迟到回调不能复活旧任务，重新在应用发起下载才重置该等待状态；临时授权不入库或日志。Windows 按当前用户注册 ProgID/URLAssociations，不能覆盖其它管理器的已有默认关联；测试使用隔离管道与注册表子键并清理。来源：[Nexus v1 API](https://app.swaggerhub.com/apis-docs/NexusMods/nexus-mods_public_api_params_in_form_data/1.0?view=elementsDocs)、[Windows 默认应用](https://learn.microsoft.com/en-us/windows/win32/shell/default-programs)。
+- NXM 网页授权回传必须进入原运行实例。已有下载/更新等待时，仅匹配当前游戏、模组及网站文件编号；没有等待任务时，有效链接可独立下载并导入，无需先选库中模组、检查 Premium 或再次打开网页授权，不盲目替换已有模组。NXM 的文件下载许可与 API 账号认证分开：复用当前登录，缺少认证引导“设置 → 账号”，不能把“没有等待任务”误报成“必须先用开发工具填 Key”；个人密钥在“设置 → 账号”填写。显式取消后的同目标迟到回调不能复活旧任务，重新在应用发起下载才重置该等待状态；临时授权不入库或日志。Windows 按当前用户注册 ProgID/URLAssociations，不能覆盖其它管理器的已有默认关联；测试使用隔离管道与注册表子键并清理。来源：[Nexus v1 API](https://app.swaggerhub.com/apis-docs/NexusMods/nexus-mods_public_api_params_in_form_data/1.0?view=elementsDocs)、[Windows 默认应用](https://learn.microsoft.com/en-us/windows/win32/shell/default-programs)。
 
 - NXM 注册只登记候选（ProgID、RegisteredApplications、Capabilities、OpenWithProgids、应用选择器），不写 `HKCU\Software\Classes\nxm` 默认处理器、不调用 `SHChangeNotify(SHCNE_ASSOCCHANGED)`。Windows 11 会把程序静默改写默认处理器视为关联劫持，弹“检测到默认应用被更改”并批量恢复全部默认应用（2026-11-15 用户反馈：使用 N 网链接后 .txt 等全部要求重新选择应用）；旧版本写过的自有 `nxm` 命令在下次客户端注册时删除，默认关联交给系统选择器一次性写入。注册检查必须只读且幂等，覆盖 ProgID、图标与候选命令路径变化；二次实例转发不注册，注册失败必须呈现通知。不要仅凭持久化布尔标记判断已注册，也不能覆盖其它管理器的默认关联。来源：[Windows 默认应用](https://learn.microsoft.com/en-us/windows/win32/shell/default-programs)、[SHChangeNotify](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shchangenotify)、[默认应用被批量重置案例](https://learn.microsoft.com/zh-cn/answers/questions/4011785/question-4011785)。
 

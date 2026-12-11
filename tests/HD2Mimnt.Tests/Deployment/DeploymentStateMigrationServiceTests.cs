@@ -1,7 +1,8 @@
-using HD2Mimnt.Application.Services;
+﻿using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
+using HD2Mimnt.Infrastructure.Migration;
 using Microsoft.Data.Sqlite;
 using Xunit;
 

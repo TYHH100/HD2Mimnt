@@ -284,7 +284,8 @@ public static class IasArchive
             var count = (int)Math.Min(buffer.Length, size - position);
             expected.CopyTo(position, buffer.AsSpan(0, count));
             if (!raw.Slice((int)(offset + (ulong)position), count).SequenceEqual(buffer.AsSpan(0, count)))
-                throw new InvalidDataException("模型补丁回读载荷不一致。");
+                throw new InvalidDataException(
+                    $"模型补丁回读载荷不一致（{name} {key.Type:x16}/{key.Id:x16}, offset {offset + (ulong)position}, length {count}）。");
             position += count;
         }
     }
@@ -329,7 +330,8 @@ public static class IasArchive
             raw.ReadExactly(written.AsSpan(0, count));
             expected.CopyTo(position, source.AsSpan(0, count));
             if (!written.AsSpan(0, count).SequenceEqual(source.AsSpan(0, count)))
-                throw new InvalidDataException("模型补丁回读载荷不一致。");
+                throw new InvalidDataException(
+                    $"模型补丁回读载荷不一致（{name} {key.Type:x16}/{key.Id:x16}, offset {offset + (ulong)position}, length {count}）。");
             position += count;
         }
     }

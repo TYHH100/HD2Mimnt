@@ -3,6 +3,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using Xunit;
 using Xunit.Abstractions;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.PerformanceTests;
 
@@ -36,7 +37,7 @@ public class ServicePerformanceTests
         var mods = TestDataGenerator.GenerateMods(modCount);
         await env.PopulateModsAsync(mods);
 
-        var modService = new ModService(env.ModRepository, env.ModStoragePath, null);
+        var modService = new ModService(env.ModRepository, env.ModStoragePath, new SharpCompressArchiveExtractor(), null);
 
         using (var timer = new PerformanceTimer($"GetAllMods", modCount, _report.Add))
         {
@@ -139,7 +140,7 @@ public class ServicePerformanceTests
         var mods = TestDataGenerator.GenerateMods(modCount);
         await env.PopulateModsAsync(mods);
 
-        var modService = new ModService(env.ModRepository, env.ModStoragePath, null);
+        var modService = new ModService(env.ModRepository, env.ModStoragePath, new SharpCompressArchiveExtractor(), null);
 
         using (var timer = new PerformanceTimer($"GetStatistics", modCount, _report.Add))
         {

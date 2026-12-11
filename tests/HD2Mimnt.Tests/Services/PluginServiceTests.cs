@@ -1,6 +1,7 @@
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.IPC;
 using Moq;
 using System.Text.Json;
 using Xunit;

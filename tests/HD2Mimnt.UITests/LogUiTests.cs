@@ -5,6 +5,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.UI;
@@ -42,6 +43,8 @@ public sealed partial class FluentAvaloniaUiTests
             window.Show(); Layout();
             main.NotificationPanelViewModel.DismissAllToasts(); Layout();
             var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 日志分组默认折叠，先展开再验证录制级别控件。
+            view.FindControl<FASettingsExpander>("LogSettings")!.IsExpanded = true; Layout();
             var input = view.FindControl<ComboBox>("LogRecordingLevelInput")!;
             Assert.True(input.IsEffectivelyVisible);
             Assert.Equal("Warning", input.SelectedItem);

@@ -69,6 +69,12 @@
   <data name="UI.ClosePreviewEsc" xml:space="preserve">
     <value>關閉預覽 (Esc)</value>
   </data>
+  <data name="UI.LoadingOriginalImage" xml:space="preserve">
+    <value>正在載入原圖…</value>
+  </data>
+  <data name="UI.LoadingOriginalImageHint" xml:space="preserve">
+    <value>高解析度圖片可能需要一點時間</value>
+  </data>
   <data name="UI.ModDetails" xml:space="preserve">
     <value>模組詳情</value>
   </data>
@@ -225,6 +231,54 @@
   <data name="UI.Tools" xml:space="preserve">
     <value>工具</value>
   </data>
+  <data name="UI.McpSupport" xml:space="preserve">
+    <value>MCP 支援</value>
+  </data>
+  <data name="UI.McpSupportDescription" xml:space="preserve">
+    <value>把管理器可命令化的功能開放給 MCP 用戶端。服務隨用戶端啟動，不需要常駐執行。</value>
+  </data>
+  <data name="UI.McpSupportStatus" xml:space="preserve">
+    <value>狀態</value>
+  </data>
+  <data name="UI.McpSupportAvailable" xml:space="preserve">
+    <value>服務已就緒</value>
+  </data>
+  <data name="UI.McpSupportUnavailable" xml:space="preserve">
+    <value>未找到 MCP 服務程式</value>
+  </data>
+  <data name="UI.McpSupportTransport" xml:space="preserve">
+    <value>傳輸方式</value>
+  </data>
+  <data name="UI.McpSupportToolCount" xml:space="preserve">
+    <value>{0} 個工具</value>
+  </data>
+  <data name="UI.McpSupportConfirmationToolCount" xml:space="preserve">
+    <value>{0} 個操作需要確認</value>
+  </data>
+  <data name="UI.McpSupportServerPath" xml:space="preserve">
+    <value>服務程式</value>
+  </data>
+  <data name="UI.McpSupportConfiguration" xml:space="preserve">
+    <value>用戶端設定</value>
+  </data>
+  <data name="UI.McpSupportConfigurationHint" xml:space="preserve">
+    <value>將以下 JSON 合併到用戶端的 mcpServers 設定中。路徑已按目前安裝位置產生。</value>
+  </data>
+  <data name="UI.McpSupportCopyConfiguration" xml:space="preserve">
+    <value>複製設定</value>
+  </data>
+  <data name="UI.McpSupportConfirmationHint" xml:space="preserve">
+    <value>寫入、刪除、部署、下載等破壞性操作會透過 MCP elicitation 請求確認；不支援確認的用戶端只能呼叫唯讀工具。</value>
+  </data>
+  <data name="UI.McpSupportGuiHint" xml:space="preserve">
+    <value>檔案選擇、瀏覽器 OAuth 等純介面互動仍需在管理器中完成。</value>
+  </data>
+  <data name="UI.McpConfigurationCopied" xml:space="preserve">
+    <value>MCP 設定已複製</value>
+  </data>
+  <data name="UI.McpCopyFailed" xml:space="preserve">
+    <value>複製失敗：{0}</value>
+  </data>
   <data name="UI.OpenTaskCenter" xml:space="preserve">
     <value>打開任務中心</value>
   </data>
@@ -299,15 +353,6 @@
   </data>
   <data name="UI.DeveloperTools" xml:space="preserve">
     <value>開發工具</value>
-  </data>
-  <data name="UI.NexusModsAPIKeyTesting" xml:space="preserve">
-    <value>N 網 API 密鑰（測試）</value>
-  </data>
-  <data name="UI.TheKeyIsEncryptedInTheLocalDatabaseAndRestoredAtStartupClearingItAlsoD" xml:space="preserve">
-    <value>密鑰加密儲存到本地數據庫，啟動時自動恢復。清除密鑰會同時刪除儲存的數據。</value>
-  </data>
-  <data name="UI.PasteNexusModsAPIKey" xml:space="preserve">
-    <value>粘貼 Nexus Mods API 密鑰</value>
   </data>
   <data name="UI.SaveAndApplyKey" xml:space="preserve">
     <value>儲存并應用密鑰</value>
@@ -533,6 +578,33 @@
   </data>
   <data name="UI.ExternalTools" xml:space="preserve">
     <value>外部工具</value>
+  </data>
+  <data name="UI.Ias2Title" xml:space="preserve">
+    <value>IAS 2.0 模型轉換</value>
+  </data>
+  <data name="UI.Ias2Description" xml:space="preserve">
+    <value>把一般護甲替換編譯成標準 HD2MM 模型：自動產生私有 Unit、F4 入口與原版裝備相依，成品匯入後自動標記 IAS 2.0。</value>
+  </data>
+  <data name="UI.Ias2Refresh" xml:space="preserve">
+    <value>重新整理可轉換模型</value>
+  </data>
+  <data name="UI.Ias2Convert" xml:space="preserve">
+    <value>轉換</value>
+  </data>
+  <data name="UI.Ias2Export" xml:space="preserve">
+    <value>匯出壓縮包…</value>
+  </data>
+  <data name="UI.Ias2ExportPickTitle" xml:space="preserve">
+    <value>選擇匯出目錄</value>
+  </data>
+  <data name="UI.Ias2PickRigPack" xml:space="preserve">
+    <value>選擇骨骼包…</value>
+  </data>
+  <data name="UI.Ias2RigPackPickTitle" xml:space="preserve">
+    <value>選擇 IAS 成品骨骼包（.hd2irpack.zip）</value>
+  </data>
+  <data name="UI.Ias2Loading" xml:space="preserve">
+    <value>正在掃描模型…</value>
   </data>
   <data name="UI.Hd2ClTitle" xml:space="preserve">
     <value>HD2CL 角色庫</value>
@@ -1100,11 +1172,11 @@
   <data name="Settings.Download.HighConcurrencyWarning" xml:space="preserve">
     <value>下載設定已儲存；并發連接數超過 64，可能被伺服器限速或拒絕，建議保持在 64 以內。</value>
   </data>
-  <data name="UI.MinimumSegmentSizeMiB" xml:space="preserve">
-    <value>最小分段大小（MiB）</value>
+  <data name="UI.MinimumSegmentSizeKiB" xml:space="preserve">
+    <value>最小分段大小（KiB）</value>
   </data>
-  <data name="UI.RangeMiBLargerSegmentsReduceConnectionsForSmallFiles" xml:space="preserve">
-    <value>范圍 1–256 MiB；較大的分段會減少小檔案的連接數。</value>
+  <data name="UI.RangeKiBSmallerSegmentsUseMoreConnectionsForSmallFiles" xml:space="preserve">
+    <value>范圍 1–262144 KiB；較小的分段會讓小檔案使用更多連接，但不超過并發連接數上限。</value>
   </data>
   <data name="UI.RetriesAfterASegmentFails" xml:space="preserve">
     <value>分段失敗重試次數</value>
@@ -1278,7 +1350,7 @@
     <value>N 網拒絕當前網頁授權。請使用同一帳戶在檔案頁面重新點擊“Mod manager download”獲取臨時連結后重試。</value>
   </data>
   <data name="UI.TheServerRejectedAuthenticationReapplyAValidAPIKeyInToolsDeveloperTool" xml:space="preserve">
-    <value>伺服器未接受當前認證。請到“更多 → 開發工具”重新填寫并應用 API 密鑰，確認密鑰有效且未被撤銷。</value>
+    <value>伺服器未接受目前認證。請到「設定 → 帳號」重新填寫並套用 API 金鑰，確認金鑰有效且未被撤銷。</value>
   </data>
   <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
     <value>下載伺服器未接受此下載連結的授權。請重新檢查更新以獲取新的下載連結后重試。</value>
@@ -1779,7 +1851,7 @@
     <value>任務“{0}”執行失敗：{1}</value>
   </data>
   <data name="UI.CouldNotReadTheSavedNexusModsKeyEnterAndSaveItAgainInDeveloperTools" xml:space="preserve">
-    <value>無法讀取已儲存的 N 網密鑰，請在開發工具重新填寫并儲存。</value>
+    <value>無法讀取已儲存的 N 網金鑰，請在「設定 → 帳號」重新填寫並儲存。</value>
   </data>
   <data name="UI.NexusModsAuthentication" xml:space="preserve">
     <value>N 網認證</value>
@@ -3605,14 +3677,47 @@
   <data name="Nexus.ManageAuthorization" xml:space="preserve">
     <value>管理授權</value>
   </data>
-  <data name="Nexus.KeyTestingHint" xml:space="preserve">
-    <value>個人 API Key 僅限開發測試或個人使用；公開發行使用已註冊的 OAuth 應用。套用測試 Key 會替換目前登入。</value>
+  <data name="Nexus.ApiKeySectionTitle" xml:space="preserve">
+    <value>個人 API 金鑰</value>
+  </data>
+  <data name="Nexus.ApiKeyHelp" xml:space="preserve">
+    <value>在 Nexus Mods 網站申請個人 API 金鑰後貼到此處。金鑰僅以加密形式儲存在本機，不會上傳；應用程式不內置任何金鑰。套用金鑰會替換目前的 N 網帳號登入。</value>
+  </data>
+  <data name="Nexus.ApiKeyApplyLink" xml:space="preserve">
+    <value>申請個人 API 金鑰</value>
+  </data>
+  <data name="Nexus.ApiKeyPlaceholder" xml:space="preserve">
+    <value>貼上你的 Nexus Mods API 金鑰</value>
+  </data>
+  <data name="Nexus.ApiKeyApplied" xml:space="preserve">
+    <value>個人 API 金鑰已儲存並套用。</value>
+  </data>
+  <data name="Nexus.ApiKeyCleared" xml:space="preserve">
+    <value>個人 API 金鑰已從本機刪除。</value>
+  </data>
+  <data name="Nexus.ApiKeyInvalid" xml:space="preserve">
+    <value>請輸入有效的 API 金鑰，不能包含換行或控制字元。</value>
+  </data>
+  <data name="Nexus.ApiKeySaveFailed" xml:space="preserve">
+    <value>金鑰儲存失敗，未變更原金鑰，請重試。</value>
+  </data>
+  <data name="Nexus.ApiKeyClearFailed" xml:space="preserve">
+    <value>金鑰清除失敗，儲存的資料仍保留，請重試。</value>
+  </data>
+  <data name="Nexus.OAuthSectionTitle" xml:space="preserve">
+    <value>N 網帳號登入（OAuth）</value>
+  </data>
+  <data name="Nexus.OAuthSectionHelp" xml:space="preserve">
+    <value>選用：需已核准的 OAuth 應用程式 Client ID；登入會開啟系統瀏覽器，權杖僅加密儲存在本機。</value>
+  </data>
+  <data name="Nexus.AuthRequiredHint" xml:space="preserve">
+    <value>尚未設定 N 網認證。可在上方填寫個人 API 金鑰，或在下方使用 N 網帳號登入。</value>
   </data>
   <data name="Nexus.SignedIn" xml:space="preserve">
     <value>已登入 N 網：{0}</value>
   </data>
   <data name="Nexus.UsingKey" xml:space="preserve">
-    <value>正在使用個人 API Key 測試。</value>
+    <value>正在使用個人 API 金鑰。</value>
   </data>
   <data name="Nexus.SignedOut" xml:space="preserve">
     <value>尚未登入 N 網。</value>
@@ -3681,13 +3786,13 @@
     <value>N 網登入狀態已變更，請重試操作。</value>
   </data>
   <data name="Nexus.LoginRequired" xml:space="preserve">
-    <value>請先在「設定 → 帳號」中登入 N 網，或在開發工具套用個人 API Key 測試。</value>
+    <value>請先在「設定 → 帳號」登入 N 網，或填寫個人 API 金鑰。</value>
   </data>
   <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>無法讀取已儲存的 N 網憑證，請在設定的帳號頁重新登入，或在開發工具重新填寫個人 Key。</value>
+    <value>無法讀取已儲存的 N 網憑證，請在「設定 → 帳號」重新登入或填寫個人 API 金鑰。</value>
   </data>
   <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>伺服器未接受目前驗證。請在「設定 → 帳號」重新登入 N 網；個人 Key 測試請在開發工具重新填寫並套用有效金鑰。</value>
+    <value>伺服器未接受目前認證。請在「設定 → 帳號」重新登入 N 網，或重新填寫有效的個人 API 金鑰。</value>
   </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>暫時連結的 N 網帳號與目前驗證帳號不同。請用同一帳號登入網頁並重新取得連結，或重新登入 N 網。</value>
@@ -3761,13 +3866,12 @@
   <data name="Nexus.PublicKeyRequestFailed" xml:space="preserve">
     <value>N 網公鑰請求失敗（HTTP {0}），請稍後重試。</value>
   </data>
-  <data name="Nexus.AccountTestingHint" xml:space="preserve">
-    <value>僅用於開發測試：開啟「工具 → 開發工具」，在「OAuth Client ID 測試」中填寫 Nexus Mods 分配的 Client ID，點擊「儲存並套用 Client ID」，再返回此處登入。個人 API Key 測試也可在同一視窗的「Nexus Mods API 金鑰測試」中設定。</value>
-  </data>
   <data name="Settings.Entries.Title" xml:space="preserve"><value>入口自訂</value></data>
-  <data name="Settings.Entries.Help" xml:space="preserve"><value>選擇要顯示的頂部導覽和設定分類，儲存後立即生效。「設定」和「入口自訂」始終保留。隱藏入口只影響顯示，相關功能仍可執行。</value></data>
+  <data name="Settings.Entries.Help" xml:space="preserve"><value>選擇要顯示的頂部導覽、設定分類和工具分類，儲存後立即生效。「設定」和「入口自訂」始終保留。隱藏入口只影響顯示，相關功能仍可執行。</value></data>
   <data name="Settings.Entries.Navigation" xml:space="preserve"><value>頂部導覽</value></data>
   <data name="Settings.Entries.Categories" xml:space="preserve"><value>設定分類</value></data>
+  <data name="Settings.Entries.Tools" xml:space="preserve"><value>工具分類</value></data>
+  <data name="Settings.Entries.ToolsEmpty" xml:space="preserve"><value>所有工具分類都已隱藏，可在「設定 → 入口自訂」中恢復。</value></data>
   <data name="Settings.Entries.Saved" xml:space="preserve"><value>入口顯示設定已儲存並生效</value></data>
   <data name="Settings.Entries.Reset" xml:space="preserve"><value>已恢復顯示全部入口</value></data>
   <data name="Settings.Profiles.LockLoaders" xml:space="preserve"><value>鎖定載入器</value></data>
@@ -4078,6 +4182,7 @@
   <data name="Creator.MappingHint" xml:space="preserve"><value>每行一個相對目錄，用 . 表示根目錄；只包含目錄直屬補丁。勾選但留空表示無檔案；取消勾選則不寫 Include（父選項可由子選項提供映射，葉選項缺少映射可能回退全量部署）。</value></data>
   <data name="Creator.AddSubOption" xml:space="preserve"><value>新增子選項</value></data>
   <data name="Creator.SubOptionName" xml:space="preserve"><value>子選項名稱 *</value></data>
+  <data name="Creator.SubOptionOrderHint" xml:space="preserve"><value>在左側樹或右側卡片上拖曳手柄調整子選項順序，只能在所屬選項內排序。</value></data>
   <data name="Creator.Preview" xml:space="preserve"><value>JSON 預覽</value></data>
   <data name="Creator.Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Creator.Ready" xml:space="preserve"><value>選擇來源目錄並填寫模組資訊。</value></data>
@@ -4156,6 +4261,21 @@
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>匯入無清單的模組時，自動產生 V1 清單格式而非舊版 Legacy 格式。啟用後，庫中沒有清單的模組也可自動升級為 V1。</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>顯示 GPU 資源量</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>在模組庫與設定檔頁卡片上顯示靜態 GPU 資源量。統計需要背景讀取模組資源檔案，可能短暫影響介面流暢度，預設關閉。</value></data>
+  <data name="Settings.Creator.Title" xml:space="preserve"><value>模組建立</value></data>
+  <data name="Settings.Creator.JumpToSubOption" xml:space="preserve"><value>點擊子選項跳轉到對應卡片</value></data>
+  <data name="Settings.Creator.JumpToSubOptionHelp" xml:space="preserve"><value>點擊左側樹中的子選項時，右側編輯器捲動到對應卡片並聚焦名稱輸入框，長選項組內編輯更省事。</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTop" xml:space="preserve"><value>雙擊選項回到頂部</value></data>
+  <data name="Settings.Creator.DoubleClickScrollTopHelp" xml:space="preserve"><value>雙擊目前已選取的選項時，右側編輯器回到頂端；單擊只做選取，不會重設捲動位置。</value></data>
+  <data name="Settings.Creator.EnableTree" xml:space="preserve"><value>在左側清單顯示子選項</value></data>
+  <data name="Settings.Creator.EnableTreeHelp" xml:space="preserve"><value>關閉後左側只列選項，子選項僅在右側卡片中編輯，也不能在樹裡拖動排序。</value></data>
+  <data name="Settings.Creator.AutoExpandTree" xml:space="preserve"><value>自動展開選取選項</value></data>
+  <data name="Settings.Creator.AutoExpandTreeHelp" xml:space="preserve"><value>選取選項時自動展開它的子選項；關閉後需點擊箭頭手動展開或收起。僅在啟用樹狀圖時有效。</value></data>
+  <data name="Settings.Experimental.Title" xml:space="preserve"><value>實驗功能</value></data>
+  <data name="Settings.Experimental.Help" xml:space="preserve"><value>這裡的功能仍在驗證中，預設關閉。它們可能隨時調整、表現異常或在後續版本中移除，請僅在願意承擔測試風險時開啟。</value></data>
+  <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>紋理降取樣工具</value></data>
+  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>在模組庫右鍵選單中增加「紋理降取樣…」。它會改寫模組 patch 包內的紋理，把高解析度貼圖替換為降取樣副本並重建 mip 鏈，目標尺寸可選 1×1 至 4K。改寫前會備份模組，單張失敗會回滾，但畫質與實際遊戲內表現仍需驗證。預設關閉。</value></data>
+  <data name="Settings.Experimental.Ias2" xml:space="preserve"><value>IAS 2.0 模型轉換</value></data>
+  <data name="Settings.Experimental.Ias2Help" xml:space="preserve"><value>在工具頁與模組庫、設定檔頁右鍵中提供「IAS 2.0 模型轉換」入口。轉換會產生標準 HD2MM 模型並自動入庫，但配色分支、骨骼重定向與遊戲內表現仍在除錯，可能產出不可用成品。預設關閉。</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>本機版本</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>可從壓縮包更新此模組，或切換已保留的版本。目前版本見下方模組資訊。</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>使用壓縮包更新…</value></data>
@@ -4990,4 +5110,487 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="CpuScheduling.Restore" xml:space="preserve"><value>立即恢復</value></data>
   <data name="CpuScheduling.RestoreDone" xml:space="preserve"><value>已恢復原始調度。</value></data>
   <data name="CpuScheduling.RestoreFailed" xml:space="preserve"><value>無法恢復原始調度，請查看狀態詳情。</value></data>
+  <data name="TutorialMaker.Title" xml:space="preserve">
+    <value>功能引導製作器</value>
+  </data>
+  <data name="TutorialMaker.Subtitle" xml:space="preserve">
+    <value>在主介面上逐個拾取功能區域，填寫作用與引導文案，按步驟編排、預覽並儲存為可重複使用的設定。</value>
+  </data>
+  <data name="TutorialMaker.New" xml:space="preserve">
+    <value>新建引導</value>
+  </data>
+  <data name="TutorialMaker.Save" xml:space="preserve">
+    <value>儲存設定</value>
+  </data>
+  <data name="TutorialMaker.Preview" xml:space="preserve">
+    <value>預覽引導</value>
+  </data>
+  <data name="TutorialMaker.StopPreview" xml:space="preserve">
+    <value>停止預覽</value>
+  </data>
+  <data name="TutorialMaker.Import" xml:space="preserve">
+    <value>匯入設定</value>
+  </data>
+  <data name="TutorialMaker.Export" xml:space="preserve">
+    <value>匯出 JSON</value>
+  </data>
+  <data name="TutorialMaker.UnsavedHint" xml:space="preserve">
+    <value>有未儲存的修改</value>
+  </data>
+  <data name="TutorialMaker.SavedSection" xml:space="preserve">
+    <value>已儲存的引導</value>
+  </data>
+  <data name="TutorialMaker.StepsSuffix" xml:space="preserve">
+    <value>步</value>
+  </data>
+  <data name="TutorialMaker.LoadSelected" xml:space="preserve">
+    <value>開啟選取</value>
+  </data>
+  <data name="TutorialMaker.DeleteSelected" xml:space="preserve">
+    <value>刪除選取</value>
+  </data>
+  <data name="TutorialMaker.RefreshLibrary" xml:space="preserve">
+    <value>重新整理清單</value>
+  </data>
+  <data name="TutorialMaker.LibraryPathLabel" xml:space="preserve">
+    <value>設定資料夾：</value>
+  </data>
+  <data name="TutorialMaker.StepsSection" xml:space="preserve">
+    <value>步驟</value>
+  </data>
+  <data name="TutorialMaker.MoveUp" xml:space="preserve">
+    <value>上移</value>
+  </data>
+  <data name="TutorialMaker.MoveDown" xml:space="preserve">
+    <value>下移</value>
+  </data>
+  <data name="TutorialMaker.DuplicateStep" xml:space="preserve">
+    <value>複製步驟</value>
+  </data>
+  <data name="TutorialMaker.RemoveStep" xml:space="preserve">
+    <value>刪除步驟</value>
+  </data>
+  <data name="TutorialMaker.AddStep" xml:space="preserve">
+    <value>新增步驟</value>
+  </data>
+  <data name="TutorialMaker.DocumentSection" xml:space="preserve">
+    <value>教學資訊</value>
+  </data>
+  <data name="TutorialMaker.DocumentHint" xml:space="preserve">
+    <value>標題與概述用於清單辨識；正式文案到位後可整體替換，不必改動目標與順序。</value>
+  </data>
+  <data name="TutorialMaker.FieldTitle" xml:space="preserve">
+    <value>教學標題</value>
+  </data>
+  <data name="TutorialMaker.TitlePlaceholder" xml:space="preserve">
+    <value>例如：模組庫匯入與部署</value>
+  </data>
+  <data name="TutorialMaker.FieldDescription" xml:space="preserve">
+    <value>概述</value>
+  </data>
+  <data name="TutorialMaker.DescriptionPlaceholder" xml:space="preserve">
+    <value>這份引導解決的情境</value>
+  </data>
+  <data name="TutorialMaker.FieldId" xml:space="preserve">
+    <value>設定識別碼</value>
+  </data>
+  <data name="TutorialMaker.FieldUpdated" xml:space="preserve">
+    <value>更新時間</value>
+  </data>
+  <data name="TutorialMaker.StepTextSection" xml:space="preserve">
+    <value>步驟文案</value>
+  </data>
+  <data name="TutorialMaker.EmptySelectionHint" xml:space="preserve">
+    <value>在左側選取一個步驟後再編輯。</value>
+  </data>
+  <data name="TutorialMaker.FieldStepTitle" xml:space="preserve">
+    <value>標題</value>
+  </data>
+  <data name="TutorialMaker.StepTitlePlaceholder" xml:space="preserve">
+    <value>這一步要講什麼</value>
+  </data>
+  <data name="TutorialMaker.FieldStepBody" xml:space="preserve">
+    <value>作用與引導文案</value>
+  </data>
+  <data name="TutorialMaker.StepBodyPlaceholder" xml:space="preserve">
+    <value>說明該功能的作用，以及使用者下一步該做什麼</value>
+  </data>
+  <data name="TutorialMaker.TargetSection" xml:space="preserve">
+    <value>目標區域</value>
+  </data>
+  <data name="TutorialMaker.PickTarget" xml:space="preserve">
+    <value>拾取目標</value>
+  </data>
+  <data name="TutorialMaker.TargetHint" xml:space="preserve">
+    <value>製作器會自動隱藏：點擊主介面上的任意元素即可選取，按住拖曳可框選矩形區域；Esc 取消。</value>
+  </data>
+  <data name="TutorialMaker.NoTarget" xml:space="preserve">
+    <value>無需目標區域（開場介紹）</value>
+  </data>
+  <data name="TutorialMaker.NoTargetHint" xml:space="preserve">
+    <value>此步驟不指向任何控制項：預覽時整窗遮罩、卡片置中、保持目前頁面不切頁，也不做高亮與挖洞。適合開場介紹、章節小結；預覽中拖曳卡片可改為自由定位。</value>
+  </data>
+  <data name="TutorialMaker.NoTargetSummary" xml:space="preserve">
+    <value>無需目標（開場介紹）</value>
+  </data>
+  <data name="TutorialMaker.DemoSection" xml:space="preserve">
+    <value>演示資料</value>
+  </data>
+  <data name="TutorialMaker.DemoHint" xml:space="preserve">
+    <value>預覽前先注入虛擬資料，讓依賴真實資料的頁面在資料庫為空時也能演示。「虛擬模組入列」會把範例模組直接放進清單，任何頁面都能用它演示；「虛擬模組詳情」「虛擬模型預覽」則開啟對應介面。資料隨教學儲存，只在預覽期間存在，結束即撤除、不寫入模組庫。</value>
+  </data>
+  <data name="TutorialMaker.Demo.None" xml:space="preserve">
+    <value>不使用（依真實資料）</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModDetail" xml:space="preserve">
+    <value>虛擬模組詳情</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModelPreview" xml:space="preserve">
+    <value>虛擬模型預覽</value>
+  </data>
+  <data name="TutorialMaker.Demo.ModListed" xml:space="preserve">
+    <value>虛擬模組入列（清單可見）</value>
+  </data>
+  <data name="TutorialMaker.DemoOptional" xml:space="preserve">
+    <value>此場景可以留空：留空時使用內建範例模組。只有想改名稱、作者、標籤等欄位時才需要填 JSON。</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonLabel" xml:space="preserve">
+    <value>範例 JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoJsonPlaceholder" xml:space="preserve">
+    <value>貼上演示資料 JSON（欄位：name、author、version、description、tags），或點「匯入 JSON」從檔案讀取。</value>
+  </data>
+  <data name="TutorialMaker.DemoImport" xml:space="preserve">
+    <value>匯入範例資料…</value>
+  </data>
+  <data name="TutorialMaker.DemoClear" xml:space="preserve">
+    <value>清空</value>
+  </data>
+  <data name="TutorialMaker.DemoImportDialogTitle" xml:space="preserve">
+    <value>選擇範例資料 JSON</value>
+  </data>
+  <data name="TutorialMaker.DemoImported" xml:space="preserve">
+    <value>範例資料已匯入，預覽時會先注入虛擬資料。</value>
+  </data>
+  <data name="TutorialMaker.DemoImportFailed" xml:space="preserve">
+    <value>讀取範例資料失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.DemoInvalidJson" xml:space="preserve">
+    <value>範例資料必須是一個 JSON 物件；請修正後再儲存或預覽。</value>
+  </data>
+  <data name="TutorialMaker.DemoCleared" xml:space="preserve">
+    <value>已清空範例資料。</value>
+  </data>
+  <data name="TutorialMaker.DemoBadge" xml:space="preserve">
+    <value>含演示資料</value>
+  </data>
+  <data name="TutorialMaker.DemoUnavailable" xml:space="preserve">
+    <value>此步驟的演示資料沒有注入成功（常見原因是缺少模型檔案等必填欄位），目前顯示的是真實資料。請檢查「演示資料」中的場景與 JSON 後重試。</value>
+  </data>
+  <data name="TutorialMaker.PickHintDemo" xml:space="preserve">
+    <value>已注入此步驟的演示資料：現在可以直接點選或框選虛擬內容。若目前頁面看不到它，按住 Ctrl 點頂部導覽切到它所在的頁面（一般點擊導覽只會選取導覽項本身）。</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingDemoData" xml:space="preserve">
+    <value>缺少演示資料</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidDemoData" xml:space="preserve">
+    <value>演示資料不是有效的 JSON 物件</value>
+  </data>
+  <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
+    <value>方式：</value>
+  </data>
+  <data name="TutorialMaker.AnchorKeyLabel" xml:space="preserve">
+    <value>錨點鍵</value>
+  </data>
+  <data name="TutorialMaker.AnchorKeyPlaceholder" xml:space="preserve">
+    <value>例如 name:LibraryView 或 anchor:library.import</value>
+  </data>
+  <data name="TutorialMaker.ClearTarget" xml:space="preserve">
+    <value>清除目標</value>
+  </data>
+  <data name="TutorialMaker.PaddingLabel" xml:space="preserve">
+    <value>高亮外擴</value>
+  </data>
+  <data name="TutorialMaker.PlacementLabel" xml:space="preserve">
+    <value>說明卡片位置</value>
+  </data>
+  <data name="TutorialMaker.AdvanceOnClick" xml:space="preserve">
+    <value>點擊目標區域進入下一步</value>
+  </data>
+  <data name="TutorialMaker.GuideSection" xml:space="preserve">
+    <value>製作流程</value>
+  </data>
+  <data name="TutorialMaker.GuideStep1" xml:space="preserve">
+    <value>1. 新增步驟，先在主介面點選要講解的功能區域。</value>
+  </data>
+  <data name="TutorialMaker.GuideStep2" xml:space="preserve">
+    <value>2. 填寫標題與作用文案，預覽時按順序展示。</value>
+  </data>
+  <data name="TutorialMaker.GuideStep3" xml:space="preserve">
+    <value>3. 用上移/下移調整順序，預覽確認高亮位置與卡片不互相遮擋。</value>
+  </data>
+  <data name="TutorialMaker.GuideStep4" xml:space="preserve">
+    <value>4. 儲存到本機，或匯出 JSON 交給外掛與後續文案替換。</value>
+  </data>
+  <data name="TutorialMaker.EntryTitle" xml:space="preserve">
+    <value>功能引導製作器</value>
+  </data>
+  <data name="TutorialMaker.EntryHint" xml:space="preserve">
+    <value>直接在介面上拾取功能區域並編排引導步驟，產出的設定可匯出重複使用。</value>
+  </data>
+  <data name="TutorialMaker.EntryAction" xml:space="preserve">
+    <value>開啟引導製作器</value>
+  </data>
+  <data name="TutorialMaker.PickHint" xml:space="preserve">
+    <value>拾取模式：點擊選擇功能區域</value>
+  </data>
+  <data name="TutorialMaker.PickHintDetail" xml:space="preserve">
+    <value>單擊選取控制項（清單裡的模組列、列內的開關也能單獨選取）；點頂部導覽可直接選取導覽項，按住 Ctrl 點導覽才是切頁（步驟會記在新頁面）；按住左鍵拖曳可框選任意區域；滾輪可捲動頁面；Esc 或右鍵取消。</value>
+  </data>
+  <data name="TutorialMaker.TargetUnavailable" xml:space="preserve">
+    <value>目前頁面沒有找到該步驟的目標控制項，可能已被隱藏或改名；可以先跳過，或回到製作器重新拾取。</value>
+  </data>
+  <data name="TutorialMaker.NextStep" xml:space="preserve">
+    <value>下一步</value>
+  </data>
+  <data name="TutorialMaker.Finish" xml:space="preserve">
+    <value>完成引導</value>
+  </data>
+  <data name="TutorialMaker.ClosePreview" xml:space="preserve">
+    <value>關閉預覽</value>
+  </data>
+  <data name="TutorialMaker.UntitledStep" xml:space="preserve">
+    <value>（未命名步驟）</value>
+  </data>
+  <data name="TutorialMaker.PageText" xml:space="preserve">
+    <value>頁面 {0}</value>
+  </data>
+  <data name="TutorialMaker.PageUnspecified" xml:space="preserve">
+    <value>未記錄頁面（預覽不會切頁，重新拾取可記錄）</value>
+  </data>
+  <data name="TutorialMaker.TargetUnset" xml:space="preserve">
+    <value>尚未選擇目標</value>
+  </data>
+  <data name="TutorialMaker.RegionSummary" xml:space="preserve">
+    <value>區域 x {0}% y {1}% · {2}%×{3}%</value>
+  </data>
+  <data name="TutorialMaker.DefaultTitle" xml:space="preserve">
+    <value>新功能引導</value>
+  </data>
+  <data name="TutorialMaker.Ready" xml:space="preserve">
+    <value>製作器已就緒：新增步驟後到主介面拾取目標。</value>
+  </data>
+  <data name="TutorialMaker.LibraryReadFailed" xml:space="preserve">
+    <value>讀取設定清單失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.NewCreated" xml:space="preserve">
+    <value>已新建空白引導設定。</value>
+  </data>
+  <data name="TutorialMaker.StepAdded" xml:space="preserve">
+    <value>已新增步驟，請拾取目標區域。</value>
+  </data>
+  <data name="TutorialMaker.StepRemoved" xml:space="preserve">
+    <value>已刪除該步驟。</value>
+  </data>
+  <data name="TutorialMaker.StepDuplicated" xml:space="preserve">
+    <value>已複製該步驟。</value>
+  </data>
+  <data name="TutorialMaker.Picking" xml:space="preserve">
+    <value>請在主介面上點擊或框選目標區域（Esc 取消）。</value>
+  </data>
+  <data name="TutorialMaker.PickCancelled" xml:space="preserve">
+    <value>已取消本次拾取。</value>
+  </data>
+  <data name="TutorialMaker.PickApplied" xml:space="preserve">
+    <value>已設定目標：{0}</value>
+  </data>
+  <data name="TutorialMaker.TargetCleared" xml:space="preserve">
+    <value>已清除該步驟的目標。</value>
+  </data>
+  <data name="TutorialMaker.NoSteps" xml:space="preserve">
+    <value>至少新增一個步驟才能預覽。</value>
+  </data>
+  <data name="TutorialMaker.PreviewUnavailable" xml:space="preserve">
+    <value>無法開始預覽：主視窗尚未就緒。</value>
+  </data>
+  <data name="TutorialMaker.PreviewRunning" xml:space="preserve">
+    <value>預覽進行中，按 Esc 結束並回到製作器。</value>
+  </data>
+  <data name="TutorialMaker.PreviewEnded" xml:space="preserve">
+    <value>預覽已結束，可以繼續編輯。</value>
+  </data>
+  <data name="TutorialMaker.SavedTo" xml:space="preserve">
+    <value>已儲存為 {0}</value>
+  </data>
+  <data name="TutorialMaker.SaveFailed" xml:space="preserve">
+    <value>儲存設定失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.Loaded" xml:space="preserve">
+    <value>已開啟設定 {0}</value>
+  </data>
+  <data name="TutorialMaker.LoadFailed" xml:space="preserve">
+    <value>開啟設定失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.Deleted" xml:space="preserve">
+    <value>已刪除設定 {0}</value>
+  </data>
+  <data name="TutorialMaker.DeleteFailed" xml:space="preserve">
+    <value>刪除設定失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.Imported" xml:space="preserve">
+    <value>已匯入 {0} 個步驟。</value>
+  </data>
+  <data name="TutorialMaker.ImportFailed" xml:space="preserve">
+    <value>匯入設定失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.ExportDialogTitle" xml:space="preserve">
+    <value>匯出引導設定</value>
+  </data>
+  <data name="TutorialMaker.ImportDialogTitle" xml:space="preserve">
+    <value>匯入引導設定</value>
+  </data>
+  <data name="TutorialMaker.Exported" xml:space="preserve">
+    <value>已匯出至 {0}</value>
+  </data>
+  <data name="TutorialMaker.ExportFailed" xml:space="preserve">
+    <value>匯出設定失敗：{0}</value>
+  </data>
+  <data name="TutorialMaker.ValidationFailed" xml:space="preserve">
+    <value>共 {0} 處問題，第 {1} 步：{2}</value>
+  </data>
+  <data name="TutorialMaker.Issue.EmptyTitle" xml:space="preserve">
+    <value>缺少標題</value>
+  </data>
+  <data name="TutorialMaker.Issue.EmptyBody" xml:space="preserve">
+    <value>缺少作用說明</value>
+  </data>
+  <data name="TutorialMaker.Issue.MissingTarget" xml:space="preserve">
+    <value>未選擇目標區域</value>
+  </data>
+  <data name="TutorialMaker.Issue.InvalidRegion" xml:space="preserve">
+    <value>區域範圍無效</value>
+  </data>
+  <data name="TutorialMaker.Issue.DuplicateStepId" xml:space="preserve">
+    <value>步驟識別碼重複</value>
+  </data>
+  <data name="TutorialMaker.Issue.Unknown" xml:space="preserve">
+    <value>未知問題</value>
+  </data>
+  <data name="TutorialMaker.Placement.Auto" xml:space="preserve">
+    <value>自動</value>
+  </data>
+  <data name="TutorialMaker.Placement.Top" xml:space="preserve">
+    <value>上方</value>
+  </data>
+  <data name="TutorialMaker.Placement.Bottom" xml:space="preserve">
+    <value>下方</value>
+  </data>
+  <data name="TutorialMaker.Placement.Left" xml:space="preserve">
+    <value>左側</value>
+  </data>
+  <data name="TutorialMaker.Placement.Right" xml:space="preserve">
+    <value>右側</value>
+  </data>
+  <data name="TutorialMaker.Placement.Center" xml:space="preserve">
+    <value>居中</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopLeft" xml:space="preserve">
+    <value>左上</value>
+  </data>
+  <data name="TutorialMaker.Placement.TopRight" xml:space="preserve">
+    <value>右上</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomLeft" xml:space="preserve">
+    <value>左下</value>
+  </data>
+  <data name="TutorialMaker.Placement.BottomRight" xml:space="preserve">
+    <value>右下</value>
+  </data>
+  <data name="TutorialMaker.Placement.Free" xml:space="preserve">
+    <value>自由（預覽中拖曳卡片）</value>
+  </data>
+  <data name="TutorialMaker.FreePlacementHint" xml:space="preserve">
+    <value>預覽時直接拖曳卡片到想要的位置，結束預覽後位置會隨步驟儲存。</value>
+  </data>
+  <data name="TutorialMaker.CardMoved" xml:space="preserve">
+    <value>已記錄卡片位置，該步驟改為自由定位。</value>
+  </data>
+  <data name="TutorialMaker.ActionSection" xml:space="preserve">
+    <value>操作演示（動畫）</value>
+  </data>
+  <data name="TutorialMaker.ActionHint" xml:space="preserve">
+    <value>預覽時用虛擬指標演示移動、點擊、拖曳與捲動；只是動畫，不會真的操作介面。</value>
+  </data>
+  <data name="TutorialMaker.ActionAdd" xml:space="preserve">
+    <value>新增動作</value>
+  </data>
+  <data name="TutorialMaker.ActionRemove" xml:space="preserve">
+    <value>移除動作</value>
+  </data>
+  <data name="TutorialMaker.ActionLoop" xml:space="preserve">
+    <value>循環播放</value>
+  </data>
+  <data name="TutorialMaker.ActionTargetLabel" xml:space="preserve">
+    <value>起點（留空＝步驟目標）</value>
+  </data>
+  <data name="TutorialMaker.ActionDestinationLabel" xml:space="preserve">
+    <value>拖曳終點</value>
+  </data>
+  <data name="TutorialMaker.ActionPick" xml:space="preserve">
+    <value>拾取</value>
+  </data>
+  <data name="TutorialMaker.Action.FollowStep" xml:space="preserve">
+    <value>跟隨步驟目標</value>
+  </data>
+  <data name="TutorialMaker.Action.DestinationUnset" xml:space="preserve">
+    <value>未指定終點，拖曳無法播放</value>
+  </data>
+  <data name="TutorialMaker.Action.Region" xml:space="preserve">
+    <value>框選區域</value>
+  </data>
+  <data name="TutorialMaker.ActionDuration" xml:space="preserve">
+    <value>時長</value>
+  </data>
+  <data name="TutorialMaker.Action.Move" xml:space="preserve">
+    <value>移動</value>
+  </data>
+  <data name="TutorialMaker.Action.Click" xml:space="preserve">
+    <value>單擊</value>
+  </data>
+  <data name="TutorialMaker.Action.DoubleClick" xml:space="preserve">
+    <value>雙擊</value>
+  </data>
+  <data name="TutorialMaker.Action.Drag" xml:space="preserve">
+    <value>拖曳</value>
+  </data>
+  <data name="TutorialMaker.Action.Scroll" xml:space="preserve">
+    <value>捲動</value>
+  </data>
+  <data name="TutorialMaker.Action.Wait" xml:space="preserve">
+    <value>停頓</value>
+  </data>
+  <data name="TutorialMaker.ActionCount" xml:space="preserve">
+    <value>{0} 個動作</value>
+  </data>
+  <data name="TutorialMaker.ActionAdded" xml:space="preserve">
+    <value>已新增動作：{0}</value>
+  </data>
+  <data name="TutorialMaker.ActionRemoved" xml:space="preserve">
+    <value>已移除動作</value>
+  </data>
+  <data name="TutorialMaker.ActionPickApplied" xml:space="preserve">
+    <value>已把動作目標設為：{0}</value>
+  </data>
+  <data name="TutorialMaker.ActionEmptyHint" xml:space="preserve">
+    <value>還沒有動作：先選類型，再點「新增動作」。拖曳排序、切換開關這類操作都能演。</value>
+  </data>
+  <data name="TutorialMaker.Issue.IncompleteAction" xml:space="preserve">
+    <value>動作演示中的拖曳缺少終點</value>
+  </data>
+  <data name="TutorialMaker.ActionReplay" xml:space="preserve">
+    <value>重播演示</value>
+  </data>
+  <data name="TutorialMaker.ActionPickOtherPage" xml:space="preserve">
+    <value>動作目標在第 {0} 頁，而步驟在第 {1} 頁：預覽只播放目前頁，這段動作會被跳過。</value>
+  </data>
 </root>

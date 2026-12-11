@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json;
 using HD2Mimnt.Core.Entities;
+using HD2Mimnt.Core.Platforms;
 using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Infrastructure.Platforms.AyakaMods;
@@ -18,24 +19,14 @@ internal sealed class AyakaModsApiClient(HttpClient client, ILogger? logger = nu
     public string? ApiKey => Volatile.Read(ref _key);
     public bool IsAuthenticated => ApiKey != null;
 
-    public static string ValidateKey(string value)
-    {
-        if (value.Any(char.IsControl) || string.IsNullOrWhiteSpace(value))
-            throw new ArgumentException("请输入有效的 API 密钥，不能包含换行或控制字符。");
-        return value.Trim();
-    }
+    public static string ValidateKey(string value) => ApiKeyFormat.Validate(value);
 
     public void SetApiKey(string value)
     { Volatile.Write(ref _key, ValidateKey(value)); Interlocked.Increment(ref _revision); }
     public void ClearApiKey()
     { Volatile.Write(ref _key, null); Interlocked.Increment(ref _revision); }
 
-    public static string Id(string value)
-    {
-        if (!long.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id <= 0)
-            throw new ArgumentException("A 网编号无效。");
-        return id.ToString(CultureInfo.InvariantCulture);
-    }
+    public static string Id(string value) => AyakaModsLinkParser.NormalizeId(value);
 
     public void EnsureAuthenticated()
     {

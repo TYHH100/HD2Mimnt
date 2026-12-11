@@ -5,6 +5,7 @@ using SharpCompress.Common;
 using SharpCompress.Readers;
 using SharpCompress.Archives;
 using SharpCompress.Archives.SevenZip;
+using HD2Mimnt.Core.Archive;
 
 namespace HD2Mimnt.Infrastructure.Archive;
 
@@ -14,7 +15,7 @@ namespace HD2Mimnt.Infrastructure.Archive;
 /// 非 UTF-8 文件名的条目（常见于国内工具打包的 GBK 文件名 zip）按 cp936 解码，
 /// 与系统 ANSI 代码页行为一致；带 UTF-8 标志的条目仍按 UTF-8 解码。
 /// </summary>
-public class SharpCompressArchiveExtractor : IArchiveExtractor
+public class SharpCompressArchiveExtractor : IPasswordArchiveExtractor
 {
     private static readonly HashSet<string> SupportedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {

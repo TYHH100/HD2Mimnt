@@ -1,4 +1,4 @@
-using System.Reflection;
+﻿using System.Reflection;
 using System.IO.Compression;
 using Avalonia;
 using Avalonia.Controls;
@@ -23,6 +23,7 @@ using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
+using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.UITests;
 
@@ -204,7 +205,7 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 Id = Guid.NewGuid(), Name = $"Color {role}", Version = "1.0",
                 Path = Path.Combine(scope.Root, Guid.NewGuid().ToString()), BslRole = role,
-                BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion
+                BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion
             };
             await repository.AddAsync(mod);
             await profiles.AddModToProfileAsync(profileId, mod.Id);
@@ -757,71 +758,6 @@ public sealed partial class FluentAvaloniaUiTests
     }
 
     [AvaloniaFact]
-    public async Task DevTools_ShouldSaveRestoreAndClearEncryptedApiKeyThroughActualButtons()
-    {
-        await using var scope = await UiScope.CreateAsync();
-        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
-        var auth = scope.Services.GetRequiredService<NexusModsTestService>();
-        DevToolsWindow? openedWindow = null;
-        using var openedSubscription = Window.WindowOpenedEvent.AddClassHandler<DevToolsWindow>(
-            (sender, _) => openedWindow = sender);
-        // Open the same window as the development-tools navigation command.
-        main.OpenDevToolsCommand.Execute(null);
-        var window = Assert.IsType<DevToolsWindow>(openedWindow);
-        try
-        {
-            void Layout()
-            {
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-            }
-            void Click(string name)
-            {
-                Layout();
-                var button = window.FindControl<Button>(name)!;
-                Assert.True(button.IsEffectivelyVisible);
-                Assert.True(button.Bounds.Width > 0);
-                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
-                window.MouseDown(point, MouseButton.Left);
-                window.MouseUp(point, MouseButton.Left);
-                Layout();
-            }
-            Layout();
-            var input = window.FindControl<TextBox>("NexusApiKeyInput")!;
-            Assert.Equal('●', input.PasswordChar);
-            input.Text = "  ui-test-key  ";
-            Click("ApplyNexusApiKeyButton");
-            await ((DevToolsViewModel)window.DataContext!).ApplyNexusApiKeyCommand.ExecutionTask!;
-            Assert.True(auth.IsAuthenticated);
-            Assert.True(auth.IsApiKeySaved);
-            // 模拟新启动的认证状态，通过真实 MainWindow 初始化恢复持久化密钥。
-            scope.Services.GetRequiredService<HD2Mimnt.Infrastructure.Platforms.NexusModsPlatformAdapter>().ClearAuthentication();
-            Assert.False(auth.IsAuthenticated);
-            await main.InitializeAsync();
-            Assert.True(auth.IsAuthenticated);
-            Assert.Equal(string.Empty, input.Text);
-            Assert.DoesNotContain("ui-test-key", ((DevToolsViewModel)window.DataContext!).NexusStatusMessage);
-            Assert.DoesNotContain("ui-test-key", System.Text.Json.JsonSerializer.Serialize(
-                await scope.Services.GetRequiredService<SettingsService>().GetAllSettingsAsync()));
-            window.Close();
-            main.OpenDevToolsCommand.Execute(null);
-            window = Assert.IsType<DevToolsWindow>(openedWindow);
-            Assert.Contains("已配置", ((DevToolsViewModel)window.DataContext!).NexusStatusMessage);
-            Click("ClearNexusApiKeyButton");
-            await ((DevToolsViewModel)window.DataContext!).ClearNexusApiKeyCommand.ExecutionTask!;
-            Assert.False(auth.IsAuthenticated);
-            await auth.RestoreApiKeyAsync();
-            Assert.False(auth.IsAuthenticated);
-            Assert.Null(await scope.Services.GetRequiredService<HD2Mimnt.Core.Interfaces.IPlatformCredentialStore>().ReadApiKeyAsync("nexusmods"));
-            Click("ApplyNexusApiKeyButton");
-            await ((DevToolsViewModel)window.DataContext!).ApplyNexusApiKeyCommand.ExecutionTask!;
-            Assert.False(auth.IsAuthenticated);
-            Assert.Contains("请输入", ((DevToolsViewModel)window.DataContext!).NexusStatusMessage);
-        }
-        finally { window.Close(); }
-    }
-
-    [AvaloniaFact]
     public async Task LibraryDeleteCommand_ShouldCleanupAndCompactUsingRegisteredServices()
     {
         await using var scope = await UiScope.CreateAsync(confirmation: new RecordingConfirmation());
@@ -888,14 +824,17 @@ public sealed partial class FluentAvaloniaUiTests
             var expander = view.GetVisualDescendants().OfType<FASettingsExpander>()
                 .Single(item => item.Header as string == "下载");
             Assert.True(expander.IsEffectivelyVisible);
+            // 设置分组默认折叠，展开后才能操作下载参数并检查展开高度。
+            expander.IsExpanded = true;
+            window.UpdateLayout();
             Assert.True(expander.Bounds.Height > 200);
             view.FindControl<NumericUpDown>("DownloadParallelInput")!.Value = 7;
-            view.FindControl<NumericUpDown>("DownloadSegmentInput")!.Value = 12;
+            view.FindControl<NumericUpDown>("DownloadSegmentInput")!.Value = 768;
             view.FindControl<NumericUpDown>("DownloadRetriesInput")!.Value = 4;
             view.FindControl<NumericUpDown>("DownloadRetryDelayInput")!.Value = 900;
             Click(view.FindControl<ToggleSwitch>("DownloadResumeToggle")!);
             Assert.Equal(7, vm.DownloadParallelSegments);
-            Assert.Equal(12, vm.DownloadSegmentSizeMiB);
+            Assert.Equal(768, vm.DownloadSegmentSizeKiB);
             Assert.False(vm.DownloadEnableResume);
             var save = view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "保存设置");
             Click(save);
@@ -904,7 +843,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Equal("下载设置已保存，下次下载生效", vm.StatusMessage);
             var options = await scope.Services.GetRequiredService<HD2Mimnt.Core.Interfaces.IDownloadOptionsProvider>().GetOptionsAsync();
             Assert.Equal(7, options.MaxParallelSegments);
-            Assert.Equal(12 * 1024 * 1024, options.MinimumSegmentSize);
+            Assert.Equal(768 * 1024, options.MinimumSegmentSize);
             Assert.Equal(4, options.MaxRetries);
             Assert.Equal(TimeSpan.FromMilliseconds(900), options.RetryDelay);
             Assert.False(options.EnableResume);
@@ -1565,6 +1504,8 @@ public sealed partial class FluentAvaloniaUiTests
             }
             Layout();
             var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 设置分组默认折叠，先展开部署分组再操作部署方式下拉。
+            view.FindControl<FASettingsExpander>("DeploymentSettings")!.IsExpanded = true; Layout();
             var input = view.FindControl<ComboBox>("DeploymentMethodInput")!;
             var save = view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "保存设置");
             foreach (var method in Enum.GetValues<HD2Mimnt.Core.Enums.DeploymentMethod>())
@@ -2175,7 +2116,7 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 Id = Guid.NewGuid(), Name = $"Selection {role}", Version = "1.0",
                 Path = Path.Combine(scope.Root, Guid.NewGuid().ToString()), BslRole = role,
-                BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion
+                BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion
             };
             await repository.AddAsync(mod);
             await profiles.AddModToProfileAsync(id, mod.Id);
@@ -2886,7 +2827,7 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 Id = Guid.NewGuid(), Name = "HD2Mimnt Test Sort Dependency", Version = "1.0.0", Path = scope.Root,
                 BslRole = HD2Mimnt.Core.Enums.BslModRole.Dependency,
-                BslDetectionVersion = HD2Mimnt.Infrastructure.Analysis.BslModDetector.DetectionVersion
+                BslDetectionVersion = HD2Mimnt.Core.Analysis.BslModDetector.DetectionVersion
             };
             await scope.Services.GetRequiredService<HD2Mimnt.Core.Interfaces.IModRepository>().AddAsync(dependency);
             await profiles.AddModToProfileAsync(vm.SelectedProfile!.Id, dependency.Id);
@@ -3056,6 +2997,8 @@ public sealed partial class FluentAvaloniaUiTests
             }
             Layout();
             var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 设置分组默认折叠，先展开配置文件分组再验证自动检查冲突开关。
+            view.FindControl<FASettingsExpander>("ProfileSettings")!.IsExpanded = true;
             var toggle = view.FindControl<ToggleSwitch>("AutoCheckConflictsToggle")!;
             main.NotificationPanelViewModel.DismissAllToasts();
             Layout();
@@ -3070,11 +3013,13 @@ public sealed partial class FluentAvaloniaUiTests
                 Assert.True(toggle.IsEffectivelyVisible && toggle.Bounds.Width > 0);
                 Capture(window, theme.ToString(), "automatic-conflict-settings");
             }
+            toggle.BringIntoView(); Layout();
             Click(toggle);
             Assert.True(settings.AutoCheckConflicts);
             await Task.Delay(900); // 修改草稿不会提前启用后台检查，保存后才生效。
             Assert.Equal(0, completed);
             var save = view.GetVisualDescendants().OfType<Button>().Single(button => button.Content as string == "保存设置");
+            save.BringIntoView(); Layout();
             Click(save);
             await settings.SaveCommand.ExecutionTask!;
             Assert.True(await scope.Services.GetRequiredService<SettingsService>().GetSettingAsync(SettingKeys.ProfilesAutoCheckConflicts, false));
@@ -3891,9 +3836,6 @@ public sealed partial class FluentAvaloniaUiTests
             HD2Mimnt.Core.Interfaces.INexusModsOAuthClient? nexusOAuthClient = null, HttpMessageHandler? ayakaHandler = null,
             AyakaModsOAuthOptions? ayakaOAuthOptions = null, HD2Mimnt.Core.Interfaces.IAyakaModsOAuthClient? ayakaOAuthClient = null,
             HttpMessageHandler? ayakaDownloadHandler = null,
-            HD2Mimnt.Core.Hd2IAS.IHd2IASPackageReader? iasPackages = null,
-            HD2Mimnt.Core.Hd2IAS.IHd2IASLuaCompiler? iasCompiler = null,
-            HD2Mimnt.Core.Hd2IAS.IHd2IASUpdateSource? iasUpdates = null,
             HD2Mimnt.Core.Interfaces.IDeploymentMethod? deploymentMethod = null,
             HD2Mimnt.Core.Interfaces.ICompatibilityResourceNames? compatibilityNames = null,
             HD2Mimnt.Core.Interfaces.IModCompatibilityAnalyzer? compatibilityAnalyzer = null,
@@ -3932,9 +3874,6 @@ public sealed partial class FluentAvaloniaUiTests
                 if (audioPlayback != null) services.AddSingleton(audioPlayback);
                 if (workerHostManagerFactory != null)
                     services.AddSingleton<HD2Mimnt.Core.Interfaces.IWorkerHostManager>(workerHostManagerFactory);
-                if (iasPackages != null) services.AddSingleton(iasPackages);
-                if (iasCompiler != null) services.AddSingleton(iasCompiler);
-                if (iasUpdates != null) services.AddSingleton(iasUpdates);
                 if (nexusHandler != null)
                 {
                     services.AddKeyedSingleton<HttpClient>("nexus-api", (_, _) => new HttpClient(nexusHandler, disposeHandler: false));

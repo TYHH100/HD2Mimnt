@@ -1,10 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using HD2Mimnt.Core.ModelConversion;
 
 namespace HD2Mimnt.Infrastructure.ModelConversion;
-
-/// <summary>合集模组中的一个可转换版本：显示名与参与扫描的组件目录（相对模组根）。</summary>
-public sealed record Hd2ClVariantPlan(string Id, string Name, IReadOnlyList<string> Folders);
 
 /// <summary>
 /// 按组件文件名里的 16 位资源编号把合集模组拆成多个版本：模型组件按补丁编号分组，
@@ -16,8 +14,7 @@ public static class Hd2ClVariantPlanner
     private static readonly Regex Token = new("[0-9a-fA-F]{16}", RegexOptions.Compiled);
 
     public static IReadOnlyList<Hd2ClVariantPlan> Plan(string modPath)
-    {
-        var folders = Hd2ClArtifactBuilder.ComponentFolders(modPath)
+    {        var folders = Hd2ClArtifactBuilder.ComponentFolders(modPath)
             .Select(folder => Inspect(modPath, folder))
             .ToList();
         if (folders.Count <= 1) return [Single(folders)];
@@ -71,6 +68,170 @@ public static class Hd2ClVariantPlanner
                 .ToList();
             return new Hd2ClVariantPlan(anchor.Relative, ReadName(anchor), members);
         }).ToList();
+    }
+
+    /// <summary>
+    /// 在合集分组之上再按互斥外观选项拆分。互斥只认清单结构：同一个父选项下的多个
+    /// <c>SubOptions</c> 才是「二选一」（例如 4K/2K、穿鞋/不穿鞋、扣球/脖球），必须分别转换；
+    /// 分属不同选项的目录是加载叠加（基础身体 + 换色 + 换袜子），每次都要一起带上。
+    /// 清单没有声明互斥分支时保持原样，不按目录数量猜测。
+    /// </summary>
+    public static IReadOnlyList<Hd2ClVariantPlan> PlanExclusive(string modPath)
+    {
+        var subOptions = ReadSubOptions(modPath);
+        var result = new List<Hd2ClVariantPlan>();
+        foreach (var plan in Plan(modPath))
+        {
+            var splits = Split(modPath, plan, subOptions);
+            for (var index = 0; index < splits.Count; index++)
+            {
+                var (folders, labels) = splits[index];
+                if (labels.Count == 0)
+                {
+                    result.Add(plan);
+                    continue;
+                }
+                result.Add(new Hd2ClVariantPlan($"{plan.Id}#{index}",
+                    plan.Name + " · " + string.Join(" + ", labels), folders));
+            }
+        }
+        return result;
+    }
+
+    private static List<(IReadOnlyList<string> Folders, IReadOnlyList<string> Labels)> Split(string root,
+        Hd2ClVariantPlan plan, IReadOnlyDictionary<string, OptionName> subOptions)
+    {
+        var unchanged = new List<(IReadOnlyList<string>, IReadOnlyList<string>)> { (plan.Folders, []) };
+        var patches = new List<(string Folder, string Directory)>();
+        foreach (var folder in plan.Folders)
+        {
+            var full = Path.Combine(root, folder.Replace('/', Path.DirectorySeparatorChar));
+            if (!Directory.Exists(full)) continue;
+            foreach (var file in Directory.EnumerateFiles(full, "*", SearchOption.AllDirectories))
+            {
+                var name = Path.GetFileName(file);
+                if (!Hd2ClArtifactBuilder.IsPatchFile(name)) continue;
+                var directory = Path.GetRelativePath(root, Path.GetDirectoryName(file)!)
+                    .Replace('\\', '/');
+                patches.Add((folder, directory));
+            }
+        }
+        if (patches.Count == 0) return unchanged;
+
+        var branches = patches.Select(item => item.Directory)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Where(directory => subOptions.ContainsKey(directory))
+            .GroupBy(directory => subOptions[directory].Parent, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.OrderBy(directory => directory, StringComparer.OrdinalIgnoreCase).ToList())
+            .ToList();
+        // 清单没有声明互斥分支时保持原样：分属不同选项的目录本来就是叠加层，
+        // 拆成「每个目录一个版本」只会产出缺模型或只有贴图的残包。
+        if (branches.Count == 0) return unchanged;
+
+        // 分支组合过多时退回原样：让用户自己只勾一个外观目录，比生成十几个版本更清楚。
+        var combinations = new List<List<string>> { new() };
+        foreach (var options in branches)
+        {
+            if (combinations.Count * options.Count > 8) return unchanged;
+            combinations = combinations
+                .SelectMany(prefix => options.Select(option => prefix.Append(option).ToList()))
+                .ToList();
+        }
+
+        var result = new List<(IReadOnlyList<string>, IReadOnlyList<string>)>();
+        foreach (var combination in combinations)
+        {
+            var chosen = combination.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var folders = new List<string>();
+            foreach (var folder in plan.Folders)
+            {
+                var owned = patches.Where(item => item.Folder == folder)
+                    .Select(item => item.Directory).Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(item => item, StringComparer.OrdinalIgnoreCase).ToList();
+                var involved = owned
+                    .Where(directory => branches.Any(options => options.Contains(directory, StringComparer.OrdinalIgnoreCase)))
+                    .ToList();
+                if (involved.Count == 0)
+                {
+                    folders.Add(folder);
+                    continue;
+                }
+                // 同一组件里与分支无关的目录（材质、基础身体）始终保留。
+                folders.AddRange(owned.Where(directory => !involved.Contains(directory, StringComparer.OrdinalIgnoreCase)));
+                folders.AddRange(involved.Where(chosen.Contains));
+            }
+            var labels = combination
+                .Select(directory => subOptions.TryGetValue(directory, out var option)
+                    ? option.Name
+                    : Path.GetFileName(directory))
+                .ToList();
+            result.Add((folders.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), labels));
+        }
+        return result;
+    }
+
+    private sealed record OptionName(string Parent, string Name);
+
+    /// <summary>
+    /// 清单里 <c>Options[].SubOptions[].Include</c> 的目录到「父选项 + 显示名」的映射。
+    /// 父选项用清单路径加序号标识，避免两个没有 Include 的父选项被当成同一条互斥分支。
+    /// </summary>
+    private static IReadOnlyDictionary<string, OptionName> ReadSubOptions(string root)
+    {
+        var result = new Dictionary<string, OptionName>(StringComparer.OrdinalIgnoreCase);
+        foreach (var manifest in Directory.EnumerateFiles(root, "manifest.json", SearchOption.AllDirectories))
+        {
+            var parent = Path.GetRelativePath(root, Path.GetDirectoryName(manifest)!).Replace('\\', '/');
+            var prefix = parent == "." ? string.Empty : parent + "/";
+            try
+            {
+                using var document = JsonDocument.Parse(File.ReadAllText(manifest));
+                if (document.RootElement.ValueKind != JsonValueKind.Object) continue;
+                if (!document.RootElement.TryGetProperty("Options", out var options)
+                    || options.ValueKind != JsonValueKind.Array) continue;
+                Walk(options, prefix, prefix + "|", result);
+            }
+            catch (JsonException)
+            {
+            }
+            catch (IOException)
+            {
+            }
+        }
+        return result;
+
+        static void Walk(JsonElement options, string prefix, string parent, Dictionary<string, OptionName> result)
+        {
+            var index = 0;
+            foreach (var option in options.EnumerateArray())
+            {
+                var position = index++;
+                if (option.ValueKind != JsonValueKind.Object) continue;
+                var key = parent + position.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                if (!option.TryGetProperty("SubOptions", out var sub) || sub.ValueKind != JsonValueKind.Array) continue;
+                var inner = 0;
+                foreach (var item in sub.EnumerateArray())
+                {
+                    var slot = inner++;
+                    if (item.ValueKind != JsonValueKind.Object) continue;
+                    var name = item.TryGetProperty("Name", out var label) ? label.GetString() : null;
+                    if (item.TryGetProperty("Include", out var include) && include.ValueKind == JsonValueKind.Array
+                        && name is { Length: > 0 })
+                    {
+                        foreach (var entry in include.EnumerateArray())
+                        {
+                            var value = entry.GetString()?.Replace('\\', '/').TrimEnd('/');
+                            if (string.IsNullOrWhiteSpace(value) || value == ".") continue;
+                            result[prefix + value] = new OptionName(key, name);
+                        }
+                    }
+                    if (item.TryGetProperty("SubOptions", out var deeper) && deeper.ValueKind == JsonValueKind.Array)
+                        Walk(deeper, prefix, key + "." + slot.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                            result);
+                }
+            }
+        }
     }
 
     private static int Overlap(FolderInfo folder, List<FolderInfo> group)

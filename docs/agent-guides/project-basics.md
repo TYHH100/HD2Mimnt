@@ -1,4 +1,4 @@
-# 项目基础与常用命令
+﻿# 项目基础与常用命令
 
 首次定位项目结构、增加服务/工作流或查找入口时读取本文件。业务易错点按根目录 [AGENTS.md](../../AGENTS.md) 的索引读取；版本号以根目录 `Directory.Build.props` 的 `<Version>` 为唯一来源，不把旧阶段总结当成实时状态。
 
@@ -10,21 +10,46 @@ HD2Mimnt 是基于 .NET 10、Avalonia 和 SQLite 的 Helldivers 2 模组管理�
 
 | 项目 | 职责 |
 | --- | --- |
-| `HD2Mimnt.Core` | 领域实体、接口、枚举 |
-| `HD2Mimnt.Infrastructure` | SQLite Repository、部署实现、工作流、平台适配器 |
+| `HD2Mimnt.Core` | 领域实体、接口、枚举，以及只依赖 Core 的纯逻辑（补丁索引解析、加载器规则、IAS 序列化） |
+| `HD2Mimnt.Infrastructure` | SQLite Repository、部署实现、工作流、平台适配器、Core 端口的适配器实现（`Ports/`） |
 | `HD2Mimnt.Application` | 业务服务与流程编排 |
 | `HD2Mimnt.UI` | Avalonia View、ViewModel、DI 注册 |
 | `HD2Mimnt.Cli` | 命令行入口：转发到运行中的 UI，或在 UI 未运行时无头执行 |
 | `HD2Mimnt.PluginSDK` / `PluginHost` / `PluginLua` | 插件接口、独立进程宿主与 IPC、Lua 脚本运行时（MoonSharp，只在宿主进程引用） |
+| `HD2Mimnt.Agent` | CLI 托管服务端（`serve`/`run-once`）与 stdio MCP 协议前端（`mcp`，实际命令仍转发给 CLI） |
 | `HD2Mimnt.Worker` | 后台工作进程 |
 
-- UI 入口：`src/HD2Mimnt.UI/Program.cs`；DI 注册检查 `App.axaml.cs` 中的 `ConfigureServices`，尤其手动构造工厂。
+- UI 入口：`src/HD2Mimnt.UI/Program.cs`；DI 组合根在 `App.Composition.cs` 的 `ConfigureServices`，各模块注册分散在 `Startup/Composition/*Registration.cs`（按模块拆分，新增依赖加到对应模块，不要堆回组合根）。手动构造工厂是重点检查对象；组合根命名空间由架构测试豁免，其余 UI 类型不得引用 Infrastructure。
+- 桌面启动流程（数据库自检、迁移、主题/字体、主窗口创建）在 `App.DesktopStartup.cs`；`App.axaml.cs` 只保留 Avalonia 生命周期与图标。
 - 主窗口：`src/HD2Mimnt.UI/MainWindow.axaml` 及 `.cs`；页面模型在 `ViewModels/`。
 - 当前导入入口是 Application 的 `ModImportService`，部署为 `DeploymentService`，配置激活为 `ProfileService.SetActiveProfileAsync`。未接入的 Core 旧导入器、`UnifiedDeploymentService` 和 `ProfileSwitchService` 已移除；归档阶段报告不代表当前调用链。
-- 业务服务：`src/HD2Mimnt.Application/Services/`；实体在 `src/HD2Mimnt.Core/Entities/`，枚举在 `HD2Mimnt.Core.Enums`。
+- 业务服务：`src/HD2Mimnt.Application/Services/`，按业务域分子目录（`Mods`、`Platforms`、`Plugins`、`Deployment`、`Preview`、`HellForge`、`Hd2IAS`、`Profiles`、`Storage`、`Game`、`Tools`、`Tasks`、`Settings`、`Localization`、`Notifications`、`AI`）。**命名空间统一保持 `HD2Mimnt.Application.Services`（及 AI 子命名空间），不随目录变化**：这些服务高度互联，拆命名空间会制造大量跨命名空间 using，收益低于成本。新增服务按业务域放对应目录即可，csproj 用 SDK glob 自动包含。实体在 `src/HD2Mimnt.Core/Entities/`，枚举在 `HD2Mimnt.Core.Enums`。
 - 数据访问通过 `IModRepository`、`IProfileRepository`、`ITaskRepository`、`IDeploymentRepository` 等接口完成。
 - `ModService` 管理模组，`ProfileService` 管理配置及成员，`DeploymentService` 编排部署/清理，`TaskService` 管理任务，搜索与资源分析由各自服务负责。
 - 图片相关：Infrastructure 的 `ImageCacheService`（LRU 缓存）、Application 的 `ThumbnailService`（缩略图生成）、UI 的 `ImagePreviewService`/`ModImageCache`（预览加载与按模组缓存）。
+
+## 分层收敛约定（Application → Infrastructure）
+
+`tests/HD2Mimnt.Tests/Architecture/` 用反射扫描 IL 依赖，把「Application 引用 Infrastructure 具体类型」的清单与 `ArchitectureRules` 中的基线比对，**基线只允许缩减**。收敛时按以下顺序选择手段，不要为了消数把实现细节搬进 Application：
+
+1. **纯逻辑直接下沉 Core**：只依赖 Core 类型的解析/规则类（如 `Core/Analysis` 的补丁索引读取与 LRU 缓存、`LoaderRegistry`、`BslModDetector`、`Core/ModelConversion` 的 IAS 序列化）放进 Core，两侧共用一份，避免各写一套而分叉。
+2. **跨进程共享的数据结构下沉 Core**：进度、请求、结果、异常等记录放 `Core/<域>/`，Infrastructure 与 Application 同时引用。
+3. **需要 I/O 的实现走端口**：在 `Core/Interfaces/IInfrastructurePorts.cs` 定义最小端口，`Infrastructure/Ports/PortAdapters.cs` 写只做转发的适配器，`PortRegistration.AddInfrastructurePorts()` 统一注册；需要宿主上下文（路径、设置库）的端口由各宿主自行注册。新增端口后同步在 UI 与 Worker/Agent 三处组合根注册。
+4. **保持构造参数显式**：服务一律通过构造函数拿端口，不要在服务内部 `new` 实现或保留「未注入就回退到实现」的分支——回退分支会让依赖继续存在，架构测试不会通过。
+
+5. **数据层服务直接落到 Infrastructure**：整段逻辑就是读写 SQLite 或搬运游戏文件的（如部署状态迁移），实现放 `Infrastructure/<域>/`，在 Core 定义接口与结果记录供 Application 调用，不要把连接、事务、参数绑定留在 Application。
+6. **宿主侧仍需引用 Infrastructure**：UI/Worker/Agent 的组合根负责把实现接到端口上，测试同理；因此端口注册位置、构造函数参数都要在这三处同步。
+
+**当前状态：类型层基线为空集**（`ApplicationTypesReferencingInfrastructure = []`）。Application 里已无任何类型直接引用 Infrastructure 具体类型，剩下的只是 `SettingsService(string appDataPath)` 便捷构造函数内部的 `new SettingsRepository(...)`，属方法体依赖、不被签名级扫描覆盖，因此 `HD2Mimnt.Application.csproj` 仍保留对 Infrastructure 的项目引用；改造该便捷构造函数（改为显式传入 `ISettingsRepository`）后即可删除引用。
+
+本轮收敛的手法与对应端口（新增同类依赖时照此选择）：
+
+| 依赖性质 | 处理方式 | 例子 |
+| --- | --- | --- |
+| 纯解析/规则/二进制读写 | 下沉 `Core/<域>/` | `Analysis/*`、`Archive/Hd2IrDetector`、`Hd2IAS/ArsenalPackageWriter`、`Storage/ModVersionStore` |
+| 需要进程、注册表、证书、路径上下文 | Core 端口 + 薄适配器 | `IMdl3CompanionInstaller`、`IEacCertificateInstaller`、`IIasCompanionToolchain`、`IHd2IASDeploymentStore`、`IStorageMigrator` |
+| 数据库维护动作 | 端口由 `HD2MimntDbContext` 直接实现 | `IAppDatabase`（快照、完整性校验、在线导入、初始化） |
+| 整段都是数据层逻辑 | 实现搬到 Infrastructure + Core 接口 | `IDeploymentStateMigration` → `Infrastructure/Migration/DeploymentStateMigrationService` |
 
 ## 命令与测试项目
 
@@ -39,7 +64,8 @@ dotnet test tests/HD2Mimnt.UITests/HD2Mimnt.UITests.csproj --no-build --no-resto
 dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-contained false
 ```
 
-- 单元测试在 `tests/HD2Mimnt.Tests/`，使用 xUnit v2 与 Moq；UI 测试在 `tests/HD2Mimnt.UITests/`，使用 Avalonia Headless 与 xUnit v3，分项目运行。
+- 单元测试在 `tests/HD2Mimnt.Tests/`，使用 xUnit v2 与 Moq；UI 测试在 `tests/HD2Mimnt.UITests/`，使用 Avalonia Headless 与 xUnit v3，分项目运行。项目间的分层约束由主套件 `Architecture/` 下的架构测试守护，规则与基线维护见 [测试指南](testing-and-lifecycle.md)。
+- 多个测试项目共用的夹具与工作负载（`CompatibilityFixture`、`HellForgeCliFixture`、`SoundFixFixture`、`GpuUsageFixture`、`LargeLibraryWorkload`）放在 `tests/HD2Mimnt.TestSupport/`，以项目引用方式使用，不要再通过 `<Compile Include>` 跨项目借用源文件。该程序集只依赖产品程序集，不引用测试框架与测试替身程序（`HellForgeCliFixture` 从各测试项目自己的输出目录取替身文件）。为避免牵动大量测试文件，这些类型保留原有命名空间（如 `HD2Mimnt.Tests.Services`），与程序集名不一致是有意为之。
 - 测试沿用 arrange-act-assert；名称使用 `MethodName_Scenario_ExpectedResult`；外部依赖使用 Mock，Repository 测试使用隔离数据库并沿用现有测试模式。
 - 全量、稳定性和 BenchmarkDotNet 测试按任务需要运行，先确认对应项目实际存在，不照搬历史文档中已失效的路径。
 
@@ -53,6 +79,7 @@ dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-c
 - `ui.pages[].kind: "webView2"` + `entry` 可贡献本地 HTML 页面，由 `PluginWebView2Control` 通过 `NativeControlHost` 内嵌；`dotnet` / `lua` / 混合插件可用 `window.hd2.invoke` 调用已声明命令，结构化结果走 `PluginResult.Data` → `DataJson`。入口必须位于插件包内，页面按独立虚拟源隔离并限制资源、导航、弹窗、下载和权限；`keepAlive` 控制切页是否保留实例，`fillWindow` 默认填满内容区。WebView2 包只引用 UI，`WebView2Loader.dll` 必须留在发布根目录。
 - 插件结果文本经常是 Markdown（尤其 AI 输出），展示必须用 `MarkdownView` / `MarkdownRenderer`，不要退化为原始文本。安装校验会拒绝 id 重复、菜单无 command/dialog、引用不存在浮窗的界面声明。
 - 插件有四种形态，都由 manifest 的 `kind` 区分：`web`（无 DLL/脚本，只贡献 WebView2 页面，不启动宿主）、`dotnet`（默认，`assembly` + `entryType`）、`lua`（`script`，宿主用 `PluginLua` 里的 MoonSharp 沙箱执行）、混合（`kind=lua` 且填 `assembly`，脚本用 `hd2.dll.call` 调用程序集里的 `IPluginCommand`，DLL 按“命令库”加载，不实例化 `IPlugin`）。有运行时的插件入口统一由 `PluginManifest.EntryFile` 解析，安装时把**入口文件**的 SHA-256 记为完整性锚点；`web` 插件只锚定 manifest，命令执行会明确拒绝并提示改用 `lua` / `dotnet`。
+- 编译型插件 SDK 同时目标 `net10.0` 与 `net48`，但两种 DLL 都由 .NET 10 PluginHost 加载，不代表支持 Framework 独有 API。包内入口按根目录 → `net10.0/` → `net48/` 解析，`runtime` 仅为元数据；安装哈希必须锚定实际选中文件，托管依赖从入口所在目录和插件根目录解析。官方插件模板与示例维护在独立仓库，不在本仓库内嵌；本仓库只发布 `HD2Mimnt.PluginSDK` NuGet 包与 API 契约。
 - `PluginHost` 用 `IPluginRuntime` 抽象两种运行时（`DotNetPluginRuntime` / `LuaPluginHostRuntime`），新增插件形态时实现该接口并在 `PluginRuntimeFactory` 分派，不要在 `Program` 里写 if 分支。Lua 侧 `hd2` 表是脚本触达宿主的唯一入口：没有 io/os/debug/loadfile/package，模块加载限定在插件目录内（`hd2.require` 拒绝 `..` 与绝对路径），`hd2.ai` 仍走 IPC 由主进程代发。
 - Lua 命令默认 30 秒超时。MoonSharp 无法安全中断脚本，超时后 `LuaPluginRuntime.HasRunawayExecution` 置位，宿主把超时错误回执发出后 `Environment` 退出回收进程；不要试图在宿主里"取消"一个死循环脚本。
 - 插件宿主是**懒启动**（用户确认保留该设计）：启动应用、安装、启用都不拉起插件进程，UI 贡献来自 manifest 静态解析所以立即可见；`InitializeAsync` 只在首次执行命令（权限已授予）时运行。示例插件的初始化日志必须写明"首次调用命令，宿主按需启动"，不要写成让人误以为随应用启动执行的"已初始化"；语义详见 [插件开发指南](../features/PLUGIN_DEVELOPMENT.md) 第 2 节。
@@ -60,7 +87,7 @@ dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-c
 - 视图 code-behind **不要手写 `private void InitializeComponent()`**。Avalonia 的名称生成器会生成带默认参数的同名方法并负责给 `x:Name` 字段赋值；手写一个无参版本会因精确匹配胜出而被调用，导致所有 `x:Name` 字段保持 `null`（表现为构造期 `NullReferenceException` 或控件永远不响应）。只保留 `InitializeComponent();` 调用即可，`x:Name` 也避免与基类成员重名（如 `Presenter`）。
 - 插件贡献的界面入口必须随启用/停用/安装/卸载/授权变更立即刷新：`PluginManagementViewModel.NotifyContributionsChanged()` 是唯一通知点，漏调就会残留导航项与菜单项。所有「清空集合再逐条追加」的刷新逻辑都要先把结果拼进局部集合、最后一次替换，或合并并发调用，否则右键菜单反复弹出时会在 `await` 处交错产生重复条目。
 - 插件 AI 只能经 `PluginAiBroker` 代理：密钥留在主进程，提示词/日志/结果统一过 `PluginSecretGuard`，命中真实密钥时 `PluginHostManager` 立即强杀宿主、`PluginSecurityReporter` 停用插件并写入 `Blocked` 历史。`ai.use` 不随安装自动授予。新增任何插件出口文本都必须走 `Sanitize`，不能直传。
-- 插件 manifest 的 `Id` 是任意稳定字符串（反向域名或 GUID），IPC 全程按字符串传递；读取 manifest 必须用 `PluginManifestJson.Options`（大小写不敏感、字符串枚举）。安装对话框按逐项勾选授权，`PluginInstallConsent.PersistGrants=false`（仅本次允许）写入 `IPluginGrantSession` 内存授权，`CheckPermissionAsync` 与 `PluginAiBroker` 都必须先查它。IPC 消息类型在 `Application/Services/PluginHostManager.cs` 与 `PluginHost/IPC/PluginHostMessage.cs` 各定义一份、靠 JSON 字段名隐式匹配，改字段必须两处同步。
+- 插件 manifest 的 `Id` 是任意稳定字符串（反向域名或 GUID），IPC 全程按字符串传递；读取 manifest 必须用 `PluginManifestJson.Options`（大小写不敏感、字符串枚举）。安装对话框按逐项勾选授权，`PluginInstallConsent.PersistGrants=false`（仅本次允许）写入 `IPluginGrantSession` 内存授权，`CheckPermissionAsync` 与 `PluginAiBroker` 都必须先查它。IPC 消息类型与按 `Type` 分发的双向解析统一在 `Core/IPC/PluginHostMessages.cs`（`PluginHostMessage.ParseFromHost` / `ParseFromManager`），Application 与 PluginHost 共用这一份定义，不得再各自声明副本；新增消息类型时在类构造函数里设置 `Type` 默认值并接入对应方向的解析，`PluginHostMessageTests` 会校验每个消息恰好被一个方向处理。
 - 长任务通过 `TaskService` 创建、报告阶段/进度并结束。批量校验、导入、部署与清理都在 `HD2Mimnt.Worker` 独立进程执行（`TaskService.RegisterProcessWorker` + `WorkerHostManager`，注册在 DI 工厂里），Worker 崩溃/被强杀不会拖死 UI。导入的密码与 HD2IR 确认经 IPC 交互请求回到主进程弹窗；部署/清理靠 `DeploymentResult.Status` 判定终态。进程隔离、取消、交互请求与终态约束见 [测试与生命周期指南](testing-and-lifecycle.md)。
 - 模型/音频预览的解析、贴图解码、音频巡检与播放走 `HD2Mimnt.Worker` 的 Preview 长连接会话（`PreviewWorkerSession`，不是一次性任务）：预览打开时懒启动，关闭预览即终止进程，解析缓冲/解码像素/音频缓存随进程归还；大块结果由 Worker 写临时文件、管道只传路径，UI 只保留渲染所需场景。贴图上传 GPU 后 `ModelPreviewViewport` 会通知 ViewModel 释放 CPU 像素，Worker 每传完一批大载荷也会压实 LOH 并收缩工作集，因此反复切换预览分辨率不会让主进程和 Worker 同时叠高；关闭后 `PreviewMemoryReclaimer` 再在后台压实 LOH 并收缩工作集（[LOH 压实](https://learn.microsoft.com/dotnet/api/system.runtime.gcsettings.largeobjectheapcompactionmode)、[SetProcessWorkingSetSize](https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-setprocessworkingsetsize)）。GPU 上下文丢失时 CPU 像素已释放，视口会请求 ViewModel 重新加载；远程读取器/播放代理在 `App.axaml.cs` 注册，UI 测试必须注入本地 reader/播放器，否则每次预览都会冷启动真实子进程。
 - 外部平台实现 `IModPlatform`，通过 `PlatformRegistry` 使用；平台模型、认证、下载流程隔离在独立模块，见 [平台指南](platforms-and-downloads.md)。
@@ -76,6 +103,16 @@ dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-c
 - 复制期间失败/取消保留源文件，目标只清理带本次搬迁标记的副本；复制完成先持久化提交状态，发布定位后才删除旧文件及 WAL/SHM。中断后的启动按提交状态恢复，不能在提交失败后让业务服务使用半迁移数据库。迁移在后台运行，关闭窗口须等清理完成。
 
 参考：[Microsoft.Data.Sqlite 备份](https://learn.microsoft.com/dotnet/standard/data/sqlite/backup)、[SQLite WAL](https://www.sqlite.org/wal.html)、[Avalonia 文件夹选择器](https://docs.avaloniaui.net/docs/concepts/services/storage-provider)。
+
+### 数据盘繁忙与数据库 I/O
+
+- **连接级参数集中在一处**：`HD2MimntDbContext.OpenConnectionAsync` 一次往返设置 `busy_timeout=15000`、`foreign_keys=ON`、`temp_store=MEMORY`、`cache_size=-16000`、`mmap_size=67108864`，连接串 `DefaultTimeout=15`。不要在单个仓储里另设同名 PRAGMA，也不要退回 5 秒——磁盘排队时 5 秒会把瞬时抖动直接抛成 `SQLITE_BUSY`。
+- **不要每次写入都跑 DDL**：`SettingsRepository` 用 `PRAGMA user_version=1` 标记 schema 已就绪，之后每次保存只读标记。若退回成「每次 Open 执行 `journal_mode=WAL` + `CREATE TABLE IF NOT EXISTS`」，每次保存都会多开一次写事务、多抢一次写锁。标记缺失（新库、被整体替换的库）仍走完整初始化，所以恢复/重建后不会缺表。
+- **重试的边界**：`SqliteResilience.RunAsync` 只重试 5(BUSY)/6(LOCKED)/10(IOERR)/15(PROTOCOL)，最多 4 次、100~400ms 递增加抖动，其余错误立即抛出。它只包裹**自带事务、失败整体回滚**的写方法；跨多步且中途已产生外部副作用的流程不能整体重试。
+- **读路径下沉线程池有前提**：`Microsoft.Data.Sqlite` 的 async API 实际是同步执行，`ModRepository.GetAllAsync` 等已用 `Task.Run` 下沉，避免数据盘繁忙时卡住 UI 线程。这只对「同数据的写入都由调用方 await」的路径成立；带 fire-and-forget 写入的数据（配置文件选项 `ProfileModOptionsDialogViewModel.SaveState` → `PersistModOptionsAsync`）**不能下沉**，否则读会抢在写前面，`ProfileViewModelTests.OpenModOptions_WithSubOptions_*` 会失败。
+- **进度落库自适应**：`TaskService` 的正常间隔 200ms，单次提交超过 200ms 即退到 1s，磁盘饱和时减少自身 I/O 排队；不要改成更密的固定间隔。
+- **耐久性取向未变**：WAL 仍用默认 `synchronous=FULL`（每次提交 fsync）。改成 `NORMAL` 可显著降低写入延迟，但掉电/蓝屏会丢最近若干次提交，属于产品决策，未经用户确认不要改。
+- **用户侧最有效的手段仍是分盘**：数据库、日志、备份默认在 `%LOCALAPPDATA%\HD2Mimnt`，模组库与下载/解压缓存可经「设置 → 存储位置」分到别的物理盘。同盘时任何落盘都排在同一条队列后面，软件只能减少提交次数与让读走内存，无法绕过。
 
 ## 代码约定
 

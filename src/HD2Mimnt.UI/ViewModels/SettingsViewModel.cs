@@ -59,6 +59,12 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _deleteUnmanagedPatches = true;
     [ObservableProperty] private bool _showThumbnails = true;
     [ObservableProperty] private bool _showGpuUsage;
+    // 模组创建页：点击子选项跳到右侧卡片、双击当前选项回到顶部。
+    [ObservableProperty] private bool _creatorJumpToSubOption = true;
+    [ObservableProperty] private bool _creatorDoubleClickScrollTop = true;
+    // 左侧选项列表是否启用树状折叠、是否自动展开选中项的子选项。
+    [ObservableProperty] private bool _creatorEnableOptionTree = true;
+    [ObservableProperty] private bool _creatorAutoExpandOptionTree = true;
     [ObservableProperty] private bool _searchFuzzy;
     [ObservableProperty] private bool _searchPinyin;
     [ObservableProperty]
@@ -114,12 +120,16 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _compatibilityEnableBatchRepair;
     [ObservableProperty] private bool _compatibilityAutoCheckImport;
     [ObservableProperty] private bool _forceManifestV1 = true;
+    /// <summary>实验功能总开关之一：模组库右键的纹理降采样工具，默认关闭。</summary>
+    [ObservableProperty] private bool _textureDownscaleEnabled;
+    /// <summary>实验功能总开关之一：工具页与模组右键的 IAS 2.0 模型转换，默认关闭。</summary>
+    [ObservableProperty] private bool _ias2ConversionEnabled;
     [ObservableProperty] private string _selectedCategory = "游戏";
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private string _cacheStatus = "缓存信息未加载";
     [ObservableProperty] private int _downloadParallelSegments = 4;
-    [ObservableProperty] private int _downloadSegmentSizeMiB = 4;
+    [ObservableProperty] private int _downloadSegmentSizeKiB = 256;
     [ObservableProperty] private int _downloadMaxRetries = 2;
     [ObservableProperty] private int _downloadRetryDelayMs = 500;
     [ObservableProperty] private bool _downloadEnableResume = true;
@@ -162,6 +172,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsProfileCategoryVisible => IsSectionVisible("配置文件");
     public bool IsDeploymentCategoryVisible => IsSectionVisible("部署");
     public bool IsLibraryCategoryVisible => IsSectionVisible("模组库");
+    public bool IsCreatorCategoryVisible => IsSectionVisible("模组创建");
     public bool IsSearchCategoryVisible => IsSectionVisible("搜索");
     public bool IsCompatibilityCategoryVisible => IsSectionVisible("兼容性");
     public bool IsAppearanceCategoryVisible => IsSectionVisible("外观");
@@ -186,6 +197,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsStorageCategoryVisible => IsSectionVisible("存储位置");
     public bool IsAccountCategoryVisible => IsSectionVisible("账号");
     public bool IsAiCategoryVisible => IsSectionVisible("AI 服务");
+    public bool IsExperimentalCategoryVisible => IsSectionVisible("实验功能");
     public AiTranslationSettingsViewModel? AiTranslation { get; }
 
     public SettingsViewModel(SettingsService settingsService, GameDetectionService gameDetectionService, NotificationService notificationService, IImageCacheService imageCacheService,
@@ -323,6 +335,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsProfileCategoryVisible));
         OnPropertyChanged(nameof(IsDeploymentCategoryVisible));
         OnPropertyChanged(nameof(IsLibraryCategoryVisible));
+        OnPropertyChanged(nameof(IsCreatorCategoryVisible));
         OnPropertyChanged(nameof(IsSearchCategoryVisible));
         OnPropertyChanged(nameof(IsCompatibilityCategoryVisible));
         OnPropertyChanged(nameof(IsAppearanceCategoryVisible));
@@ -331,6 +344,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsStorageCategoryVisible));
         OnPropertyChanged(nameof(IsAccountCategoryVisible));
         OnPropertyChanged(nameof(IsAiCategoryVisible));
+        OnPropertyChanged(nameof(IsExperimentalCategoryVisible));
         OnPropertyChanged(nameof(IsEntriesCategoryVisible));
         OnPropertyChanged(nameof(IsAboutCategoryVisible));
         OnPropertyChanged(nameof(IsSaveBarVisible));
@@ -378,6 +392,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             UpdateSameGuidOnImport = await _settingsService.GetSettingAsync(SettingKeys.UpdateSameGuidOnImport, true);
             LuaAutoExtract = await _settingsService.GetSettingAsync(SettingKeys.LuaAutoExtract, false);
             ForceManifestV1 = await _settingsService.GetSettingAsync(SettingKeys.ForceManifestV1, true);
+            TextureDownscaleEnabled = await _settingsService.GetSettingAsync(SettingKeys.TextureDownscaleEnabled, false);
+            Ias2ConversionEnabled = await _settingsService.GetSettingAsync(SettingKeys.Ias2ConversionEnabled, false);
             LoadCompatibilitySettings();
             AutoCheckConflictsChanged?.Invoke(this, AutoCheckConflicts);
             var method = await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentMethod, DeploymentMethod.Copy.ToString());
@@ -389,6 +405,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             DeleteUnmanagedPatches = await _settingsService.GetSettingAsync(SettingKeys.DeploymentDeleteUnmanagedPatches, true);
             ShowThumbnails = await _settingsService.GetSettingAsync(SettingKeys.ShowModThumbnails, true);
             ShowGpuUsage = await _settingsService.GetSettingAsync(SettingKeys.ShowGpuUsage, false);
+            CreatorJumpToSubOption = await _settingsService.GetSettingAsync(SettingKeys.CreatorJumpToSubOption, true);
+            CreatorDoubleClickScrollTop = await _settingsService.GetSettingAsync(SettingKeys.CreatorDoubleClickScrollTop, true);
+            CreatorEnableOptionTree = await _settingsService.GetSettingAsync(SettingKeys.CreatorEnableOptionTree, true);
+            CreatorAutoExpandOptionTree = await _settingsService.GetSettingAsync(SettingKeys.CreatorAutoExpandOptionTree, true);
             SearchFuzzy = await _settingsService.GetSettingAsync(SettingKeys.SearchFuzzy, false);
             SearchPinyin = await _settingsService.GetSettingAsync(SettingKeys.SearchPinyin, false);
             Theme = await _settingsService.GetSettingAsync(SettingKeys.Theme, AppThemeService.DefaultTheme);
@@ -406,7 +426,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             EnableAnimations = await _settingsService.GetSettingAsync(SettingKeys.EnableAnimations, true);
             var downloads = await _downloadSettingsService.GetOptionsAsync();
             DownloadParallelSegments = downloads.MaxParallelSegments;
-            DownloadSegmentSizeMiB = (int)(downloads.MinimumSegmentSize / (1024 * 1024));
+            DownloadSegmentSizeKiB = (int)(downloads.MinimumSegmentSize / 1024);
             DownloadMaxRetries = downloads.MaxRetries;
             DownloadRetryDelayMs = (int)downloads.RetryDelay.TotalMilliseconds;
             DownloadEnableResume = downloads.EnableResume;
@@ -469,7 +489,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 var downloads = new DownloadOptions
                 {
                     MaxParallelSegments = DownloadParallelSegments,
-                    MinimumSegmentSize = DownloadSegmentSizeMiB * 1024L * 1024,
+                    MinimumSegmentSize = DownloadSegmentSizeKiB * 1024L,
                     MaxRetries = DownloadMaxRetries,
                     RetryDelay = TimeSpan.FromMilliseconds(DownloadRetryDelayMs),
                     EnableResume = DownloadEnableResume
@@ -503,12 +523,24 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                         .ToDictionary(pair => pair.Key, pair => pair.Value),
                     "模组库" => GetLibraryPreferences().Concat(GetSearchPreferences())
                         .ToDictionary(pair => pair.Key, pair => pair.Value),
+                    "模组创建" => new Dictionary<string, object>
+                    {
+                        [SettingKeys.CreatorJumpToSubOption] = CreatorJumpToSubOption,
+                        [SettingKeys.CreatorDoubleClickScrollTop] = CreatorDoubleClickScrollTop,
+                        [SettingKeys.CreatorEnableOptionTree] = CreatorEnableOptionTree,
+                        [SettingKeys.CreatorAutoExpandOptionTree] = CreatorAutoExpandOptionTree
+                    },
                     "外观" => GetAppearancePreferences(),
                     "兼容性" => new Dictionary<string, object>
                     {
                         [SettingKeys.CompatibilityCheckOnStartup] = CompatibilityCheckOnStartup,
                         [SettingKeys.CompatibilityEnableBatchRepair] = CompatibilityEnableBatchRepair,
                         [SettingKeys.CompatibilityAutoCheckImport] = CompatibilityAutoCheckImport
+                    },
+                    "实验功能" => new Dictionary<string, object>
+                    {
+                        [SettingKeys.TextureDownscaleEnabled] = TextureDownscaleEnabled,
+                        [SettingKeys.Ias2ConversionEnabled] = Ias2ConversionEnabled
                     },
                     _ => throw new InvalidOperationException("请选择有效的设置分类。")
                 };
@@ -701,8 +733,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                 "游戏" => new[] { "Game" },
                 "配置文件" => new[] { "Profiles", "Deployment" },
                 "模组库" => new[] { "Library", "Search" },
+                "模组创建" => new[] { "Creator" },
                 "下载" => new[] { "Download" },
                 "兼容性" => new[] { "Compatibility" },
+                "实验功能" => new[] { "Experimental" },
                 "日志" => new[] { "Diagnostics" },
                 _ => throw new InvalidOperationException("请选择有效的设置分类。")
             };

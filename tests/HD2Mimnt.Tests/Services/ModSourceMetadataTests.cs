@@ -1,10 +1,11 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Repositories;
-using HD2Mimnt.Infrastructure.Storage;
+using HD2Mimnt.Core.Storage;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Services;
 
@@ -23,7 +24,7 @@ public sealed class ModSourceMetadataTests : IDisposable
         _database = new(Path.Combine(_root, "test.db"));
         await _database.InitializeDatabaseAsync();
         var repository = new ModRepository(_database);
-        return (new ModService(repository, Library), repository);
+        return (new ModService(repository, Library, new SharpCompressArchiveExtractor()), repository);
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
+using HD2Mimnt.Infrastructure.Archive;
 
 namespace HD2Mimnt.Tests.Cli;
 
@@ -65,7 +66,7 @@ public class CliCommandCatalogTests
     public void HelpText_ListsAllCommandGroups()
     {
         var help = CliCommandCatalog.Build().BuildHelpText();
-        foreach (var group in new[] { "status", "mod ", "profile ", "deploy", "undeploy", "compat ", "settings ", "loader ", "ias " })
+        foreach (var group in new[] { "status", "mod ", "profile ", "deploy", "undeploy", "compat ", "settings ", "loader " })
             Assert.Contains(group, help);
     }
 
@@ -114,10 +115,10 @@ public class CliCommandHandlerTests : IDisposable
             .AddSingleton<HD2Mimnt.Core.Interfaces.IProfileRepository>(new ProfileRepository(_dbContext))
             .AddSingleton(settingsService)
             .AddSingleton(profileService)
-            .AddSingleton(new ModService(new ModRepository(_dbContext), _storageDirectory))
+            .AddSingleton(new ModService(new ModRepository(_dbContext), _storageDirectory, new SharpCompressArchiveExtractor()))
             .AddSingleton(deploymentService)
             .AddSingleton(new ModCompatibilityService(new ModRepository(_dbContext),
-                new ModCompatibilityAnalyzer(), new ModService(new ModRepository(_dbContext), _storageDirectory)))
+                new ModCompatibilityAnalyzer(), new ModService(new ModRepository(_dbContext), _storageDirectory, new SharpCompressArchiveExtractor())))
             .BuildServiceProvider();
 
         profileService.InitializeAsync().Wait();
@@ -151,6 +152,19 @@ public class CliCommandHandlerTests : IDisposable
             });
         Assert.Contains(mod.Id.ToString(), json);
         Assert.Contains("测试模组A", json);
+    }
+
+    [Fact]
+    public async Task ModList_Limit_ShouldBeConsumedBeforeUnknownFlags()
+    {
+        await CreateModAsync("限制测试A");
+        await CreateModAsync("限制测试B");
+
+        var response = await Dispatch("mod", "list", "--limit", "1");
+
+        Assert.Equal(0, response.ExitCode);
+        var data = Assert.IsAssignableFrom<System.Collections.IEnumerable>(response.Data);
+        Assert.Single(data.Cast<object>());
     }
 
     [Fact]

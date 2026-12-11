@@ -295,7 +295,7 @@ public sealed class ModImportServiceTests : IDisposable
         };
         foreach (var mod in new[] { legacy, generated, authored, missing }) await _modRepository.AddAsync(mod);
 
-        await new ModService(_modRepository, _storageDirectory).GetAllModsAsync();
+        await new ModService(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor()).GetAllModsAsync();
 
         Assert.True((await _modRepository.GetByIdAsync(legacy.Id))!.Manifest!.Options![0].DefaultEnabled);
         Assert.True((await _modRepository.GetByIdAsync(generated.Id))!.Manifest!.Options![0].DefaultEnabled);
@@ -405,7 +405,7 @@ public sealed class ModImportServiceTests : IDisposable
     }
 
     private ModImportService CreateService(SettingsService? settingsService = null)
-        => new(_modRepository, _storageDirectory, settingsService: settingsService);
+        => new(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor(), settingsService: settingsService);
 
     [Fact]
     public async Task ImportModAsync_ShouldPersistActualImportTime()
@@ -449,7 +449,7 @@ public sealed class ModImportServiceTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "body.patch"), "content");
         var duplicateSettings = new SettingsService(Path.Combine(_tempDirectory, "duplicate-settings"));
         await duplicateSettings.SetSettingAsync(SettingKeys.AllowDuplicateImports, true);
-        var duplicateImporter = new ModImportService(_modRepository, _storageDirectory, tempDirectory: _tempDirectory, settingsService: duplicateSettings);
+        var duplicateImporter = new ModImportService(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor(), tempDirectory: _tempDirectory, settingsService: duplicateSettings);
         var archiveId = await duplicateImporter.ImportModAsync(zip);
         var folderId = await duplicateImporter.ImportModAsync(folder);
         var archiveMod = (await _modRepository.GetByIdAsync(archiveId))!;
@@ -552,7 +552,7 @@ public sealed class ModImportServiceTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "body.patch"), "content");
         var legacy = new Mod { Id = Guid.NewGuid(), Name = "Legacy", Path = folder, Hash = string.Empty };
         await _modRepository.AddAsync(legacy);
-        var service = new ModService(_modRepository, _storageDirectory);
+        var service = new ModService(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor());
         var hash = await service.EnsureModHashAsync(legacy.Id);
         Assert.Equal(await ModHashService.CalculateAsync(folder), hash);
         var saved = (await _modRepository.GetByIdAsync(legacy.Id))!;
@@ -569,7 +569,7 @@ public sealed class ModImportServiceTests : IDisposable
         var zip = await CreateZipAsync(root => File.WriteAllText(Path.Combine(root, "body.patch"), "content"));
         using var cancellation = new CancellationTokenSource();
         var extractor = new TrackingExtractor();
-        var service = new ModImportService(_modRepository, _storageDirectory, archiveExtractor: extractor);
+        var service = new ModImportService(_modRepository, _storageDirectory, extractor);
         var progress = new InlineProgress(value => { if (value.Step == "计算哈希") cancellation.Cancel(); });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ImportModAsync(zip, cancellation.Token, progress));
         Assert.Empty(await _modRepository.GetAllAsync());
@@ -595,7 +595,7 @@ public sealed class ModImportServiceTests : IDisposable
         var zip = await CreateZipAsync(root => File.WriteAllText(Path.Combine(root, "body.patch"), "content"));
         using var cancellation = new CancellationTokenSource();
         var extractor = new TrackingExtractor();
-        var service = new ModImportService(_modRepository, _storageDirectory, archiveExtractor: extractor);
+        var service = new ModImportService(_modRepository, _storageDirectory, extractor);
         var progress = new InlineProgress(p => { if (p.Step == "复制模组文件") cancellation.Cancel(); });
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ImportModAsync(zip, cancellation.Token, progress));
         Assert.Empty(await _modRepository.GetAllAsync());

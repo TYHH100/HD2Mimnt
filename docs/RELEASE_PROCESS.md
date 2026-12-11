@@ -29,7 +29,7 @@
    git push origin master V0.2.0-beta
    ```
    `release-notes.md` 是临时文件：首行写版本号（可省略），空一行后写更新内容（Markdown 可用）；打完标签即可删除，不要提交进仓库。注意 `git tag` 默认会丢掉以 `#` 开头的行，Markdown 标题需要配合 `--cleanup=verbatim` 才能保留（见[注意事项](#注意事项)）。
-3. 推送标签后 GitHub Actions 自动构建并创建 GitHub Release，产物为主包 `HD2Mimnt-<版本>-win-x64.zip`（不含 `.pdb`）与调试符号包 `HD2Mimnt-<版本>-win-x64-symbols.zip`。
+3. 推送标签后 GitHub Actions 自动构建并创建 GitHub Release，产物为主包 `HD2Mimnt-<版本>-win-x64.zip`（不含 `.pdb`）与调试符号包 `HD2Mimnt-<版本>-win-x64-symbols.zip`，同时发布 `HD2Mimnt.PluginSDK.<版本>.nupkg`。
 4. 回到 `dev` 继续下一轮开发：`git checkout dev`。
 
 ## CI 发布工作流
@@ -42,7 +42,7 @@
 - 流水线是浅克隆，本地标签可能退化成轻量引用而读不到注解，因此这一步按 GitHub API 读取标签注解对象，取不到才退回本地 `git tag`；注解缺失时仍回退自动生成。
 - 更新说明写错时无需重打标签：`gh release edit <标签> --notes-file <文件>` 即可修正已发布的 Release。
 - 发布流水线不运行测试；测试（单元、UI、性能、稳定性）在开发阶段于本地执行。
-- 主包不含 `.pdb`；调试符号单独打包为 `HD2Mimnt-<版本>-win-x64-symbols.zip`。
+- 主包不含 `.pdb`；调试符号单独打包为 `HD2Mimnt-<版本>-win-x64-symbols.zip`。插件 SDK 以包含 `net10.0` / `net48` 的 NuGet 包发布；插件模板与示例维护在独立仓库，不在本仓库内嵌。
 - 发布配置与 `src/HD2Mimnt.UI/Properties/PublishProfiles/Release.pubxml` 一致：win-x64、框架依赖、非单文件。五个入口 exe（`HD2Mimnt.UI`、`HD2Mimnt.Agent`、`HD2Mimnt.Cli`、`HD2Mimnt.PluginHost`、`HD2Mimnt.Worker`）及其入口 dll、各自的 `runtimeconfig.json` 由项目引用输出到根目录，其余托管程序集由 UI 工程的 `MoveManagedAssembliesToLib` 目标收进 `lib/`；根目录只留入口文件、原生库与内容目录。五个入口项目的 csproj 都设置了 `GenerateDependencyFile=false`，发布产物不包含 `deps.json`——托管依赖由 `lib/` 的 `LibAssemblyResolver` 解析，宿主缺 deps 时按应用目录探测（2026-11 实测 UI/Cli 无 deps 均可运行）。`runtimeconfig.json` 不能省略：hostfxr 按 `<exe>.runtimeconfig.json` 固定文件名读取，缺失会直接报错。不要给发布命令加 `-p:PublishSingleFile=true`。
 - 产物为框架依赖发布，运行需安装 [.NET Desktop Runtime 10.0 x64](https://dotnet.microsoft.com/download/dotnet/10.0)。
 

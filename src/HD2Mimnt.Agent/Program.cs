@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace HD2Mimnt.Agent;
 
 /// <summary>
@@ -8,9 +10,11 @@ internal static class Program
 {
     public static async Task<int> Main(string[] args)
     {
+        Console.InputEncoding = Encoding.UTF8;
+        Console.OutputEncoding = Encoding.UTF8;
         if (args.Length == 0)
         {
-            Console.Error.WriteLine("用法: HD2Mimnt.Agent serve | run-once [--json] [--yes] [--stream] [--timeout 秒] -- <命令 tokens...>");
+            Console.Error.WriteLine("用法: HD2Mimnt.Agent serve | run-once [--json] [--yes] [--stream] [--timeout 秒] -- <命令 tokens...> | mcp");
             return 2;
         }
 
@@ -18,6 +22,12 @@ internal static class Program
         {
             if (args[0].Equals("serve", StringComparison.OrdinalIgnoreCase))
                 return await RunServeAsync();
+
+            if (args[0].Equals("mcp", StringComparison.OrdinalIgnoreCase))
+            {
+                await McpServerHost.RunAsync(args.Skip(1).ToArray());
+                return 0;
+            }
 
             if (args[0].Equals("run-once", StringComparison.OrdinalIgnoreCase))
                 return await ExecuteRunOnceAsync(args.Skip(1).ToArray());

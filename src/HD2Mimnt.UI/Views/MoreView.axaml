@@ -15,14 +15,43 @@
           <views:PluginManagementView DataContext="{Binding PluginManagementViewModel}" />
         </StackPanel>
 
+        <StackPanel IsVisible="{Binding MoreViewModel.IsMcpVisible}" Classes="section" Spacing="12">
+          <TextBlock Text="{loc:Loc UI.McpSupport}" Classes="section-title" />
+          <TextBlock Text="{loc:Loc UI.McpSupportDescription}" Classes="muted" TextWrapping="Wrap" />
+          <Border Classes="card" Padding="16">
+            <StackPanel Spacing="10">
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="{loc:Loc UI.McpSupportStatus}" Classes="muted" />
+                <TextBlock Grid.Column="1" Text="{loc:Loc UI.McpSupportAvailable}" IsVisible="{Binding McpSupportViewModel.IsAvailable}" />
+                <TextBlock Grid.Column="1" Text="{loc:Loc UI.McpSupportUnavailable}" IsVisible="{Binding !McpSupportViewModel.IsAvailable}" />
+              </Grid>
+              <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                <TextBlock Grid.Column="0" Text="{loc:Loc UI.McpSupportTransport}" Classes="muted" />
+                <TextBlock Grid.Column="1" Text="stdio" />
+              </Grid>
+              <TextBlock Text="{loc:LocalizedBinding McpSupportViewModel.ToolCount, FormatKey=UI.McpSupportToolCount}" />
+              <TextBlock Text="{loc:LocalizedBinding McpSupportViewModel.ConfirmationToolCount, FormatKey=UI.McpSupportConfirmationToolCount}" Classes="muted" />
+              <TextBlock Text="{loc:Loc UI.McpSupportServerPath}" Classes="muted" />
+              <TextBox Text="{Binding McpSupportViewModel.ServerPath}" IsReadOnly="True" TextWrapping="Wrap" />
+              <TextBlock Text="{loc:Loc UI.McpSupportConfiguration}" FontWeight="SemiBold" />
+              <TextBlock Text="{loc:Loc UI.McpSupportConfigurationHint}" Classes="muted" TextWrapping="Wrap" />
+              <TextBox Text="{Binding McpSupportViewModel.ConfigurationJson}" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="180" MaxHeight="260" FontFamily="Consolas" VerticalContentAlignment="Top" />
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Name="CopyMcpConfigurationButton" Content="{loc:Loc UI.McpSupportCopyConfiguration}" Classes="accent" Click="OnCopyMcpConfigurationClicked" />
+              </StackPanel>
+              <TextBlock Text="{loc:LocalizedBinding McpSupportViewModel.StatusMessage}" Classes="muted" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <TextBlock Text="{loc:Loc UI.McpSupportConfirmationHint}" Classes="muted" TextWrapping="Wrap" />
+          <TextBlock Text="{loc:Loc UI.McpSupportGuiHint}" Classes="muted" TextWrapping="Wrap" />
+        </StackPanel>
+
         <StackPanel IsVisible="{Binding MoreViewModel.IsBackupVisible}">
           <views:BackupView DataContext="{Binding BackupViewModel}" />
         </StackPanel>
 
         <StackPanel IsVisible="{Binding MoreViewModel.IsMigrationVisible}"><views:ManagerMigrationView DataContext="{Binding ManagerMigrationViewModel}"/></StackPanel>
         <StackPanel IsVisible="{Binding MoreViewModel.IsDirectDownloadVisible}"><views:DirectDownloadView DataContext="{Binding DirectDownloadViewModel}"/></StackPanel>
-        <StackPanel IsVisible="{Binding MoreViewModel.IsHd2IASVisible}"><views:Hd2IASManagementView DataContext="{Binding Hd2IASManagementViewModel}"/></StackPanel>
-        <StackPanel IsVisible="{Binding MoreViewModel.IsIasSystemVisible}"><views:IasSystemView DataContext="{Binding IasSystemViewModel}"/></StackPanel>
         <StackPanel IsVisible="{Binding MoreViewModel.IsSoundFixVisible}"><views:SoundFixView DataContext="{Binding SoundFixViewModel}"/></StackPanel>
 
         <StackPanel IsVisible="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).MoreViewModel.IsModBinarySearchVisible}" DataContext="{Binding ModBinarySearchViewModel}" Classes="section" Spacing="12">
@@ -144,6 +173,11 @@
           </TabControl>
         </StackPanel>
 
+        <StackPanel IsVisible="{Binding MoreViewModel.IsIas2Visible}" Classes="section" Spacing="12">
+          <TextBlock Text="{loc:Loc UI.Ias2Title}" Classes="section-title" />
+          <views:Ias2View DataContext="{Binding Ias2ViewModel}" />
+        </StackPanel>
+
         <StackPanel IsVisible="{Binding MoreViewModel.IsDevToolsVisible}" Classes="section" Spacing="12">
           <TextBlock Text="{loc:Loc UI.DeveloperTools}" Classes="section-title" />
           <TextBlock Text="{loc:Loc UI.GenerateOrRemoveTestModDataForLocalValidation}" Classes="muted" />
@@ -152,5 +186,7 @@
 
       </StackPanel>
     </ScrollViewer>
+    <TextBlock Grid.Column="1" Text="{loc:Loc Settings.Entries.ToolsEmpty}" Classes="muted" TextWrapping="Wrap"
+               VerticalAlignment="Top" IsVisible="{Binding !MoreViewModel.HasVisibleCategories}" />
   </Grid>
 </UserControl>

@@ -1,5 +1,6 @@
-using HD2Mimnt.Core.Entities;
+﻿using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
+using HD2Mimnt.Core.Archive;
 using HD2Mimnt.Infrastructure.Archive;
 using Microsoft.Extensions.Logging;
 using Moq;

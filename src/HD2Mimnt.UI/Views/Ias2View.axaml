@@ -1,0 +1,34 @@
+<UserControl xmlns="https://github.com/avaloniaui" xmlns:loc="using:HD2Mimnt.UI.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:vm="using:HD2Mimnt.UI.ViewModels" x:Class="HD2Mimnt.UI.Views.Ias2View" x:DataType="vm:Ias2ViewModel">
+  <StackPanel Spacing="12">
+    <TextBlock Text="{loc:Loc UI.Ias2Description}" Classes="muted" TextWrapping="Wrap" />
+    <Grid ColumnDefinitions="*,Auto">
+      <TextBlock Text="{Binding Status}" Classes="muted" VerticalAlignment="Center" TextWrapping="Wrap" />
+      <Button Grid.Column="1" Content="{loc:Loc UI.Ias2Refresh}" Classes="accent" Command="{Binding RefreshCommand}" IsEnabled="{Binding !IsBusy}" />
+    </Grid>
+    <ItemsControl ItemsSource="{Binding Candidates}">
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="vm:Ias2CandidateItem">
+          <Grid ColumnDefinitions="*,Auto" Margin="0,8">
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <Border Classes="chip"><TextBlock Text="{Binding KindLabel}" FontSize="12" Classes="accent-text" /></Border>
+              </StackPanel>
+              <TextBlock Text="{Binding Path}" Classes="muted" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding Detail}" Classes="caption-text" TextWrapping="Wrap" />
+              <TextBlock Text="{Binding RigPackLabel}" Classes="caption-text" TextWrapping="Wrap"
+                         IsVisible="{Binding NeedsRigPack}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <Button Content="{loc:Loc UI.Ias2PickRigPack}" Click="OnPickRigPackClicked"
+                      IsVisible="{Binding NeedsRigPack}" IsEnabled="{Binding !$parent[UserControl].((vm:Ias2ViewModel)DataContext).IsBusy}" />
+              <Button Content="{loc:Loc UI.Ias2Export}" Click="OnExportClicked" />
+              <Button Content="{loc:Loc UI.Ias2Convert}" Classes="accent" Command="{Binding $parent[UserControl].((vm:Ias2ViewModel)DataContext).ConvertCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanConvert}" />
+            </StackPanel>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+    <TextBlock IsVisible="{Binding IsLoading}" Text="{loc:Loc UI.Ias2Loading}" Classes="muted" />
+  </StackPanel>
+</UserControl>

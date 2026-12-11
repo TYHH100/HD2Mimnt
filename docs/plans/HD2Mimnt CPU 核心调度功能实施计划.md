@@ -70,10 +70,10 @@ Intel 混合架构处理器包含：
 | 事项 | 现状 | 计划对策 |
 | --- | --- | --- |
 | Profiles 语义 | `Profile` 是模组部署配置，不是游戏启动配置（[Profile.cs](../../src/HD2Mimnt.Core/Entities/Profile.cs)） | 调度设置不按 Profile 保存 |
-| 设置持久化 | 全局键值存 SQLite `Settings` 表，键定义在 [SettingsService.cs](../../src/HD2Mimnt.Application/Services/SettingsService.cs#L307) | 新增 `Game.CpuScheduling.*` 键 |
+| 设置持久化 | 全局键值存 SQLite `Settings` 表，键定义在 [SettingsService.cs](../../src/HD2Mimnt.Application/Services/Settings/SettingsService.cs#L307) | 新增 `Game.CpuScheduling.*` 键 |
 | 游戏目录 | 官方与 HellForge 两种来源，有效目录由 `SettingsService.GetEffectiveGamePath()` 统一解析 | 拓扑与进程识别都以有效目录为准 |
-| 游戏主程序 | 固定为 `<游戏目录>/bin/helldivers2.exe`（[GameInstallationPaths.cs](../../src/HD2Mimnt.Application/Services/GameInstallationPaths.cs#L43)） | 用完整路径校验，不只匹配进程名 |
-| 启动链路 | Steam `steam://rungameid/553850`，或 HellForge CLI `play --wait yes`（[GameDetectionService.cs](../../src/HD2Mimnt.Application/Services/GameDetectionService.cs#L15)） | 管理器不是父进程，只能观察进程出现 |
+| 游戏主程序 | 固定为 `<游戏目录>/bin/helldivers2.exe`（[GameInstallationPaths.cs](../../src/HD2Mimnt.Application/Services/Deployment/GameInstallationPaths.cs#L43)） | 用完整路径校验，不只匹配进程名 |
+| 启动链路 | Steam `steam://rungameid/553850`，或 HellForge CLI `play --wait yes`（[GameDetectionService.cs](../../src/HD2Mimnt.Application/Services/Game/GameDetectionService.cs#L15)） | 管理器不是父进程，只能观察进程出现 |
 | 启动入口 | 模组库与配置页的启动按钮（[LibraryViewModel.cs](../../src/HD2Mimnt.UI/ViewModels/LibraryViewModel.cs#L28)） | 按钮只负责启动；调度由常驻观察器负责 |
 | 设置 UI | 「游戏」分类已有来源、目录与自动检测（[SettingsView.axaml](../../src/HD2Mimnt.UI/Views/SettingsView.axaml#L140)） | 在该分类下新增「CPU 核心调度」子项 |
 | CLI 约定 | CLI 覆盖 GUI 的全部可命令化功能（[docs/cli/README.md](../cli/README.md#L3)） | 新增 `game scheduling` 命令组 |
@@ -457,8 +457,8 @@ Phase 0 实测结果（2026-11-22，见附录 A）：
 | Infrastructure | `src/HD2Mimnt.Infrastructure/Scheduling/Win32ProcessSchedulingController.cs` | 保存原始值、应用、回查、恢复 |
 | Infrastructure | `src/HD2Mimnt.Infrastructure/Scheduling/GameProcessLocator.cs` | 进程枚举与映像路径校验 |
 | Infrastructure | `src/HD2Mimnt.Infrastructure/Scheduling/GameProcessWatcher.cs` | 轮询生命周期、PID 变化、退出 |
-| Application | `src/HD2Mimnt.Application/Services/GameCpuSchedulingService.cs` | 读取设置、编排拓扑 / 观察器 / 控制器、状态机、日志 |
-| Application | `src/HD2Mimnt.Application/Services/SettingsService.cs` | 新增 `SettingKeys` 与默认值 |
+| Application | `src/HD2Mimnt.Application/Services/Game/GameCpuSchedulingService.cs` | 读取设置、编排拓扑 / 观察器 / 控制器、状态机、日志 |
+| Application | `src/HD2Mimnt.Application/Services/Settings/SettingsService.cs` | 新增 `SettingKeys` 与默认值 |
 | UI | `src/HD2Mimnt.UI/ViewModels/SettingsViewModel.GameScheduling.cs` | 绑定、状态展示、命令 |
 | UI | `src/HD2Mimnt.UI/Views/SettingsView.axaml` | 「游戏」分类下的新展开项 |
 | UI | `src/HD2Mimnt.UI/App.axaml.cs` | DI 注册 |
@@ -1056,6 +1056,6 @@ fixture 只描述拓扑输入与期望输出，不包含真实机器路径或 Se
 | Phase 1 | `Core/Entities/CpuScheduling.cs`、`Core/Enums/CpuSchedulingEnums.cs`、`Core/Interfaces/ICpuTopologyProvider.cs`、`Infrastructure/Interop/CpuSetNativeApi.cs`、`Infrastructure/Scheduling/Win32CpuTopologyProvider.cs`、`tests/HD2Mimnt.Tests/Scheduling/CpuTopologyTests.cs` |
 | Phase 2 | `Core/Interfaces/IProcessSchedulingController.cs`、`Infrastructure/Scheduling/IProcessSchedulingNativeApi.cs`、`Win32ProcessSchedulingNativeApi.cs`、`Win32ProcessSchedulingController.cs`、`tests/HD2Mimnt.Tests/Scheduling/Win32ProcessSchedulingControllerTests.cs` |
 | Phase 3 | Affinity P/Invoke、掩码生成、跨组降级、严格模式测试 |
-| Phase 4 | `Core/Interfaces/IGameProcessLocator.cs`、`IGameCpuSchedulingService.cs`、`Infrastructure/Scheduling/GameProcessLocator.cs`、`Application/Services/GameCpuSchedulingService.cs`、`UI/App.axaml.cs`、`Agent/AgentHost.cs`、`tests/HD2Mimnt.Tests/Scheduling/GameCpuSchedulingServiceTests.cs` |
+| Phase 4 | `Core/Interfaces/IGameProcessLocator.cs`、`IGameCpuSchedulingService.cs`、`Infrastructure/Scheduling/GameProcessLocator.cs`、`Application/Services/Game/GameCpuSchedulingService.cs`、`UI/App.axaml.cs`、`Agent/AgentHost.cs`、`tests/HD2Mimnt.Tests/Scheduling/GameCpuSchedulingServiceTests.cs` |
 | Phase 5 | `SettingsService.cs` 键、`SettingsViewModel.GameScheduling.cs`、`SettingsView.axaml`、三份 resx、`CliCommandCatalog.cs`、`CliHandlers.System.cs`、`docs/cli/README.md`、`docs/cli/AGENT-SAFETY.md` |
 | Phase 6 | 兼容性测试记录、真机验收记录、问题修复 |

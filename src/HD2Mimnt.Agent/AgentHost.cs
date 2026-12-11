@@ -1,15 +1,17 @@
-using System.Net.Http;
+﻿using System.Net.Http;
 using System.Text.Json;
 using HD2Mimnt.Application.Cli;
 using HD2Mimnt.Application.Localization;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Application.Services.AI;
 using HD2Mimnt.Core.Entities;
+using HD2Mimnt.Core.NativeCompanion;
 using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interop;
 using HD2Mimnt.Infrastructure.Analysis;
+using HD2Mimnt.Infrastructure.Ports;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Downloads;
@@ -24,6 +26,8 @@ using HD2Mimnt.Infrastructure.SoundFix;
 using HD2Mimnt.Infrastructure.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using HD2Mimnt.Core.Analysis;
+using HD2Mimnt.Core.Storage;
 
 namespace HD2Mimnt.Agent;
 
@@ -43,7 +47,8 @@ internal static class AgentHost
     /// <summary>构建完整容器并完成启动序列；serve 与 run-once 共用。</summary>
     public static async Task<ServiceProvider> BuildAsync(CancellationToken cancellationToken)
     {
-        var storageSettings = new StorageSettingsService(new StorageLocationStore());
+        var storageStore = new StorageLocationStore();
+        var storageSettings = new StorageSettingsService(storageStore, new StorageMigration(storageStore));
         AgentLog.Initialize(storageSettings.Current.AppDataPath);
         // 与 UI 启动顺序一致：先完成上次提交的存储迁移，再按最终目录创建服务。
         await storageSettings.InitializeAsync(cancellationToken);
@@ -129,6 +134,12 @@ internal static class AgentHost
         Directory.CreateDirectory(locations.TempPath);
         Directory.CreateDirectory(locations.InstalledPluginsPath);
 
+        // Core 端口 → Infrastructure 适配器（与主程序同一套实现）。
+        services.AddInfrastructurePorts();
+        services.AddSingleton<ArchivePasswordService>();
+        services.AddSingleton<IArchiveExtractor>(sp => new PasswordAwareArchiveExtractor(
+            sp.GetRequiredService<ArchivePasswordService>(),
+            sp.GetRequiredService<IPasswordArchiveExtractor>()));
         services.AddSingleton(storageSettings);
         // 无控制台日志提供程序：命令结果统一走 stdout/管道，诊断走 AgentLog。
         services.AddLogging();
@@ -239,6 +250,7 @@ internal static class AgentHost
         services.AddSingleton(sp => new ModService(
             sp.GetRequiredService<IModRepository>(),
             locations.ModsPath,
+            sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetService<ILogger<ModService>>(),
             sp.GetRequiredService<DeploymentService>(), locations.TempPath,
             sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ProfileService>()));
@@ -279,9 +291,10 @@ internal static class AgentHost
         services.AddSingleton<IGameUnitReferenceReader>(_ => new GameUnitReferenceReader(locations.CachePath));
         services.AddSingleton<IGameSoundBankReader>(sp => (GameUnitReferenceReader)sp.GetRequiredService<IGameUnitReferenceReader>());
         services.AddSingleton<SoundFixInspector>();
+        services.AddSingleton<ISoundFixInspector>(sp => sp.GetRequiredService<SoundFixInspector>());
         services.AddSingleton(sp => new SoundFixService(sp.GetRequiredService<IModRepository>(), sp.GetRequiredService<ModService>(),
-            sp.GetRequiredService<SoundFixInspector>(), sp.GetRequiredService<SettingsService>(),
-            Path.Combine(appDataPath, "SoundFixBackups")));
+            sp.GetRequiredService<ISoundFixInspector>(), sp.GetRequiredService<ISoundFixBackupStore>(),
+            sp.GetRequiredService<SettingsService>(), Path.Combine(appDataPath, "SoundFixBackups")));
         services.AddSingleton<ModCompatibilityService>();
         services.AddSingleton<ILuaExtractionStore, LuaExtractionRepository>();
         services.AddSingleton<LuaExtractionService>();
@@ -317,16 +330,19 @@ internal static class AgentHost
             taskService.RegisterProcessWorker("Import");
             taskService.RegisterProcessWorker("Hd2ClConversion");
             taskService.RegisterProcessWorker("MmdAdaptation");
+            taskService.RegisterProcessWorker("Ias2Conversion");
             return taskService;
         });
 
         services.AddSingleton<IDeploymentRepository, DeploymentRepository>();
         services.AddSingleton<DeploymentStateMigrationService>();
+        services.AddSingleton<IDeploymentStateMigration>(sp => sp.GetRequiredService<DeploymentStateMigrationService>());
         services.AddSingleton<IDeploymentMethod, CopyDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, SymbolicLinkDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, HardLinkDeploymentMethod>();
         services.AddSingleton(sp => new Mdl3CompanionService(
-            sp.GetService<IAuthenticodeVerifier>() ?? new AuthenticodeVerifier(),
+            sp.GetRequiredService<IMdl3CompanionInstaller>(),
+            sp.GetRequiredService<IEacCertificateInstaller>(),
             sp.GetService<ILogger<Mdl3CompanionService>>()));
         services.AddSingleton(sp => new DeploymentService(
             sp.GetRequiredService<IProfileRepository>(),
@@ -336,9 +352,7 @@ internal static class AgentHost
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<DeploymentStateMigrationService>(),
-            // IAS armor 配套生成在部署成功后触发；延迟解析避免 ModService↔DeploymentService 构造环。
-            () => sp.GetService<IIasCompanionService>(),
-            sp.GetRequiredService<Mdl3CompanionService>()));
+            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
 
         services.AddSingleton(sp => new BackupService(
             appDataPath,
@@ -346,6 +360,7 @@ internal static class AgentHost
             sp.GetRequiredService<SettingsService>()));
         services.AddSingleton<IOfflineInteropSource>(_ => new OfflineInteropSnapshotReader(locations.DatabasePath));
         services.AddSingleton(_ => new OfflineInteropPublisher(storageSettings.BootstrapPath));
+        services.AddSingleton<IOfflineInteropPublisher>(sp => sp.GetRequiredService<OfflineInteropPublisher>());
         services.AddSingleton<OfflineInteropService>();
 
         services.AddSingleton(sp => new GameDetectionService(
@@ -390,47 +405,26 @@ internal static class AgentHost
         services.AddSingleton<ILocalizationService>(sp => sp.GetRequiredService<LocalizationService>());
         services.AddSingleton<OptionTranslationService>();
 
-        // HD2IAS 管理：包读取三件套 + 更新源 + 部署存储 + 集成服务。
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASPackageReader, HD2Mimnt.Infrastructure.Hd2IAS.PackageManifestReader>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASRuntimeInspector, HD2Mimnt.Infrastructure.Hd2IAS.RuntimeCompatibilityChecker>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASLuaCompiler, HD2Mimnt.Infrastructure.Hd2IAS.LuaCompilerValidator>();
-        services.AddKeyedSingleton<HttpClient>("hd2ias-updates", (_, _) => new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2IASUpdateSource>(sp =>
-            new HD2Mimnt.Infrastructure.Hd2IAS.GitHubUpdateSource(
-                sp.GetRequiredKeyedService<HttpClient>("hd2ias-updates"),
-                sp.GetRequiredService<IHttpDownloadService>()));
-        services.AddSingleton(sp => new HD2Mimnt.Infrastructure.Hd2IAS.Hd2IASDeploymentStore(
-            Path.Combine(appDataPath, "HD2IAS"),
-            Path.Combine(locations.CachePath, "HD2IAS"),
-            sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IHd2IASPackageReader>()));
-        services.AddSingleton(sp => new HD2Mimnt.Application.Services.Hd2IASIntegrationService(
-            sp.GetRequiredService<IHd2IASPackageReader>(),
-            sp.GetRequiredService<IHd2IASRuntimeInspector>(),
-            sp.GetRequiredService<IHd2IASLuaCompiler>(),
-            sp.GetRequiredService<IHd2IASUpdateSource>(),
-            Path.Combine(locations.CachePath, "HD2IAS"),
-            sp.GetRequiredService<HD2Mimnt.Infrastructure.Hd2IAS.Hd2IASDeploymentStore>(),
-            sp.GetRequiredService<IDeploymentRepository>(), sp.GetRequiredService<ModService>()));
-
-        // 新版 IAS 系统（HD2IntegratedArmorSystem）与 HD2CL/MMD 转换。
-        services.AddSingleton<IIasSystemService>(sp =>
-            new IasSystemService(sp.GetRequiredService<ModService>(), sp.GetRequiredService<SettingsService>()));
-        services.AddSingleton<IIasCompanionService>(sp =>
-            new IasCompanionService(
-                sp.GetRequiredService<IIasSystemService>(),
+        // IAS 2.0 模型转换 / HD2CL / MMD 转换。
+        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2Converter,
+            HD2Mimnt.Infrastructure.ModelConversion.Ias2.Ias2Converter>();
+        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2ConversionService>(sp =>
+            new Ias2ConversionService(sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IIas2Converter>(),
                 sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<IDeploymentRepository>(),
-                sp.GetRequiredService<SettingsService>(),
-                Path.Combine(appDataPath, "IAS-Transactions"),
-                Path.Combine(appDataPath, "Cache", "IAS-Generator"),
-                Path.Combine(appDataPath, "IAS-System", "deployment.json")));
+                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
+                sp.GetRequiredService<TaskService>(),
+                sp.GetRequiredService<IHd2ClVariantPlanner>()));
         services.AddSingleton<IHd2ClConversionService>(sp =>
             new Hd2ClConversionService(sp.GetRequiredService<ModService>(),
                 sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
-                sp.GetRequiredService<TaskService>()));
+                sp.GetRequiredService<TaskService>(),
+                sp.GetRequiredService<IHd2ClArtifactBuilder>(),
+                sp.GetRequiredService<IHd2ClVariantPlanner>(),
+                sp.GetRequiredService<IArchiveWriter>()));
         services.AddSingleton<IMmdAdaptationService>(sp =>
             new MmdAdaptationService(sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<TaskService>()));
+                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<TaskService>(),
+                sp.GetRequiredService<IArchiveWriter>()));
 
         // 应用自更新。
         services.AddKeyedSingleton<HttpClient>("app-update", (_, _) => new HttpClient());
@@ -443,7 +437,8 @@ internal static class AgentHost
                 logger: sp.GetRequiredService<ILogger<AppUpdateService>>(),
                 fallbackReleaseClient: new HD2Mimnt.Infrastructure.Updates.CodebergAppUpdateClient(
                     sp.GetRequiredKeyedService<HttpClient>("app-update")),
-                settings: sp.GetRequiredService<SettingsService>()));
+                settings: sp.GetRequiredService<SettingsService>(),
+                downloadOptionsProvider: sp.GetRequiredService<IDownloadOptionsProvider>()));
     }
 
     /// <summary>run-once：在容器内执行单条命令并返回退出码；进度直接写入控制台输出。</summary>

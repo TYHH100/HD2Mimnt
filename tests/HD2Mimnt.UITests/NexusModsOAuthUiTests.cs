@@ -6,6 +6,7 @@ using Avalonia.Input;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
@@ -43,6 +44,8 @@ public sealed partial class FluentAvaloniaUiTests
             var target = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
             window.MouseDown(target, MouseButton.Left); window.MouseUp(target, MouseButton.Left); Layout();
             Assert.True(settings.IsAccountCategoryVisible);
+            // 账号分组默认折叠，先展开再验证配额提示与登录按钮。
+            view.FindControl<FASettingsExpander>("NexusAccountSettings")!.IsExpanded = true; Layout();
             Assert.Empty(handler.Paths); // 打开账号页不消耗 API 请求。
             void Click(string name)
             {
@@ -56,8 +59,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Contains("未获取", view.FindControl<TextBlock>("NexusHourlyQuota")!.Text);
             var testingHint = view.FindControl<TextBlock>("NexusAccountTestingHint")!;
             Assert.True(testingHint.IsEffectivelyVisible);
-            Assert.Contains("工具 → 开发工具", testingHint.Text);
-            Assert.Contains("保存并应用 Client ID", testingHint.Text);
+            Assert.Contains("个人 API 密钥", testingHint.Text);
             Assert.False(view.FindControl<Button>("SettingsNexusRefreshQuotaButton")!.IsEffectivelyEnabled);
             Click("SettingsNexusLoginButton"); await account.Completion; Layout();
             Assert.True(account.IsSignedIn);
@@ -70,6 +72,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Equal("/v1/users/validate.json", handler.Paths[0]);
             var ayaka = view.FindControl<FluentAvalonia.UI.Controls.FASettingsExpander>("AyakaAccountSettings")!;
             Assert.True(ayaka.IsEffectivelyVisible);
+            ayaka.IsExpanded = true; Layout();
             Assert.Contains("尚未配置", view.FindControl<TextBlock>("SettingsAyakaStatus")!.Text);
             Assert.NotNull(view.FindControl<Button>("SettingsAyakaClearKeyButton")!.Command);
             var localization = scope.Services.GetRequiredService<ILocalizationService>();
@@ -288,10 +291,86 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Empty(scope.WebsiteLauncher.Urls);
             await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("synthetic-test-key");
             Dispatcher.UIThread.RunJobs();
-            Assert.Contains("个人 API Key", account.Status);
+            Assert.Contains("个人 API 密钥", account.Status);
             Assert.True(account.HasAuthentication);
             await settingsAccount.LogoutCommand.ExecuteAsync(null);
             Assert.False(account.HasAuthentication);
+        }
+        finally { window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task Settings_ApiKey_ShouldOpenApplyPageSaveRestoreAndClearEncryptedKey()
+    {
+        using var handler = new BrowseContractHandler();
+        await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync();
+        var auth = scope.Services.GetRequiredService<NexusModsAuthService>();
+        var localization = scope.Services.GetRequiredService<ILocalizationService>();
+        var window = new MainWindow { DataContext = main, Width = 1100, Height = 760 };
+        try
+        {
+            window.Show();
+            main.NavigateToSettingsCommand.Execute(null);
+            void Layout()
+            {
+                Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
+                using var frame = window.CaptureRenderedFrame();
+            }
+            Layout(); main.NotificationPanelViewModel.DismissAllToasts(); Layout();
+            var view = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            var categories = view.FindControl<ListBox>("SettingsCategoryList")!;
+            var item = categories.GetVisualDescendants().OfType<ListBoxItem>().Single(i => Equals(i.DataContext, "账号"));
+            var target = item.TranslatePoint(new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(target, MouseButton.Left); window.MouseUp(target, MouseButton.Left); Layout();
+            Assert.True(main.SettingsViewModel.IsAccountCategoryVisible);
+            view.FindControl<FASettingsExpander>("NexusAccountSettings")!.IsExpanded = true; Layout();
+            void Click(string name)
+            {
+                var button = view.FindControl<Button>(name)!;
+                Layout(); button.BringIntoView(); Layout();
+                Assert.True(button.IsEffectivelyVisible);
+                Assert.True(button.IsEffectivelyEnabled);
+                var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
+                Assert.Same(button, (window.InputHitTest(point) as Control)?.FindAncestorOfType<Button>(includeSelf: true));
+                window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left); Layout();
+            }
+            var account = main.SettingsViewModel.NexusAccount!;
+            var input = view.FindControl<TextBox>("SettingsNexusApiKeyInput")!;
+            Assert.Equal('●', input.PasswordChar);
+            Assert.Contains("个人 API 密钥", view.FindControl<TextBlock>("NexusAccountTestingHint")!.Text);
+            // 申请入口由用户自行打开官方页面，应用不内置任何密钥。
+            Click("SettingsNexusOpenApiKeyPageButton");
+            Assert.Equal(NexusModsAccountViewModel.ApiKeyPageUrl, scope.WebsiteLauncher.Urls.Last());
+            input.Text = "  ui-test-key  ";
+            Click("SettingsNexusApplyKeyButton");
+            await account.ApplyApiKeyCommand.ExecutionTask!;
+            Assert.True(auth.IsAuthenticated);
+            Assert.True(auth.IsApiKeySaved);
+            Assert.Equal(string.Empty, input.Text);
+            Assert.Equal(localization["Nexus.ApiKeyApplied"], account.Message);
+            Assert.DoesNotContain("ui-test-key", System.Text.Json.JsonSerializer.Serialize(
+                await scope.Services.GetRequiredService<SettingsService>().GetAllSettingsAsync()));
+            Click("SettingsNexusClearKeyButton");
+            await account.ClearApiKeyCommand.ExecutionTask!;
+            Assert.False(auth.IsAuthenticated);
+            Assert.Null(await scope.Services.GetRequiredService<IPlatformCredentialStore>().ReadApiKeyAsync("nexusmods"));
+            input.Text = "   ";
+            Click("SettingsNexusApplyKeyButton");
+            await account.ApplyApiKeyCommand.ExecutionTask!;
+            Assert.False(auth.IsAuthenticated);
+            Assert.Equal(localization["Nexus.ApiKeyInvalid"], account.Message);
+            input.Text = "ui-restart-key";
+            Click("SettingsNexusApplyKeyButton");
+            await account.ApplyApiKeyCommand.ExecutionTask!;
+            Assert.True(auth.IsAuthenticated);
+            // 模拟新启动：清空内存认证后由真实主窗口初始化恢复加密保存的密钥。
+            scope.Services.GetRequiredService<HD2Mimnt.Infrastructure.Platforms.NexusModsPlatformAdapter>().ClearAuthentication();
+            Assert.False(auth.IsAuthenticated);
+            await main.InitializeAsync();
+            Assert.True(auth.IsAuthenticated);
+            Assert.True(auth.IsApiKeySaved);
         }
         finally { window.Close(); }
     }

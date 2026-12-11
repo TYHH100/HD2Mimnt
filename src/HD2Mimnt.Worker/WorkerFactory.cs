@@ -41,6 +41,7 @@ public static class WorkerFactory
             "Import" => new ImportWorkerTask(services.GetRequiredService<ModService>()),
             "Hd2ClConversion" => new Hd2ClConversionWorkerTask(),
             "MmdAdaptation" => new MmdAdaptationWorkerTask(),
+            "Ias2Conversion" => new Ias2ConversionWorkerTask(),
             _ => throw new ArgumentException($"Unknown worker type: {workerType}", nameof(workerType))
         };
     }

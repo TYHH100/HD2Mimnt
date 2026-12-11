@@ -1,7 +1,8 @@
-using HD2Mimnt.Application.Services;
+﻿using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Storage;
+using HD2Mimnt.Core.Storage;
 using Microsoft.Data.Sqlite;
 
 namespace HD2Mimnt.Tests.Services;
@@ -16,7 +17,7 @@ public sealed class StorageSettingsServiceTests : IDisposable
     public StorageSettingsServiceTests()
     {
         _store = new(Path.Combine(_root, "old-data"));
-        _service = new(_store);
+        _service = new(_store, new StorageMigration(_store));
     }
 
     [Fact]
@@ -42,7 +43,8 @@ public sealed class StorageSettingsServiceTests : IDisposable
         var existed = File.Exists(locator);
         var lastWrite = File.GetLastWriteTimeUtc(locator);
         var content = existed ? await File.ReadAllTextAsync(locator) : null;
-        var reopened = new StorageSettingsService(new StorageLocationStore(_store.BootstrapPath));
+        var reopenedStore = new StorageLocationStore(_store.BootstrapPath);
+        var reopened = new StorageSettingsService(reopenedStore, new StorageMigration(reopenedStore));
 
         await reopened.InitializeAsync();
 
@@ -78,7 +80,8 @@ public sealed class StorageSettingsServiceTests : IDisposable
         Assert.Null(_store.State.MigrationId);
         var locator = Path.Combine(_store.BootstrapPath, "storage-locations.json");
         var lastWrite = File.GetLastWriteTimeUtc(locator);
-        var reopened = new StorageSettingsService(new StorageLocationStore(_store.BootstrapPath));
+        var reopenedStore = new StorageLocationStore(_store.BootstrapPath);
+        var reopened = new StorageSettingsService(reopenedStore, new StorageMigration(reopenedStore));
 
         await reopened.InitializeAsync();
 
@@ -123,7 +126,8 @@ public sealed class StorageSettingsServiceTests : IDisposable
             Moves = [new(old.ModsPath, Next.ModsPath)],
             CleanupFiles = [source]
         });
-        var reopened = new StorageSettingsService(new StorageLocationStore(_store.BootstrapPath));
+        var reopenedStore = new StorageLocationStore(_store.BootstrapPath);
+        var reopened = new StorageSettingsService(reopenedStore, new StorageMigration(reopenedStore));
         Assert.True(reopened.HasPendingMigration);
 
         await reopened.InitializeAsync();
@@ -157,7 +161,8 @@ public sealed class StorageSettingsServiceTests : IDisposable
         Assert.Contains("部分旧文件未能删除", _service.StartupMessage);
         Assert.False(File.Exists(marker));
         Assert.True(File.Exists(source));
-        var reopened = new StorageSettingsService(new StorageLocationStore(_store.BootstrapPath));
+        var reopenedStore = new StorageLocationStore(_store.BootstrapPath);
+        var reopened = new StorageSettingsService(reopenedStore, new StorageMigration(reopenedStore));
         await reopened.InitializeAsync();
 
         Assert.Null(reopened.StartupMessage);

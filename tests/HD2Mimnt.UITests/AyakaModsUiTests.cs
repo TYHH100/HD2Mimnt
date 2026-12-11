@@ -10,6 +10,7 @@ using Avalonia.Input.Raw;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Entities;
@@ -283,6 +284,8 @@ public sealed partial class FluentAvaloniaUiTests
             }
             Layout(window); main.NotificationPanelViewModel.DismissAllToasts(); Layout(window);
             var settings = window.GetVisualDescendants().OfType<SettingsView>().Single();
+            // 账号分组默认折叠，先展开 Ayaka 分组再操作登录按钮。
+            settings.FindControl<FASettingsExpander>("AyakaAccountSettings")!.IsExpanded = true; Layout(window);
             Click(window, settings.FindControl<Button>("SettingsAyakaLoginButton")!);
             await account.Completion;
             Assert.Equal(0, oauth.Logins);
