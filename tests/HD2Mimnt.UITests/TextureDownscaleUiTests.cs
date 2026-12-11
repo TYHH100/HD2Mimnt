@@ -13,6 +13,7 @@ using HD2Mimnt.Core.ModelPreview;
 using HD2Mimnt.Infrastructure.ModelConversion;
 using HD2Mimnt.UI;
 using HD2Mimnt.UI.Controls;
+using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -58,6 +59,31 @@ public sealed partial class FluentAvaloniaUiTests
             var row = Assert.Single(vm.Textures);
             Assert.Equal(4096, row.Texture.Width);
             Assert.True(row.CanDownscale);
+
+            // 目标尺寸提供易读标签，并包含 1×1 档位；每行带缩略图预览位。
+            Assert.Equal(new[] { "1 × 1", "1K（1024 × 1024）", "2K（2048 × 2048）", "4K（4096 × 4096）" },
+                vm.TargetSizes.Select(option => option.Label));
+            Assert.Contains(vm.TargetSizes, option => option.Size == 1);
+            Assert.Contains(overlay.GetVisualDescendants().OfType<Image>(),
+                image => ReferenceEquals(image.DataContext, row));
+            // 缩略图走本地补丁检查器，不启动模型预览 Worker；应能在合理时间内解码出位图。
+            for (var attempt = 0; attempt < 200 && row.Thumbnail is null; attempt++)
+            {
+                await Task.Delay(10);
+                RenderModelPreviewWindow(window);
+            }
+            Assert.NotNull(row.Thumbnail);
+
+            // 点击缩略图应按需解码原图并打开图片预览覆盖层（ZIndex 已高于降采样浮层）。
+            var imagePreview = scope.Services.GetRequiredService<ImagePreviewService>();
+            var thumbButton = overlay.GetVisualDescendants().OfType<Button>()
+                .First(item => ReferenceEquals(item.DataContext, row)
+                               && item.GetVisualDescendants().OfType<Image>().Any());
+            thumbButton.Command!.Execute(thumbButton.CommandParameter);
+            for (var attempt = 0; attempt < 400 && !imagePreview.IsOpen; attempt++) await Task.Delay(10);
+            Assert.True(imagePreview.IsOpen, "点击缩略图后应打开原图预览覆盖层。");
+            Assert.NotNull(imagePreview.Image);
+            imagePreview.Close();
 
             var button = overlay.GetVisualDescendants().OfType<Button>()
                 .First(item => item.Content is string text && text == "执行降采样");

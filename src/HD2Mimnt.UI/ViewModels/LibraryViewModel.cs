@@ -89,7 +89,8 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     [RelayCommand]
     private async Task ConvertModToIas2Async(ModItemViewModel? mod)
     {
-        if (mod is null || _ias2 is null) return;
+        // 菜单已按实验开关过滤；这里兜底，避免开关关闭后残留入口仍改写模组库。
+        if (mod is null || _ias2 is null || !IsIas2ConversionEnabled) return;
         if (_hd2ClBusy || _ias2Busy)
         {
             _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
@@ -302,6 +303,10 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(BatchConvertToIas2Command))]
     private bool _hasIas2Selection;
+
+    /// <summary>IAS 2.0 转换属实验功能，默认关闭；右键菜单、批量按钮与命令都以此为准。</summary>
+    public bool IsIas2ConversionEnabled =>
+        _settingsService?.GetSetting(SettingKeys.Ias2ConversionEnabled, false) == true;
 
     [ObservableProperty]
     private bool _isAllSelected;
@@ -1064,6 +1069,18 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     /// <summary>设置页保存模组库/搜索选项后的运行时响应：搜索规则立即刷新，Lua 自动拆包开关驱动补拆或取消。</summary>
     private void OnLibrarySettingsChanged(object? sender, SettingChangedEventArgs e)
     {
+        if (e.Key == SettingKeys.Ias2ConversionEnabled)
+        {
+            // 实验开关只影响入口：刷新派生状态，已在进行的转换不打断。
+            void ApplyGate()
+            {
+                OnPropertyChanged(nameof(IsIas2ConversionEnabled));
+                UpdateSelectionState();
+            }
+            if (Dispatcher.UIThread.CheckAccess()) ApplyGate();
+            else Dispatcher.UIThread.Post(ApplyGate);
+            return;
+        }
         if (e.Key == SettingKeys.ModNoticeStyle)
         {
             var style = e.NewValue as string;
@@ -1566,7 +1583,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     [RelayCommand(CanExecute = nameof(HasIas2Selection))]
     private async Task BatchConvertToIas2Async()
     {
-        if (_ias2 is null) return;
+        if (_ias2 is null || !IsIas2ConversionEnabled) return;
         if (_hd2ClBusy || _ias2Busy)
         {
             _notificationService.ShowInfo("已有转换正在进行，请等待完成。", "IAS 2.0");
@@ -2794,7 +2811,8 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         SelectedCount = SelectedMods.Count;
         IsAllSelected = FilteredMods.Count > 0 && FilteredMods.All(mod => mod.IsSelected);
         HasHd2IrSelection = SelectedMods.Any(mod => mod.IsHd2Ir);
-        HasIas2Selection = SelectedMods.Any(mod => mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false });
+        HasIas2Selection = IsIas2ConversionEnabled
+            && SelectedMods.Any(mod => mod is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false });
         BatchDisableCommand.NotifyCanExecuteChanged();
         RemoveSelectedFromProfileCommand.NotifyCanExecuteChanged();
         BatchDeleteCommand.NotifyCanExecuteChanged();

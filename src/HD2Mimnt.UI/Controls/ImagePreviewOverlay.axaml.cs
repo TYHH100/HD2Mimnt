@@ -55,4 +55,10 @@ public partial class ImagePreviewOverlay : UserControl
         if (ReferenceEquals(e.Source, PreviewImage)) return;
         _service?.Close();
     }
+
+    /// <summary>点击加载提示本身不应关闭预览；仍可通过右上角按钮或 Esc 取消。</summary>
+    private void LoadingPanel_Tapped(object? sender, TappedEventArgs e)
+    {
+        e.Handled = true;
+    }
 }

@@ -36,6 +36,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private readonly ModService _modService;
     private readonly DeploymentService _deploymentService;
     private readonly SettingsViewModel _settingsViewModel;
+    private readonly SettingsService _settingsService;
     private readonly TaskCenterViewModel _taskCenterViewModel;
     private readonly ExternalToolsViewModel _externalToolsViewModel;
     private readonly PluginManagementViewModel _pluginManagementViewModel;
@@ -197,6 +198,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         ConfirmationService confirmationService,
         ImagePreviewService imagePreviewService,
         NexusModsTestService nexusModsTestService,
+        SettingsService settingsService,
         ManagerMigrationViewModel? managerMigrationViewModel = null,
         BrowseModsViewModel? browseModsViewModel = null,
         DirectDownloadViewModel? directDownloadViewModel = null,
@@ -271,6 +273,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _modService = modService;
         _deploymentService = deploymentService;
         _settingsViewModel = settingsViewModel;
+        _settingsService = settingsService;
         _taskCenterViewModel = taskCenterViewModel;
         _externalToolsViewModel = externalToolsViewModel;
         _pluginManagementViewModel = pluginManagementViewModel;
@@ -393,6 +396,9 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _settingsViewModel.EntryVisibilityChanged += (_, _) =>
             MoreViewModel.ApplyHiddenEntries(_settingsViewModel.HiddenEntryIds);
         MoreViewModel.ApplyHiddenEntries(_settingsViewModel.HiddenEntryIds);
+        // 实验功能开关同样决定工具页分类是否出现；保存后立即同步，不必重启。
+        _settingsService.SettingChanged += OnSettingsChanged;
+        SyncExperimentalEntries();
         _settingsViewModel.AutoCheckConflictsChanged += (_, enabled) =>
             ApplyOnUiThread(() => _conflictsViewModel.SetAutomaticChecking(enabled));
         _backupViewModel.RefreshAfterRestoreAsync = OnBackupRestoredAsync;
@@ -688,6 +694,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _deploymentService.DeploymentsChanged -= OnDeploymentsChanged;
         _settingsViewModel.AppearanceChanged -= OnAppearanceChanged;
         _settingsViewModel.GameSourceChanged -= OnGameSourceChanged;
+        _settingsService.SettingChanged -= OnSettingsChanged;
         if (_hellForgeSessionService != null)
             _hellForgeSessionService.SessionStarted -= OnHellForgeSessionStarted;
         _backupViewModel.RefreshAfterRestoreAsync = null;
@@ -704,6 +711,18 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         await WaitForRefreshesAsync();
         await _libraryViewModel.StopGpuUsageAsync();
         await _profileViewModel.StopGpuUsageAsync();
+    }
+
+    /// <summary>实验功能关闭时把对应工具页分类从列表移除，避免未完成能力出现在稳定界面。</summary>
+    private void SyncExperimentalEntries()
+        => MoreViewModel.ApplyUnavailableEntries(
+            _settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false)
+                ? Array.Empty<string>()
+                : new[] { MoreViewModel.Ias2CategoryId });
+
+    private void OnSettingsChanged(object? sender, SettingChangedEventArgs e)
+    {
+        if (e.Key == SettingKeys.Ias2ConversionEnabled) ApplyOnUiThread(SyncExperimentalEntries);
     }
 
     private static void ApplyOnUiThread(Action action)

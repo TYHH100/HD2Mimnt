@@ -122,6 +122,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _forceManifestV1 = true;
     /// <summary>实验功能总开关之一：模组库右键的纹理降采样工具，默认关闭。</summary>
     [ObservableProperty] private bool _textureDownscaleEnabled;
+    /// <summary>实验功能总开关之一：工具页与模组右键的 IAS 2.0 模型转换，默认关闭。</summary>
+    [ObservableProperty] private bool _ias2ConversionEnabled;
     [ObservableProperty] private string _selectedCategory = "游戏";
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private string _statusMessage = string.Empty;
@@ -391,6 +393,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             LuaAutoExtract = await _settingsService.GetSettingAsync(SettingKeys.LuaAutoExtract, false);
             ForceManifestV1 = await _settingsService.GetSettingAsync(SettingKeys.ForceManifestV1, true);
             TextureDownscaleEnabled = await _settingsService.GetSettingAsync(SettingKeys.TextureDownscaleEnabled, false);
+            Ias2ConversionEnabled = await _settingsService.GetSettingAsync(SettingKeys.Ias2ConversionEnabled, false);
             LoadCompatibilitySettings();
             AutoCheckConflictsChanged?.Invoke(this, AutoCheckConflicts);
             var method = await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentMethod, DeploymentMethod.Copy.ToString());
@@ -536,7 +539,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
                     },
                     "实验功能" => new Dictionary<string, object>
                     {
-                        [SettingKeys.TextureDownscaleEnabled] = TextureDownscaleEnabled
+                        [SettingKeys.TextureDownscaleEnabled] = TextureDownscaleEnabled,
+                        [SettingKeys.Ias2ConversionEnabled] = Ias2ConversionEnabled
                     },
                     _ => throw new InvalidOperationException("请选择有效的设置分类。")
                 };

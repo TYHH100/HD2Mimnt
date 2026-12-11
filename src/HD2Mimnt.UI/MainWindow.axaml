@@ -151,7 +151,8 @@
         </Grid>
       </Border>
     </Border>
-    <controls:ImagePreviewOverlay Grid.RowSpan="3" DataContext="{Binding ImagePreview}" ZIndex="300"/>
+    <!-- 原图预览是临时查看层，需盖住降采样/工具浮层（ZIndex 350~380），但低于全屏拖拽提示。 -->
+    <controls:ImagePreviewOverlay Grid.RowSpan="3" DataContext="{Binding ImagePreview}" ZIndex="390"/>
     <Border Grid.RowSpan="3" IsVisible="{Binding LibraryViewModel.IsDeploymentProgressOpen}"
             Background="{DynamicResource OverlayScrimBrush}" ZIndex="340" motion:MotionEffects.Entrance="True">
       <Border x:Name="DeploymentOperationSurface" Background="{DynamicResource Surface2Brush}"

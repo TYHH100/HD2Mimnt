@@ -16,7 +16,8 @@ public sealed class TextureDownscaleService
     private const int DdsHeaderOffset = 0xC0;
     private const int DdsHeaderSize = 148;
     private const int TextureTocSize = TextureTocFixedFields + MipEntryCount * 12 + DdsHeaderSize;
-    private const int MinTargetSize = 256;
+    // 1×1 用于把纯色/截图类纹理压到极限，必须允许非 4 倍数的块压缩编码。
+    private const int MinTargetSize = 1;
     private const int MaxTargetSize = 4096;
 
     /// <summary>供 UI 扫描时提前判断某纹理能否降采样，与写入前校验使用同一套规则。</summary>
@@ -53,7 +54,7 @@ public sealed class TextureDownscaleService
         ArgumentException.ThrowIfNullOrWhiteSpace(patchPath);
         ArgumentException.ThrowIfNullOrWhiteSpace(backupRoot);
         if (targetSize < MinTargetSize || targetSize > MaxTargetSize || (targetSize & (targetSize - 1)) != 0)
-            throw new ArgumentOutOfRangeException(nameof(targetSize), "目标尺寸必须是 256 至 4096 之间的 2 的幂。");
+            throw new ArgumentOutOfRangeException(nameof(targetSize), "目标尺寸必须是 1 至 4096 之间的 2 的幂。");
         if (!File.Exists(patchPath))
             throw new FileNotFoundException("补丁主文件不存在。", patchPath);
         if (textures.Count == 0) return new([], []);

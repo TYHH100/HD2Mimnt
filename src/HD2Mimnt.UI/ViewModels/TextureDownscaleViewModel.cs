@@ -1,5 +1,10 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Runtime.InteropServices;
+using Avalonia;
+using Avalonia.Media.Imaging;
+using Avalonia.Platform;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HD2Mimnt.Application.Services;
@@ -17,8 +22,12 @@ namespace HD2Mimnt.UI.ViewModels;
 public partial class TextureDownscaleViewModel : ObservableObject
 {
     private readonly TextureDownscaleService _service;
+    private readonly TextureThumbnailService _thumbnails;
+    private readonly ImagePreviewService _imagePreview;
+    private readonly TextureBackupService _backups;
     private readonly IConfirmationService _confirmation;
     private CancellationTokenSource? _cancellation;
+    private CancellationTokenSource? _thumbnailCancellation;
     private Guid _modId;
 
     [ObservableProperty] private bool _isOpen;
@@ -30,17 +39,32 @@ public partial class TextureDownscaleViewModel : ObservableObject
     [ObservableProperty] private string _progressText = string.Empty;
     [ObservableProperty] private int _progressIndex;
     [ObservableProperty] private int _progressTotal;
+    [ObservableProperty] private TextureBackupInfo? _backupInfo;
+    public string BackupSummaryText => BackupInfo is { } info
+        ? $"{info.SizeText} · {info.BatchCount} 批备份。仅用于改写失败回滚，确认模组正常后可清理。"
+        : string.Empty;
 
     public ObservableCollection<TextureDownscaleRow> Textures { get; } = [];
-    public int[] TargetSizes { get; } = [1024, 2048, 4096];
+    // 1×1 用于纯色/截图类纹理；标签与数值分离，界面上不再写死“2K”。
+    public IReadOnlyList<TextureTargetSizeOption> TargetSizes { get; } =
+    [
+        new(1, "1 × 1"),
+        new(1024, "1K（1024 × 1024）"),
+        new(2048, "2K（2048 × 2048）"),
+        new(4096, "4K（4096 × 4096）")
+    ];
     public bool CanEdit => !IsBusy;
     public int LargeTextureCount => Textures.Count;
     public long TotalSavedBytes => Textures.Sum(row => row.SavedBytes);
     public string TotalSavedText => TotalSavedBytes <= 0 ? string.Empty : $"已节省 {TotalSavedBytes / (1024.0 * 1024.0):F1} MB";
 
-    public TextureDownscaleViewModel(TextureDownscaleService service, IConfirmationService confirmation)
+    public TextureDownscaleViewModel(TextureDownscaleService service, TextureThumbnailService thumbnails,
+        ImagePreviewService imagePreview, TextureBackupService backups, IConfirmationService confirmation)
     {
         _service = service;
+        _thumbnails = thumbnails;
+        _imagePreview = imagePreview;
+        _backups = backups;
         _confirmation = confirmation;
     }
 
@@ -48,6 +72,7 @@ public partial class TextureDownscaleViewModel : ObservableObject
     {
         _modId = modId;
         IsOpen = true;
+        StopThumbnails();
         foreach (var oldRow in Textures) oldRow.PropertyChanged -= OnTextureRowChanged;
         Textures.Clear();
         StatusMessage = "正在扫描纹理…";
@@ -64,11 +89,13 @@ public partial class TextureDownscaleViewModel : ObservableObject
                 row.PropertyChanged += OnTextureRowChanged;
                 Textures.Add(row);
             }
-            Title = candidates.Count > 0 ? candidates[0].ModName : "纹理降采样到 2K";
+            Title = candidates.Count > 0 ? candidates[0].ModName : "纹理降采样";
             StatusMessage = Textures.Count == 0
                 ? "该模组没有分辨率达到 2048 的纹理。"
                 : $"找到 {Textures.Count} 张纹理，选择后执行降采样。";
             OnPropertyChanged(nameof(LargeTextureCount));
+            if (Textures.Count > 0) _ = LoadThumbnailsAsync(modId);
+            _ = RefreshBackupInfoAsync();
         }
         catch (OperationCanceledException) { StatusMessage = "已取消扫描。"; }
         catch (Exception ex) { StatusMessage = $"扫描失败：{ex.Message}"; }
@@ -78,7 +105,95 @@ public partial class TextureDownscaleViewModel : ObservableObject
     public void Close()
     {
         _cancellation?.Cancel();
+        StopThumbnails();
         IsOpen = false;
+    }
+
+    /// <summary>浮层关闭或重新扫描时取消缩略图加载并释放已解码位图，避免原生内存累积。</summary>
+    private void StopThumbnails()
+    {
+        var cancellation = _thumbnailCancellation;
+        _thumbnailCancellation = null;
+        cancellation?.Cancel();
+        // 不在此处 Dispose：后台 finally 仍会访问该令牌，交由它统一释放。
+        foreach (var row in Textures) row.ClearThumbnail();
+    }
+
+    /// <summary>
+    /// 逐张解码 128×128 缩略图；解码在后台完成，仅在仍打开且未取消时把位图发布到 UI 线程。
+    /// Worker 预览不可用时静默跳过，不影响扫描与降采样主流程。
+    /// </summary>
+    private async Task LoadThumbnailsAsync(Guid modId)
+    {
+        var cancellation = new CancellationTokenSource();
+        _thumbnailCancellation = cancellation;
+        try
+        {
+            foreach (var row in Textures.ToArray())
+            {
+                cancellation.Token.ThrowIfCancellationRequested();
+                TexturePreviewData? preview;
+                try
+                {
+                    preview = await _thumbnails.LoadAsync(modId, row.Texture, cancellation.Token)
+                        .ConfigureAwait(false);
+                }
+                catch (Exception error) when (error is not OperationCanceledException)
+                {
+                    continue; // 预览读取失败只影响缩略图，不打断选择。
+                }
+                if (preview is null) continue;
+                cancellation.Token.ThrowIfCancellationRequested();
+                var bitmap = await Task.Run(() => CreateThumbnail(preview), cancellation.Token)
+                    .ConfigureAwait(false);
+                if (bitmap is null) continue;
+                var publish = () =>
+                {
+                    if (!IsOpen || cancellation.IsCancellationRequested) { bitmap.Dispose(); return; }
+                    row.SetThumbnail(bitmap);
+                };
+                if (global::Avalonia.Application.Current is null || Dispatcher.UIThread.CheckAccess()) publish();
+                else Dispatcher.UIThread.Post(publish);
+            }
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            if (ReferenceEquals(_thumbnailCancellation, cancellation)) _thumbnailCancellation = null;
+            cancellation.Dispose();
+        }
+    }
+
+    private static Avalonia.Media.Imaging.Bitmap? CreateThumbnail(TexturePreviewData preview)
+    {
+        try
+        {
+            if (preview.BgraPixels is { } pixels && pixels.Length >= preview.Width * preview.Height * 4)
+            {
+                var bitmap = new WriteableBitmap(new PixelSize(preview.Width, preview.Height), new Vector(96, 96),
+                    PixelFormat.Bgra8888, AlphaFormat.Unpremul);
+                try
+                {
+                    using var buffer = bitmap.Lock();
+                    var stride = checked(preview.Width * 4);
+                    for (var y = 0; y < preview.Height; y++)
+                        Marshal.Copy(pixels, y * stride, buffer.Address + y * buffer.RowBytes, stride);
+                    return bitmap;
+                }
+                catch { bitmap.Dispose(); throw; }
+            }
+            if (preview.EncodedImageBytes is { } encoded)
+            {
+                using var stream = new MemoryStream(encoded);
+                return Bitmap.DecodeToWidth(stream, 128);
+            }
+            return null;
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidDataException or NotSupportedException
+                                          or OverflowException or OutOfMemoryException)
+        {
+            return null;
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanDownscale))]
@@ -124,8 +239,8 @@ public partial class TextureDownscaleViewModel : ObservableObject
             }
             _service.InvalidateGpuUsage();
             StatusMessage = failed == 0
-                ? $"完成：{succeeded} 张纹理已降采样到 {SelectedTargetSize}×{SelectedTargetSize}。"
-                : $"完成：{succeeded} 张成功，{failed} 张失败（见列表中的错误）。";
+                ? $"完成：{succeeded} 张纹理已降采样到 {SelectedTargetSize}×{SelectedTargetSize}。原文件备份已保留，确认模组正常后可在下方清理。"
+                : $"完成：{succeeded} 张成功，{failed} 张失败（见列表中的错误）。原文件备份已保留，确认模组正常后可在下方清理。";
         }
         catch (OperationCanceledException) { StatusMessage = $"已取消：{succeeded} 张已完成。"; }
         catch (Exception ex) { StatusMessage = $"降采样失败：{ex.Message}"; }
@@ -137,6 +252,81 @@ public partial class TextureDownscaleViewModel : ObservableObject
             ProgressText = string.Empty;
             OnPropertyChanged(nameof(TotalSavedText));
             RefreshCommands();
+            _ = RefreshBackupInfoAsync();
+        }
+    }
+
+    /// <summary>刷新备份占用信息，供浮层显示“可清理”提示；查询失败不打断主流程。</summary>
+    private async Task RefreshBackupInfoAsync()
+    {
+        try
+        {
+            BackupInfo = await _backups.GetInfoAsync();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            BackupInfo = null;
+        }
+    }
+
+    /// <summary>缩略图点击：按需解码原图并交给应用内图片预览覆盖层；失败时状态栏提示。</summary>
+    [RelayCommand]
+    private async Task ViewOriginalAsync(TextureDownscaleRow? row)
+    {
+        if (row is null) return;
+        try
+        {
+            await _imagePreview.ShowOriginalAsync(
+                () => _thumbnails.LoadOriginalPngAsync(_modId, row.Texture),
+                $"{row.SizeText} · {row.IdText}");
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            StatusMessage = $"原图预览失败：{error.Message}";
+        }
+    }
+
+    /// <summary>清理纹理降采样备份：先二次确认，再删除，最后刷新占用信息。</summary>
+    [RelayCommand]
+    private async Task CleanBackupsAsync()
+    {
+        if (BackupInfo is not { Exists: true } info) return;
+        if (!await _confirmation.ConfirmAsync("清理纹理降采样备份",
+                $"将删除纹理降采样备份（约 {info.SizeText}，{info.BatchCount} 批）。\n"
+                + "这些备份仅用于改写失败时回滚，删除后无法再恢复原文件。\n"
+                + "请确认模组在游戏内正常后再清理。此操作不可撤销。"))
+        {
+            return;
+        }
+        try
+        {
+            await _backups.DeleteAsync();
+            StatusMessage = "纹理降采样备份已清理。";
+            await RefreshBackupInfoAsync();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"清理备份失败：{error.Message}";
+        }
+    }
+
+    /// <summary>在文件管理器中打开备份目录，便于用户核对后再决定清理。</summary>
+    [RelayCommand]
+    private void OpenBackupFolder()
+    {
+        var path = BackupInfo?.DirectoryPath;
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = path,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception)
+        {
+            StatusMessage = $"打开备份目录失败：{error.Message}";
         }
     }
 
@@ -190,6 +380,9 @@ public partial class TextureDownscaleViewModel : ObservableObject
 
     partial void OnIsBusyChanged(bool value) => RefreshCommands();
 
+    partial void OnBackupInfoChanged(TextureBackupInfo? value)
+        => OnPropertyChanged(nameof(BackupSummaryText));
+
     partial void OnSelectedTargetSizeChanged(int value)
     {
         foreach (var row in Textures)
@@ -201,6 +394,9 @@ public partial class TextureDownscaleViewModel : ObservableObject
         RefreshCommands();
     }
 }
+
+/// <summary>目标尺寸下拉项：显示名与尺寸值分离，便于加入 1×1 且不写死“2K”。</summary>
+public sealed record TextureTargetSizeOption(int Size, string Label);
 
 public sealed partial class TextureDownscaleRow : ObservableObject
 {
@@ -234,6 +430,22 @@ public sealed partial class TextureDownscaleRow : ObservableObject
           + $"{_result.PayloadBytesBefore / (1024.0 * 1024.0):F1} → {_result.PayloadBytesAfter / (1024.0 * 1024.0):F1} MB";
 
     [ObservableProperty] private bool _isSelected;
+    [ObservableProperty] private Avalonia.Media.Imaging.Bitmap? _thumbnail;
+
+    /// <summary>由浮层统一在 UI 线程调用；替换旧图或清理时释放原生位图。</summary>
+    public void SetThumbnail(Avalonia.Media.Imaging.Bitmap bitmap)
+    {
+        var old = Thumbnail;
+        Thumbnail = bitmap;
+        old?.Dispose();
+    }
+
+    public void ClearThumbnail()
+    {
+        var old = Thumbnail;
+        Thumbnail = null;
+        old?.Dispose();
+    }
 
     public void RefreshEstimate(int targetSize)
     {

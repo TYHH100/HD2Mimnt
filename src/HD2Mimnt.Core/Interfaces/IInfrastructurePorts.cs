@@ -112,6 +112,13 @@ public interface IPatchResourceInspector
     /// <summary>扫描目录内的全部补丁资源；错误以结果的 Error 字段返回，不抛异常。</summary>
     Task<PatchResourceInspectionResult> InspectAsync(DirectoryInfo modDirectory,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 从补丁中解码单张纹理的小尺寸预览，供不需要模型预览会话的界面（如纹理降采样列表）使用。
+    /// 无法解码时返回 null，不抛异常。
+    /// </summary>
+    Task<TexturePreviewData?> PreviewTextureAsync(DirectoryInfo modDirectory, TextureInspectionItem texture,
+        int maxPreviewPixels = 1048576, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

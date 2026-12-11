@@ -69,6 +69,12 @@
   <data name="UI.ClosePreviewEsc" xml:space="preserve">
     <value>關閉預覽 (Esc)</value>
   </data>
+  <data name="UI.LoadingOriginalImage" xml:space="preserve">
+    <value>正在載入原圖…</value>
+  </data>
+  <data name="UI.LoadingOriginalImageHint" xml:space="preserve">
+    <value>高解析度圖片可能需要一點時間</value>
+  </data>
   <data name="UI.ModDetails" xml:space="preserve">
     <value>模組詳情</value>
   </data>
@@ -4267,7 +4273,9 @@
   <data name="Settings.Experimental.Title" xml:space="preserve"><value>實驗功能</value></data>
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>這裡的功能仍在驗證中，預設關閉。它們可能隨時調整、表現異常或在後續版本中移除，請僅在願意承擔測試風險時開啟。</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>紋理降取樣工具</value></data>
-  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>在模組庫右鍵選單中增加「紋理降取樣到 2K…」。它會改寫模組 patch 包內的紋理，把高解析度貼圖替換為降取樣副本並重建 mip 鏈。改寫前會備份模組，單張失敗會回滾，但畫質與實際遊戲內表現仍需驗證。預設關閉。</value></data>
+  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>在模組庫右鍵選單中增加「紋理降取樣…」。它會改寫模組 patch 包內的紋理，把高解析度貼圖替換為降取樣副本並重建 mip 鏈，目標尺寸可選 1×1 至 4K。改寫前會備份模組，單張失敗會回滾，但畫質與實際遊戲內表現仍需驗證。預設關閉。</value></data>
+  <data name="Settings.Experimental.Ias2" xml:space="preserve"><value>IAS 2.0 模型轉換</value></data>
+  <data name="Settings.Experimental.Ias2Help" xml:space="preserve"><value>在工具頁與模組庫、設定檔頁右鍵中提供「IAS 2.0 模型轉換」入口。轉換會產生標準 HD2MM 模型並自動入庫，但配色分支、骨骼重定向與遊戲內表現仍在除錯，可能產出不可用成品。預設關閉。</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>本機版本</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>可從壓縮包更新此模組，或切換已保留的版本。目前版本見下方模組資訊。</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>使用壓縮包更新…</value></data>

@@ -76,6 +76,10 @@ public sealed class PatchResourceInspectorAdapter : IPatchResourceInspector
     public Task<PatchResourceInspectionResult> InspectAsync(DirectoryInfo modDirectory,
         CancellationToken cancellationToken = default)
         => _service.InspectAsync(modDirectory, cancellationToken);
+
+    public Task<TexturePreviewData?> PreviewTextureAsync(DirectoryInfo modDirectory, TextureInspectionItem texture,
+        int maxPreviewPixels = 1048576, CancellationToken cancellationToken = default)
+        => _service.PreviewTextureAsync(modDirectory, texture, maxPreviewPixels, cancellationToken);
 }
 
 /// <summary><see cref="TextureDownscaleService"/> 的端口适配器。</summary>

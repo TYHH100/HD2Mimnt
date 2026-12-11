@@ -22,38 +22,76 @@ public partial class ImagePreviewService : ObservableObject
     [ObservableProperty]
     private string _title = string.Empty;
 
+    [ObservableProperty]
+    private bool _isLoading;
+
+    /// <summary>直接显示已解码位图（如卡片缩略图放大）。</summary>
     public void Show(Bitmap? image, string? title, bool ownsImage = false)
     {
         if (image == null) return;
 
-        Close();
+        _loadVersion++;
+        IsLoading = false;
+        _ownedImage?.Dispose();
         _ownedImage = ownsImage ? image : null;
         Image = image;
         Title = title ?? string.Empty;
         IsOpen = true;
     }
 
-    /// <summary>点击后才读取和完整解码原图；关闭或后续预览使旧加载结果失效。</summary>
+    /// <summary>
+    /// 点击后才读取和完整解码原图。加载一开始就显示覆盖层与进度提示，用户在解码期间
+    /// 能看到明确反馈；关闭或再次点击其它图片会使旧加载结果失效，只会显示最后一次请求。
+    /// </summary>
     public async Task ShowOriginalAsync(Func<Task<byte[]?>> readImage, string? title)
     {
-        Close();
+        // 递增版本使进行中的旧加载失效；立即显示覆盖层，避免用户以为没点上而反复点击。
+        _loadVersion++;
         var version = _loadVersion;
+        _ownedImage?.Dispose();
+        _ownedImage = null;
+        Image = null;
+        Title = title ?? string.Empty;
+        IsLoading = true;
+        IsOpen = true;
+
         Bitmap? original = null;
         try
         {
             var bytes = await readImage();
-            if (bytes == null || version != _loadVersion) return;
+            if (bytes is null)
+            {
+                if (version == _loadVersion)
+                {
+                    IsLoading = false;
+                    Title = "原图不可用";
+                }
+                return;
+            }
+            if (version != _loadVersion) return;
             original = await Task.Run(() =>
             {
                 using var stream = new MemoryStream(bytes);
                 return new Bitmap(stream);
             });
-            if (version != _loadVersion) return;
-            Show(original, title, ownsImage: true);
+            if (version != _loadVersion)
+            {
+                original.Dispose();
+                original = null;
+                return;
+            }
+            _ownedImage = original;
+            Image = original;
             original = null;
+            IsLoading = false;
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception error)
         {
+            if (version == _loadVersion)
+            {
+                IsLoading = false;
+                Title = $"原图加载失败：{error.Message}";
+            }
             System.Diagnostics.Debug.WriteLine(error);
         }
         finally { original?.Dispose(); }
@@ -63,6 +101,7 @@ public partial class ImagePreviewService : ObservableObject
     public void Close()
     {
         _loadVersion++;
+        IsLoading = false;
         IsOpen = false;
         Image = null;
         Title = string.Empty;

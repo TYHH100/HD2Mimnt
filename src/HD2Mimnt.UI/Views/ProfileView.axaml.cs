@@ -209,7 +209,7 @@ public partial class ProfileView : UserControl
         if (vm.ModelPreview != null) modEntries.Add(new ContextMenuItem("模型预览", vm.PreviewModelCommand, "Package") { CommandParameter = mod });
         if (mod.SourceInfo is { IsHd2Ir: true })
             modEntries.Add(new ContextMenuItem("转换为 HD2CL 角色库…", vm.ConvertModToHd2ClCommand, "Package") { CommandParameter = mod });
-        if (mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false })
+        if (mod.SourceInfo is { IsHd2Ir: true, IsHd2Cl: false, IsIas2: false } && vm.IsIas2ConversionEnabled)
             modEntries.Add(new ContextMenuItem("转换为 IAS 2.0 模型…", vm.ConvertModToIas2Command, "Package") { CommandParameter = mod });
         if (vm.AudioPreview != null) modEntries.Add(new ContextMenuItem("音频预览", vm.PreviewAudioCommand, "Package") { CommandParameter = mod });
         if (vm.Compatibility != null) modEntries.Add(new ContextMenuItem("兼容性检查与修复", vm.CheckModCompatibilityCommand, "Repair") { CommandParameter = mod });

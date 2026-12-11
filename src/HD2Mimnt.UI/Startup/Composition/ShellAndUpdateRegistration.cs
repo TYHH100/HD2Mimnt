@@ -69,6 +69,7 @@ internal static class ShellAndUpdateRegistration
             sp.GetRequiredService<ConfirmationService>(),
             sp.GetRequiredService<ImagePreviewService>(),
             sp.GetRequiredService<NexusModsTestService>(),
+            sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<ManagerMigrationViewModel>(),
             sp.GetRequiredService<BrowseModsViewModel>(),
             sp.GetRequiredService<DirectDownloadViewModel>(),

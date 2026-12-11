@@ -2,6 +2,16 @@
 
 把作者提供的护甲模型包转成标准 HD2MM 模型模组：成品导入管理器库后打 `IAS2` 标签，由 IAS 2.0 前置在游戏内作为装备外观使用。转换使用独立 Worker 进程，扫描与识别留在主程序。
 
+## 实验功能开关
+
+转换尚未完成实机调试，整体挂在「设置 → 实验功能 → IAS 2.0 模型转换」后面（`SettingKeys.Ias2ConversionEnabled`，默认关闭）。关闭时：
+
+- 工具页左侧不出现「IAS 2.0 模型转换」分类（`MoreViewModel` 按 `tools.ias2` 屏蔽）；
+- 模组库与配置页右键不出现「转换为 IAS 2.0 模型…」；
+- 批量「转为 IAS 2.0 模型」按钮与命令都不出现、不执行。
+
+开关保存后立即生效（`SettingsService.SettingChanged`），关闭只隐藏入口，不中断已在进行的转换。CLI 的 `ias2` 命令不受开关限制，便于调试。
+
 ## 两条转换路线
 
 - **配对路线**（`RigPack`）：模组自带 IAS 成品骨骼包（`HD2IndependentRig` / `*.hd2irpack.zip` / `mod_group.json` / `*.isolation.ini`），按隔离路由把原版部件私有化，并生成 F4 自由外观树。工具页与模组右键入口都走这条。
@@ -47,6 +57,7 @@ HD2Mimnt.Cli ias2 export <ID|名称> <输出目录> [--variant 版本] [--name �
 | Application | `Services/Hd2IAS/Ias2ConversionService.cs` | 候选扫描、拉起 Worker、导入成品、配置切换、导出 |
 | Worker | `Worker/Ias2ConversionWorkerTask.cs` | `Ias2Conversion` 任务 |
 | UI | `Ias2ViewModel.cs`、`Ias2VariantSelection.cs`、`Ias2View.axaml` | 工具页、版本选择与转换前置判断 |
+| UI | `SettingsView.axaml`、`SettingsViewModel.cs` | 实验功能开关 `Experimental.Ias2Conversion`（默认关闭） |
 | CLI | `Application/Cli/CliHandlers.Integrations.cs`（`Ias2`） | `ias2` 命令域；Agent 侧需注册 `IIas2Converter` / `IIas2ConversionService` |
 
 ## 易错点
@@ -58,9 +69,11 @@ HD2Mimnt.Cli ias2 export <ID|名称> <输出目录> [--variant 版本] [--name �
 - 导出压缩包的根层直接是 `manifest.json`，不能多包一层同名目录，否则重新导入会被当成合集。
 - `Ias2Source` 同槽位检查按「扫描范围」判定：已按选项切分的目录集合才能放宽合并，不要全局放开，否则真冲突会被静默覆盖。
 - CLI 与 GUI 共用同一服务：Agent 若没有注册 `IIas2Converter` / `IIas2ConversionService`，`ias2` 命令会报 "No service for type …"。
+- 新增 IAS2 入口必须同时检查实验开关：`LibraryViewModel` / `ProfileViewModel` 的 `IsIas2ConversionEnabled` 要并入 `HasIas2Selection`，右键菜单与命令各自兜底；工具页分类由 `MoreViewModel.ApplyUnavailableEntries` 屏蔽。只藏按钮不挡命令，开关关闭后残留入口仍会改写模组库。
 
 ## 验证
 
 - `Ias2OptionPlannerTests`：组件清单三类配色结构、`SubOptions` 清单忽略、差异相同不算配色、选项无差异不算配色、无清单返回 null。
+- 实验开关：`SettingsViewModelTests.ExperimentalCategory_ShouldDefaultOffAndPersistToggle`（默认关闭、保存、重置）、`ToolCategories_UnavailableEntries_ShouldHideAndRestoreWithoutLosingHiddenState`（分类屏蔽与入口自定义叠加）、`EntryCustomizationUiTests.ExperimentalIas2_ShouldHideToolCategoryUntilEnabled`（工具页分类随开关出现/消失）。
 - 真实模组 `FS-23`（7 种配色）经 `ias2 export` 转换通过：不再要求先选颜色；成品清单为根开关 + `外观配色` 互斥组（7 项，缩略图指向 `Material/1/N/icon.png`）；`配套/01`、`配套/03` 各只打包一次，7 个配色目录各自独立；分支 3 个 Unit 的 id 全部落在主补丁的私有 Unit 集合内。游戏内换色与外观仍待实机验收。
 - `[物理重置]Moe TwilightGlint B-08 轻装枪手` 与 `FS-23` 在 HD2CL 侧均只规划单一版本，可作为「不拆版本」的对照。

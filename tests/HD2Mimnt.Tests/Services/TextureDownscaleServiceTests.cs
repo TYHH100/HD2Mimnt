@@ -123,6 +123,32 @@ public sealed class TextureDownscaleServiceTests
         Assert.Equal(new FileInfo(fixture.PatchPath + ".gpu_resources").Length, row.GpuSize);
     }
 
+    [Theory]
+    [InlineData(28, CompressionFormat.Rgba, 4)]
+    [InlineData(98, CompressionFormat.Bc7, 16)]
+    public async Task DownscaleAsync_Target1X1_WritesSinglePixelMip(int dxgiFormat, CompressionFormat compression,
+        int expectedBytes)
+    {
+        using var fixture = new TexturePatchFixture();
+        var pixels = new byte[512 * 512 * 4];
+        Array.Fill(pixels, (byte)137);
+        var item = fixture.Write(512, 512, dxgiFormat, pixels, compression);
+
+        var result = await new TextureDownscaleService().DownscaleAsync(
+            fixture.PatchPath, item, fixture.BackupRoot, targetSize: 1);
+
+        Assert.Equal(1, result.WidthAfter);
+        Assert.Equal(1, result.HeightAfter);
+        Assert.Equal(1, result.MipCount);
+        Assert.Equal(expectedBytes, result.PayloadBytesAfter);
+        var toc = File.ReadAllBytes(fixture.PatchPath);
+        var row = Assert.Single(IasArchive.ReadRows(toc)).Value;
+        var dds = toc.AsSpan((int)row.TocOffset + 0xC0, 148);
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dds[16..]));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dds[12..]));
+        Assert.Equal(1, BinaryPrimitives.ReadInt32LittleEndian(dds[28..]));
+    }
+
     [Fact]
     public async Task DownscaleAsync_AlreadySmall_DoesNotTouchFiles()
     {

@@ -97,6 +97,10 @@ internal static class ModManagementRegistration
             Path.Combine(storageLocations.AppDataPath, "TextureDownscaleBackups"),
             sp.GetRequiredService<IPatchResourceInspector>(),
             sp.GetRequiredService<ITextureDownscaler>()));
+        services.AddSingleton(sp => new TextureThumbnailService(sp.GetRequiredService<IModRepository>(),
+            sp.GetRequiredService<IPatchResourceInspector>()));
+        services.AddSingleton(sp => new TextureBackupService(
+            Path.Combine(storageLocations.AppDataPath, "TextureDownscaleBackups")));
         services.AddSingleton<TextureDownscaleViewModel>();
         services.AddTransient<ModBinarySearchViewModel>();
         services.AddSingleton<ModCompatibilityService>();

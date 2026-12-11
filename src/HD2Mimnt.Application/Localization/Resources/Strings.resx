@@ -69,6 +69,12 @@
   <data name="UI.ClosePreviewEsc" xml:space="preserve">
     <value>Close preview (Esc)</value>
   </data>
+  <data name="UI.LoadingOriginalImage" xml:space="preserve">
+    <value>Loading original image…</value>
+  </data>
+  <data name="UI.LoadingOriginalImageHint" xml:space="preserve">
+    <value>High-resolution images may take a moment.</value>
+  </data>
   <data name="UI.ModDetails" xml:space="preserve">
     <value>Mod details</value>
   </data>
@@ -4267,7 +4273,9 @@ Last checked: {7}</value>
   <data name="Settings.Experimental.Title" xml:space="preserve"><value>Experimental features</value></data>
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>Features here are still under validation. They stay off by default and may change, behave unexpectedly, or be removed in a later version. Enable only if you are willing to test them.</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>Texture downscale tool</value></data>
-  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>Adds "Downscale textures to 2K…" to the mod library context menu. It rewrites textures inside the mod's patch files, replacing high-resolution sources with downscaled copies and rebuilding the mip chain. Mods are backed up before writing and each texture rolls back on failure, but image quality and in-game behaviour still need verification. Off by default.</value></data>
+  <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>Adds "Downscale textures…" to the mod library context menu. It rewrites textures inside the mod's patch files, replacing high-resolution sources with downscaled copies and rebuilding the mip chain. Target sizes range from 1×1 to 4K. Mods are backed up before writing and each texture rolls back on failure, but image quality and in-game behaviour still need verification. Off by default.</value></data>
+  <data name="Settings.Experimental.Ias2" xml:space="preserve"><value>IAS 2.0 model conversion</value></data>
+  <data name="Settings.Experimental.Ias2Help" xml:space="preserve"><value>Adds IAS 2.0 model conversion to the tools page and to the mod library and profile context menus. Conversion builds a standard HD2MM model and imports it automatically, but colour options, skeleton retargeting and in-game behaviour are still being debugged and may produce unusable output. Off by default.</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>Local versions</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>Update this mod from an archive, or switch to a saved version. The current version is shown below in the mod details.</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>Update from archive…</value></data>

@@ -7,10 +7,13 @@ public sealed record ToolCategoryOption(string Id, string Name);
 
 /// <summary>
 /// 工具页左侧分类导航的状态（纯 UI 状态，内容仍由各子 ViewModel 提供）。
-/// 分类可见性由「设置 → 入口自定义」控制，隐藏项只从列表移除，不改变页面与命令。
+/// 分类可见性由「设置 → 入口自定义」与实验功能开关共同控制：隐藏项只从列表移除，不改变页面与命令。
 /// </summary>
 public partial class MoreViewModel : ObservableObject
 {
+    /// <summary>IAS 2.0 模型转换分类 ID；实验功能关闭时由宿主按此 ID 屏蔽。</summary>
+    public const string Ias2CategoryId = "tools.ias2";
+
     /// <summary>全部工具分类，顺序即列表显示顺序；新增分类必须同时补稳定英文 Id，避免隐藏设置失效。</summary>
     public static IReadOnlyList<ToolCategoryOption> AllCategories { get; } = new[]
     {
@@ -24,11 +27,13 @@ public partial class MoreViewModel : ObservableObject
         new ToolCategoryOption("tools.logs", "日志"),
         new ToolCategoryOption("tools.external-tools", "外部工具"),
         new ToolCategoryOption("tools.hd2cl", "HD2CL 角色库"),
-        new ToolCategoryOption("tools.ias2", "IAS 2.0 模型转换"),
+        new ToolCategoryOption(Ias2CategoryId, "IAS 2.0 模型转换"),
         new ToolCategoryOption("tools.dev-tools", "开发工具")
     };
 
     private string[] _categories = AllCategories.Select(category => category.Name).ToArray();
+    private HashSet<string> _hiddenEntries = new(StringComparer.Ordinal);
+    private HashSet<string> _unavailableEntries = new(StringComparer.Ordinal);
 
     /// <summary>当前可见分类；入口自定义保存后整体替换并通知，ListBox 按新列表重绑。</summary>
     public string[] Categories => _categories;
@@ -57,8 +62,23 @@ public partial class MoreViewModel : ObservableObject
     /// </summary>
     public void ApplyHiddenEntries(IReadOnlyCollection<string> hiddenEntryIds)
     {
-        var hidden = new HashSet<string>(hiddenEntryIds, StringComparer.Ordinal);
-        var visible = AllCategories.Where(category => !hidden.Contains(category.Id))
+        _hiddenEntries = new HashSet<string>(hiddenEntryIds, StringComparer.Ordinal);
+        RebuildCategories();
+    }
+
+    /// <summary>
+    /// 屏蔽实验功能关闭时不该出现的分类；与入口自定义叠加，开关打开后恢复用户原先的选择。
+    /// </summary>
+    public void ApplyUnavailableEntries(IReadOnlyCollection<string> unavailableEntryIds)
+    {
+        _unavailableEntries = new HashSet<string>(unavailableEntryIds, StringComparer.Ordinal);
+        RebuildCategories();
+    }
+
+    private void RebuildCategories()
+    {
+        var visible = AllCategories
+            .Where(category => !_hiddenEntries.Contains(category.Id) && !_unavailableEntries.Contains(category.Id))
             .Select(category => category.Name).ToArray();
         if (visible.SequenceEqual(_categories)) return;
 

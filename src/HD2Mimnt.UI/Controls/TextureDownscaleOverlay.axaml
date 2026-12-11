@@ -1,14 +1,15 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:controls="using:HD2Mimnt.UI.Controls"
+             xmlns:avConverters="using:Avalonia.Data.Converters"
              x:Class="HD2Mimnt.UI.Controls.TextureDownscaleOverlay" x:DataType="vm:TextureDownscaleViewModel"
              IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
             CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="24" Padding="18" MaxWidth="900">
-      <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+      <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="3">
-            <TextBlock Text="纹理降采样到 2K" Classes="section-title"/>
+            <TextBlock Text="纹理降采样" Classes="section-title"/>
             <TextBlock Text="{Binding Title}" Classes="muted" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
           <Button Grid.Column="1" Classes="icon-button" Command="{Binding CloseOverlayCommand}" ToolTip.Tip="关闭">
@@ -21,7 +22,9 @@
                      TextWrapping="Wrap" Classes="muted"/>
           <WrapPanel Orientation="Horizontal">
             <TextBlock Text="目标尺寸：" VerticalAlignment="Center" Margin="0,0,6,0"/>
-            <ComboBox ItemsSource="{Binding TargetSizes}" SelectedItem="{Binding SelectedTargetSize}" Width="100" IsEnabled="{Binding CanEdit}"/>
+            <ComboBox ItemsSource="{Binding TargetSizes}" SelectedValue="{Binding SelectedTargetSize}"
+                      SelectedValueBinding="{Binding Size}" DisplayMemberBinding="{Binding Label}"
+                      Width="170" IsEnabled="{Binding CanEdit}"/>
             <Button Content="全选可压缩" Command="{Binding SelectAllCommand}" IsEnabled="{Binding CanEdit}" Margin="12,0,6,0"/>
             <Button Content="清除选择" Command="{Binding SelectNoneCommand}" IsEnabled="{Binding CanEdit}" Margin="0,0,6,0"/>
             <Button Content="执行降采样" Command="{Binding DownscaleCommand}" Classes="accent" IsEnabled="{Binding CanDownscale}"/>
@@ -38,9 +41,22 @@
         <ListBox Grid.Row="2" ItemsSource="{Binding Textures}" IsEnabled="{Binding CanEdit}" MinHeight="180">
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:TextureDownscaleRow">
-              <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10" Margin="2,4">
+              <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="10" Margin="2,4">
                 <CheckBox Grid.Column="0" IsChecked="{Binding IsSelected}" IsEnabled="{Binding CanDownscale}" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" Spacing="2">
+                <Button Grid.Column="1" Width="72" Height="54" Padding="0" Cursor="Hand"
+                        Background="{DynamicResource Surface3Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1" CornerRadius="4" ClipToBounds="True" ToolTip.Tip="点击查看原图"
+                        Command="{Binding $parent[ListBox].((vm:TextureDownscaleViewModel)DataContext).ViewOriginalCommand}"
+                        CommandParameter="{Binding}">
+                  <Panel>
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
+                           IsVisible="{Binding Thumbnail, Converter={x:Static avConverters:ObjectConverters.IsNotNull}}"/>
+                    <controls:UtilityIcon Kind="Logs" Width="22" Height="22" Opacity="0.4"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsVisible="{Binding Thumbnail, Converter={x:Static avConverters:ObjectConverters.IsNull}}"/>
+                  </Panel>
+                </Button>
+                <StackPanel Grid.Column="2" Spacing="2">
                   <TextBlock Text="{Binding SizeText}" FontWeight="SemiBold"/>
                   <StackPanel Orientation="Horizontal" Spacing="10">
                     <TextBlock Text="{Binding IdText}" Classes="muted"/>
@@ -60,6 +76,19 @@
 
         <TextBlock Grid.Row="3" Text="提示：仅支持 2D 单阵列纹理；分辨率本身不超过目标的纹理会自动跳过。改写仅作用于当前模组文件，不影响已部署的 Profile。"
                    TextWrapping="Wrap" Classes="muted"/>
+
+        <Border Grid.Row="4" Background="{DynamicResource Surface3Brush}" BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="1" CornerRadius="6" Padding="10"
+                IsVisible="{Binding BackupInfo, Converter={x:Static avConverters:ObjectConverters.IsNotNull}}">
+          <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <StackPanel Grid.Column="0" Spacing="2" VerticalAlignment="Center">
+              <TextBlock Text="纹理降采样备份" FontWeight="SemiBold"/>
+              <TextBlock Classes="muted" TextWrapping="Wrap" Text="{Binding BackupSummaryText}"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="打开目录" Command="{Binding OpenBackupFolderCommand}" VerticalAlignment="Center"/>
+            <Button Grid.Column="2" Content="清理备份" Command="{Binding CleanBackupsCommand}" Classes="accent" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
       </Grid>
     </Border>
   </Border>

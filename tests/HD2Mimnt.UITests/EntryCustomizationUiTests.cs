@@ -131,9 +131,29 @@ public sealed partial class FluentAvaloniaUiTests
 
             await vm.ResetCommand.ExecuteAsync(null); Layout();
             Assert.Contains("日志", tools.Items.Cast<string>());
-            Assert.Equal(MoreViewModel.AllCategories.Count, tools.ItemCount);
+            // IAS 2.0 模型转换默认是实验功能，未开启时不应出现在工具页。
+            var available = MoreViewModel.AllCategories.Count(category => category.Id != MoreViewModel.Ias2CategoryId);
+            Assert.Equal(available, tools.ItemCount);
             Assert.Equal("插件", tools.SelectedItem);
         }
         finally { window.DataContext = null; window.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task ExperimentalIas2_ShouldHideToolCategoryUntilEnabled()
+    {
+        await using var scope = await UiScope.CreateAsync();
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync();
+
+        // 默认关闭：工具页不出现 IAS 2.0 分类。
+        Assert.DoesNotContain("IAS 2.0 模型转换", main.MoreViewModel.Categories);
+
+        var settings = scope.Services.GetRequiredService<SettingsService>();
+        await settings.SetSettingAsync(SettingKeys.Ias2ConversionEnabled, true);
+        Assert.Contains("IAS 2.0 模型转换", main.MoreViewModel.Categories);
+
+        await settings.SetSettingAsync(SettingKeys.Ias2ConversionEnabled, false);
+        Assert.DoesNotContain("IAS 2.0 模型转换", main.MoreViewModel.Categories);
     }
 }
