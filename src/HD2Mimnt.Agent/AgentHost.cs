@@ -328,9 +328,6 @@ internal static class AgentHost
             taskService.RegisterProcessWorker("Cleanup");
             taskService.RegisterProcessWorker("HellForgeSync");
             taskService.RegisterProcessWorker("Import");
-            taskService.RegisterProcessWorker("Hd2ClConversion");
-            taskService.RegisterProcessWorker("MmdAdaptation");
-            taskService.RegisterProcessWorker("Ias2Conversion");
             return taskService;
         });
 
@@ -404,27 +401,6 @@ internal static class AgentHost
         services.AddSingleton<LocalizationService>();
         services.AddSingleton<ILocalizationService>(sp => sp.GetRequiredService<LocalizationService>());
         services.AddSingleton<OptionTranslationService>();
-
-        // IAS 2.0 模型转换 / HD2CL / MMD 转换。
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2Converter,
-            HD2Mimnt.Infrastructure.ModelConversion.Ias2.Ias2Converter>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2ConversionService>(sp =>
-            new Ias2ConversionService(sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IIas2Converter>(),
-                sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
-                sp.GetRequiredService<TaskService>(),
-                sp.GetRequiredService<IHd2ClVariantPlanner>()));
-        services.AddSingleton<IHd2ClConversionService>(sp =>
-            new Hd2ClConversionService(sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
-                sp.GetRequiredService<TaskService>(),
-                sp.GetRequiredService<IHd2ClArtifactBuilder>(),
-                sp.GetRequiredService<IHd2ClVariantPlanner>(),
-                sp.GetRequiredService<IArchiveWriter>()));
-        services.AddSingleton<IMmdAdaptationService>(sp =>
-            new MmdAdaptationService(sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<TaskService>(),
-                sp.GetRequiredService<IArchiveWriter>()));
 
         // 应用自更新。
         services.AddKeyedSingleton<HttpClient>("app-update", (_, _) => new HttpClient());

@@ -230,21 +230,15 @@ public sealed class SettingsViewModelTests : IDisposable
         // 实验功能默认关闭，界面入口不应在首次启动时出现。
         Assert.False(vm.TextureDownscaleEnabled);
         Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
-        Assert.False(vm.Ias2ConversionEnabled);
-        Assert.False(_settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false));
 
         vm.TextureDownscaleEnabled = true;
-        vm.Ias2ConversionEnabled = true;
         await vm.SaveCommand.ExecuteAsync(null);
         Assert.True(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
-        Assert.True(_settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false));
 
         await vm.ResetCommand.ExecuteAsync(null);
         Assert.False(vm.TextureDownscaleEnabled);
-        Assert.False(vm.Ias2ConversionEnabled);
         // 重置后回到默认值：开关关闭，入口不再出现。
         Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
-        Assert.False(_settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false));
         // 重置只清实验分类，不牵动其它设置。
         Assert.True(vm.IsExperimentalCategoryVisible);
     }
@@ -410,24 +404,6 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Empty(more.Categories);
         Assert.False(more.HasVisibleCategories);
         Assert.Equal(string.Empty, more.SelectedCategory);
-    }
-
-    [Fact]
-    public void ToolCategories_UnavailableEntries_ShouldHideAndRestoreWithoutLosingHiddenState()
-    {
-        var more = new MoreViewModel { SelectedCategory = "IAS 2.0 模型转换" };
-        more.ApplyHiddenEntries(new[] { "tools.logs" });
-        more.ApplyUnavailableEntries(new[] { MoreViewModel.Ias2CategoryId });
-
-        // 实验开关关闭：IAS 2.0 分类消失，当前选中退回第一个可见分类，入口自定义的隐藏项仍生效。
-        Assert.DoesNotContain("IAS 2.0 模型转换", more.Categories);
-        Assert.DoesNotContain("日志", more.Categories);
-        Assert.Equal("直链下载", more.SelectedCategory);
-
-        // 开关打开：恢复分类，但不恢复用户主动隐藏的「日志」。
-        more.ApplyUnavailableEntries(Array.Empty<string>());
-        Assert.Contains("IAS 2.0 模型转换", more.Categories);
-        Assert.DoesNotContain("日志", more.Categories);
     }
 
     [Fact]

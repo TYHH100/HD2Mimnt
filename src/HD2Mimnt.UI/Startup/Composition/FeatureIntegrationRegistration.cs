@@ -33,32 +33,6 @@ internal static class FeatureIntegrationRegistration
 {
     public static void AddFeatureIntegrations(this IServiceCollection services, AppComposition composition)
     {
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2Converter,
-            HD2Mimnt.Infrastructure.ModelConversion.Ias2.Ias2Converter>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IIas2ConversionService>(sp =>
-            new Ias2ConversionService(sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IIas2Converter>(),
-                sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
-                sp.GetRequiredService<TaskService>(),
-                sp.GetRequiredService<IHd2ClVariantPlanner>()));
-        services.AddTransient<Ias2ViewModel>();
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IHd2ClConversionService>(sp =>
-            new Hd2ClConversionService(sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<SettingsService>(),
-                sp.GetRequiredService<TaskService>(),
-                sp.GetRequiredService<IHd2ClArtifactBuilder>(),
-                sp.GetRequiredService<IHd2ClVariantPlanner>(),
-                sp.GetRequiredService<IArchiveWriter>()));
-        services.AddSingleton<HD2Mimnt.Core.Hd2IAS.IMmdAdaptationService>(sp =>
-            new MmdAdaptationService(sp.GetRequiredService<ModService>(),
-                sp.GetRequiredService<ProfileService>(), sp.GetRequiredService<TaskService>(),
-                sp.GetRequiredService<IArchiveWriter>()));
-        services.AddTransient<Hd2ClViewModel>();
-        services.AddTransient(sp => new MmdAdaptationViewModel(
-            sp.GetRequiredService<HD2Mimnt.Core.Hd2IAS.IMmdAdaptationService>(),
-            sp.GetRequiredService<NotificationService>(),
-            sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<IHd2ClMmdSourceInfoPrompt>()));
         services.AddTransient<HellForgeViewModel>();
         services.AddTransient(sp => new NotificationPanelViewModel(
             sp.GetRequiredService<NotificationService>()));

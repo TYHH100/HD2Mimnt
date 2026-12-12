@@ -19,8 +19,6 @@ public static class PortRegistration
         services.AddSingleton<IPasswordArchiveExtractor, SharpCompressArchiveExtractor>();
         services.AddSingleton<IArchiveWriter, SevenZipArchiveWriterAdapter>();
         services.AddSingleton<ILuaExtractor, LuaExtractorAdapter>();
-        services.AddSingleton<IHd2ClArtifactBuilder, Hd2ClArtifactBuilderAdapter>();
-        services.AddSingleton<IHd2ClVariantPlanner, Hd2ClVariantPlannerAdapter>();
         services.AddSingleton<IPatchResourceInspector, PatchResourceInspectorAdapter>();
         services.AddSingleton<ITextureDownscaler, TextureDownscalerAdapter>();
         services.AddSingleton<ISoundFixBackupStore, SoundFixBackupStoreAdapter>();

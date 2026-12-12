@@ -51,9 +51,6 @@ internal static class TaskDeploymentAndSettingsRegistration
             taskService.RegisterProcessWorker("Cleanup");
             taskService.RegisterProcessWorker("HellForgeSync");
             taskService.RegisterProcessWorker("Import");
-            taskService.RegisterProcessWorker("Hd2ClConversion");
-            taskService.RegisterProcessWorker("MmdAdaptation");
-            taskService.RegisterProcessWorker("Ias2Conversion");
             return taskService;
         });
         services.AddSingleton<PlatformDownloadTaskRunner>();

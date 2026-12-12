@@ -15,7 +15,6 @@ MCP 使用同一套命令目录与安全守卫：破坏性工具必须经 elicit
    - `game launch` — 启动游戏
    - `game scheduling set|apply|restore` — 修改并应用游戏进程 CPU 调度（可能影响正在运行的游戏）
    - `hellforge profile create|select` / `hellforge session` / `hellforge mods` / `hellforge settings` / `hellforge sync` — HellForge 侧写操作
-   - `hd2cl convert` / `ias2 convert` / `mmd convert` / `mmd export` — Worker 编译转换（改动库内容；`ias2 convert` 还会在当前配置禁用源模组）
    - `plugin install|enable|disable|uninstall` / `plugin grant|revoke` / `plugin exec` — 插件管理（exec 可执行任意插件命令）
    - `browse download` / `download direct` — 网络下载
    - `account nexus|ayaka` — 写凭据

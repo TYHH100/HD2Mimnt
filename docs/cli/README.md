@@ -142,19 +142,6 @@ HD2Mimnt.Cli schema --json
 - `hellforge session start|stop` ✱、`hellforge mods list|add|remove|switch|order` ✱、`hellforge settings get|set` ✱、`hellforge logs`。
 - `hellforge sync <配置> [--order top|bottom] [--remove]` ✱ — Worker 任务同步。
 
-### HD2CL 角色库 / MMD
-
-- `hd2cl candidates` / `hd2cl variants <ID|名称>` / `hd2cl convert <ID|名称> --variant 变体名 | --folders 列表` ✱ / `hd2cl export <ID|名称> <目录>`。
-- `mmd inspect|convert|export`（convert/export ✱）。
-
-### IAS 2.0 模型转换
-
-- `ias2 candidates` — 列出可转换的模型包与输入分类（普通替换 / 需配套骨骼包 / 已是成品）。
-- `ias2 inspect <ID|名称>` — 识别单个模组的转换路线与补丁组数量。
-- `ias2 variants <ID|名称>` — 合集模组的可转换版本；CLI 没有版本浮窗，多版本必须用 `--variant` 或 `--folders` 指定。
-- `ias2 convert <ID|名称> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包] [--folders 目录列表]` ✱ — Worker 编译并导入模组库，存在活动配置时自动加入并禁用源模组。配色模组一次转换出成品内的互斥配色选项，不需要先选颜色。
-- `ias2 export <ID|名称> <输出目录> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包]` — 只导出压缩包，不修改模组库与配置。两种形态都不入库、不改配置。
-
 ### 插件
 
 - `plugin list` / `plugin permissions <id>` / `plugin commands <id>` / `plugin history <id>`。

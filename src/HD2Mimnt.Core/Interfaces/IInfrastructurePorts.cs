@@ -80,32 +80,6 @@ public interface IArchiveWriter
         ModArchiveCompression compression, CancellationToken token, string format = "7z");
 }
 
-/// <summary>HD2CL（角色库）成品构建：扫描模组、编译私有模型、打包归档。</summary>
-public interface IHd2ClArtifactBuilder
-{
-    Task<Hd2ClArtifactResult> BuildAsync(Hd2ClArtifactRequest request,
-        IProgress<Hd2ClBuildProgress>? progress, CancellationToken token);
-
-    /// <summary>列出可作为转换输入的组件目录（相对模组根）。</summary>
-    IEnumerable<string> ComponentFolders(string root);
-
-    bool IsCompanionFile(string name);
-
-    bool IsPatchFile(string name);
-}
-
-/// <summary>合集模组的版本拆分：按资源编号把组件归入各版本。</summary>
-public interface IHd2ClVariantPlanner
-{
-    IReadOnlyList<Hd2ClVariantPlan> Plan(string modPath);
-
-    /// <summary>
-    /// 按互斥外观选项再拆分：同一装备归档出现在多个子目录时，这些目录是「二选一」的分支，
-    /// 每个分支各成一个版本。默认与 <see cref="Plan"/> 相同，供不支持选项的调用方沿用。
-    /// </summary>
-    IReadOnlyList<Hd2ClVariantPlan> PlanExclusive(string modPath) => Plan(modPath);
-}
-
 /// <summary>补丁资源预览检查：只读扫描模组目录内的补丁与纹理清单，不修改任何文件。</summary>
 public interface IPatchResourceInspector
 {

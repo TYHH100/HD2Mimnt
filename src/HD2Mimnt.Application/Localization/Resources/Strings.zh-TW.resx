@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -578,126 +578,6 @@
   </data>
   <data name="UI.ExternalTools" xml:space="preserve">
     <value>外部工具</value>
-  </data>
-  <data name="UI.Ias2Title" xml:space="preserve">
-    <value>IAS 2.0 模型轉換</value>
-  </data>
-  <data name="UI.Ias2Description" xml:space="preserve">
-    <value>把一般護甲替換編譯成標準 HD2MM 模型：自動產生私有 Unit、F4 入口與原版裝備相依，成品匯入後自動標記 IAS 2.0。</value>
-  </data>
-  <data name="UI.Ias2Refresh" xml:space="preserve">
-    <value>重新整理可轉換模型</value>
-  </data>
-  <data name="UI.Ias2Convert" xml:space="preserve">
-    <value>轉換</value>
-  </data>
-  <data name="UI.Ias2Export" xml:space="preserve">
-    <value>匯出壓縮包…</value>
-  </data>
-  <data name="UI.Ias2ExportPickTitle" xml:space="preserve">
-    <value>選擇匯出目錄</value>
-  </data>
-  <data name="UI.Ias2PickRigPack" xml:space="preserve">
-    <value>選擇骨骼包…</value>
-  </data>
-  <data name="UI.Ias2RigPackPickTitle" xml:space="preserve">
-    <value>選擇 IAS 成品骨骼包（.hd2irpack.zip）</value>
-  </data>
-  <data name="UI.Ias2Loading" xml:space="preserve">
-    <value>正在掃描模型…</value>
-  </data>
-  <data name="UI.Hd2ClTitle" xml:space="preserve">
-    <value>HD2CL 角色庫</value>
-  </data>
-  <data name="UI.Hd2ClDescription" xml:space="preserve">
-    <value>把 HD2IAS 模型轉換為獨立的 HD2CL 角色庫模組，自動匯入模組庫並加入目前設定，同時在目前設定中停用來源 IAS 模組（檔案保留）。</value>
-  </data>
-  <data name="UI.Hd2ClRefresh" xml:space="preserve">
-    <value>重新整理可轉換模組</value>
-  </data>
-  <data name="UI.Hd2ClConvert" xml:space="preserve">
-    <value>轉換為 HD2CL</value>
-  </data>
-  <data name="UI.Hd2ClExport" xml:space="preserve">
-    <value>匯出壓縮包…</value>
-  </data>
-  <data name="UI.Hd2ClExportPickTitle" xml:space="preserve">
-    <value>選擇匯出目錄</value>
-  </data>
-  <data name="UI.Hd2ClExportHint" xml:space="preserve">
-    <value>匯出只把成品打成 .7z 放到所選目錄，不匯入模組庫，也不修改目前設定。</value>
-  </data>
-  <data name="UI.Hd2ClLoading" xml:space="preserve">
-    <value>正在掃描 HD2IAS 模組…</value>
-  </data>
-  <data name="UI.Hd2ClTabModel" xml:space="preserve">
-    <value>角色模型</value>
-  </data>
-  <data name="UI.Hd2ClTabMmd" xml:space="preserve">
-    <value>MMD 資源包</value>
-  </data>
-  <data name="UI.Hd2ClMmdTitle" xml:space="preserve">
-    <value>MMD 資源包適配</value>
-  </data>
-  <data name="UI.Hd2ClMmdDescription" xml:space="preserve">
-    <value>將原始動作資源整理為可安裝的獨立播放包。獨立播放，不取代遊戲原有表情動作。</value>
-  </data>
-  <data name="UI.Hd2ClMmdSourceLabel" xml:space="preserve">
-    <value>MMD 原始資源包 / 目錄</value>
-  </data>
-  <data name="UI.Hd2ClMmdPickFile" xml:space="preserve">
-    <value>選擇檔案…</value>
-  </data>
-  <data name="UI.Hd2ClMmdPickFolder" xml:space="preserve">
-    <value>選擇目錄…</value>
-  </data>
-  <data name="UI.Hd2ClMmdOptionLabel" xml:space="preserve">
-    <value>原包動作選項</value>
-  </data>
-  <data name="UI.Hd2ClMmdSourceInfo" xml:space="preserve">
-    <value>補充來源資訊…</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleLabel" xml:space="preserve">
-    <value>待機播放方式</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleLoop" xml:space="preserve">
-    <value>持續姿勢（循環播放）</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleOnce" xml:space="preserve">
-    <value>完整演出（播放一次）</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleHint" xml:space="preserve">
-    <value>用於自動待機。檢查時沿用原包方式，舊包預設持續姿勢。</value>
-  </data>
-  <data name="UI.Hd2ClMmdCheck" xml:space="preserve">
-    <value>檢查內容</value>
-  </data>
-  <data name="UI.Hd2ClMmdConvert" xml:space="preserve">
-    <value>開始轉換</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoTitle" xml:space="preserve">
-    <value>MMD 來源資訊</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoHint" xml:space="preserve">
-    <value>僅在原包缺少清單時使用；已有清單保留原資訊。</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoName" xml:space="preserve">
-    <value>曲包名稱</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoKey" xml:space="preserve">
-    <value>更新識別（選填）</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoAuthor" xml:space="preserve">
-    <value>作者</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoIcon" xml:space="preserve">
-    <value>原圖示路徑</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoDescription" xml:space="preserve">
-    <value>說明</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoSave" xml:space="preserve">
-    <value>儲存來源資訊</value>
   </data>
   <data name="UI.RegisterLocalExecutablesToOpenModResources" xml:space="preserve">
     <value>登記本地可執行檔案，用于打開模組資源。</value>
@@ -4274,8 +4154,6 @@
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>這裡的功能仍在驗證中，預設關閉。它們可能隨時調整、表現異常或在後續版本中移除，請僅在願意承擔測試風險時開啟。</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>紋理降取樣工具</value></data>
   <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>在模組庫右鍵選單中增加「紋理降取樣…」。它會改寫模組 patch 包內的紋理，把高解析度貼圖替換為降取樣副本並重建 mip 鏈，目標尺寸可選 1×1 至 4K。改寫前會備份模組，單張失敗會回滾，但畫質與實際遊戲內表現仍需驗證。預設關閉。</value></data>
-  <data name="Settings.Experimental.Ias2" xml:space="preserve"><value>IAS 2.0 模型轉換</value></data>
-  <data name="Settings.Experimental.Ias2Help" xml:space="preserve"><value>在工具頁與模組庫、設定檔頁右鍵中提供「IAS 2.0 模型轉換」入口。轉換會產生標準 HD2MM 模型並自動入庫，但配色分支、骨骼重定向與遊戲內表現仍在除錯，可能產出不可用成品。預設關閉。</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>本機版本</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>可從壓縮包更新此模組，或切換已保留的版本。目前版本見下方模組資訊。</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>使用壓縮包更新…</value></data>

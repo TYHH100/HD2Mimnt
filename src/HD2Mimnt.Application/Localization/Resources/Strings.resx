@@ -1,4 +1,4 @@
-﻿<?xml version='1.0' encoding='utf-8'?>
+<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -578,126 +578,6 @@ This will delete the records, remove their profile references, and clean their t
   </data>
   <data name="UI.ExternalTools" xml:space="preserve">
     <value>External tools</value>
-  </data>
-  <data name="UI.Ias2Title" xml:space="preserve">
-    <value>IAS 2.0 model conversion</value>
-  </data>
-  <data name="UI.Ias2Description" xml:space="preserve">
-    <value>Compile an ordinary armor replacement into a standard HD2MM model: private Units, an F4 entry and native equipment dependencies are generated automatically, and the imported product is tagged IAS 2.0.</value>
-  </data>
-  <data name="UI.Ias2Refresh" xml:space="preserve">
-    <value>Refresh models</value>
-  </data>
-  <data name="UI.Ias2Convert" xml:space="preserve">
-    <value>Convert</value>
-  </data>
-  <data name="UI.Ias2Export" xml:space="preserve">
-    <value>Export ZIP…</value>
-  </data>
-  <data name="UI.Ias2ExportPickTitle" xml:space="preserve">
-    <value>Choose export folder</value>
-  </data>
-  <data name="UI.Ias2PickRigPack" xml:space="preserve">
-    <value>Select rig pack…</value>
-  </data>
-  <data name="UI.Ias2RigPackPickTitle" xml:space="preserve">
-    <value>Choose IAS rig pack (.hd2irpack.zip)</value>
-  </data>
-  <data name="UI.Ias2Loading" xml:space="preserve">
-    <value>Scanning models…</value>
-  </data>
-  <data name="UI.Hd2ClTitle" xml:space="preserve">
-    <value>HD2CL character library</value>
-  </data>
-  <data name="UI.Hd2ClDescription" xml:space="preserve">
-    <value>Convert an HD2IAS model into a standalone HD2CL character library mod, import it, add it to the current profile, and disable the source IAS mod in that profile.</value>
-  </data>
-  <data name="UI.Hd2ClRefresh" xml:space="preserve">
-    <value>Refresh candidates</value>
-  </data>
-  <data name="UI.Hd2ClConvert" xml:space="preserve">
-    <value>Convert to HD2CL</value>
-  </data>
-  <data name="UI.Hd2ClExport" xml:space="preserve">
-    <value>Export .7z…</value>
-  </data>
-  <data name="UI.Hd2ClExportPickTitle" xml:space="preserve">
-    <value>Choose export folder</value>
-  </data>
-  <data name="UI.Hd2ClExportHint" xml:space="preserve">
-    <value>Export only packs the result into a .7z in the chosen folder; it does not import the mod or change the current profile.</value>
-  </data>
-  <data name="UI.Hd2ClLoading" xml:space="preserve">
-    <value>Scanning HD2IAS mods…</value>
-  </data>
-  <data name="UI.Hd2ClTabModel" xml:space="preserve">
-    <value>Character models</value>
-  </data>
-  <data name="UI.Hd2ClTabMmd" xml:space="preserve">
-    <value>MMD packs</value>
-  </data>
-  <data name="UI.Hd2ClMmdTitle" xml:space="preserve">
-    <value>MMD pack adaptation</value>
-  </data>
-  <data name="UI.Hd2ClMmdDescription" xml:space="preserve">
-    <value>Turn raw MMD motion resources into an installable standalone playback pack. It plays independently and does not replace the game's original emote actions.</value>
-  </data>
-  <data name="UI.Hd2ClMmdSourceLabel" xml:space="preserve">
-    <value>MMD source pack / folder</value>
-  </data>
-  <data name="UI.Hd2ClMmdPickFile" xml:space="preserve">
-    <value>Choose file…</value>
-  </data>
-  <data name="UI.Hd2ClMmdPickFolder" xml:space="preserve">
-    <value>Choose folder…</value>
-  </data>
-  <data name="UI.Hd2ClMmdOptionLabel" xml:space="preserve">
-    <value>Source motion option</value>
-  </data>
-  <data name="UI.Hd2ClMmdSourceInfo" xml:space="preserve">
-    <value>Source info…</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleLabel" xml:space="preserve">
-    <value>Idle playback</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleLoop" xml:space="preserve">
-    <value>Hold pose (loop)</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleOnce" xml:space="preserve">
-    <value>Full performance (play once)</value>
-  </data>
-  <data name="UI.Hd2ClMmdIdleHint" xml:space="preserve">
-    <value>Used for automatic idle. Checking keeps the source pack's mode; older packs default to hold pose.</value>
-  </data>
-  <data name="UI.Hd2ClMmdCheck" xml:space="preserve">
-    <value>Check content</value>
-  </data>
-  <data name="UI.Hd2ClMmdConvert" xml:space="preserve">
-    <value>Start conversion</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoTitle" xml:space="preserve">
-    <value>MMD source info</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoHint" xml:space="preserve">
-    <value>Only used when the source pack has no manifest; existing manifests keep their own info.</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoName" xml:space="preserve">
-    <value>Pack name</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoKey" xml:space="preserve">
-    <value>Update key (optional)</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoAuthor" xml:space="preserve">
-    <value>Author</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoIcon" xml:space="preserve">
-    <value>Source icon</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoDescription" xml:space="preserve">
-    <value>Description</value>
-  </data>
-  <data name="UI.Hd2ClMmdInfoSave" xml:space="preserve">
-    <value>Save source info</value>
   </data>
   <data name="UI.RegisterLocalExecutablesToOpenModResources" xml:space="preserve">
     <value>Register local executables to open mod resources.</value>
@@ -4274,8 +4154,6 @@ Last checked: {7}</value>
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>Features here are still under validation. They stay off by default and may change, behave unexpectedly, or be removed in a later version. Enable only if you are willing to test them.</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>Texture downscale tool</value></data>
   <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>Adds "Downscale textures…" to the mod library context menu. It rewrites textures inside the mod's patch files, replacing high-resolution sources with downscaled copies and rebuilding the mip chain. Target sizes range from 1×1 to 4K. Mods are backed up before writing and each texture rolls back on failure, but image quality and in-game behaviour still need verification. Off by default.</value></data>
-  <data name="Settings.Experimental.Ias2" xml:space="preserve"><value>IAS 2.0 model conversion</value></data>
-  <data name="Settings.Experimental.Ias2Help" xml:space="preserve"><value>Adds IAS 2.0 model conversion to the tools page and to the mod library and profile context menus. Conversion builds a standard HD2MM model and imports it automatically, but colour options, skeleton retargeting and in-game behaviour are still being debugged and may produce unusable output. Off by default.</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>Local versions</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>Update this mod from an archive, or switch to a saved version. The current version is shown below in the mod details.</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>Update from archive…</value></data>

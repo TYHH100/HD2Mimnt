@@ -122,21 +122,6 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("hellforge logs", "hellforge logs", "查看 HellForge 会话日志。"), CliHandlers.HellForge.LogsAsync);
         Add(new CliCommandDescriptor("hellforge sync", "hellforge sync <配置> [--order top|bottom] [--remove]", "把配置同步到 HellForge（Worker 任务）。", RequiresYes: true), CliHandlers.HellForge.SyncAsync);
 
-        Add(new CliCommandDescriptor("hd2cl candidates", "hd2cl candidates", "列出可转换的 IAS 模组。"), CliHandlers.Hd2Cl.CandidatesAsync);
-        Add(new CliCommandDescriptor("hd2cl variants", "hd2cl variants <ID|名称>", "列出模组的可用转换变体。"), CliHandlers.Hd2Cl.VariantsAsync);
-        Add(new CliCommandDescriptor("hd2cl convert", "hd2cl convert <ID|名称> --variant 变体名 | --folders 列表", "转换为 HD2CL 角色库（Worker 编译）。", RequiresYes: true), CliHandlers.Hd2Cl.ConvertAsync);
-        Add(new CliCommandDescriptor("hd2cl export", "hd2cl export <ID|名称> <输出目录>", "导出角色库压缩包。"), CliHandlers.Hd2Cl.ExportAsync);
-        Add(new CliCommandDescriptor("mmd inspect", "mmd inspect <资源包路径> [--source 选项]", "检视 MMD 资源包。"), CliHandlers.Mmd.InspectAsync);
-        Add(new CliCommandDescriptor("mmd convert", "mmd convert <资源包路径> [--source 选项]", "MMD 资源适配（Worker 执行）。", RequiresYes: true), CliHandlers.Mmd.ConvertAsync);
-        Add(new CliCommandDescriptor("mmd export", "mmd export <资源包路径> <输出目录>", "导出 MMD 适配包。", RequiresYes: true), CliHandlers.Mmd.ExportAsync);
-
-        // ias2：IAS 2.0 模型转换。配色模组会一次转换出成品内的互斥配色选项，不需要先选颜色。
-        Add(new CliCommandDescriptor("ias2 candidates", "ias2 candidates", "列出可转换为 IAS 2.0 的模型包及输入分类。"), CliHandlers.Ias2.CandidatesAsync);
-        Add(new CliCommandDescriptor("ias2 inspect", "ias2 inspect <ID|名称>", "识别单个模组的 IAS 2.0 转换路线。"), CliHandlers.Ias2.InspectAsync);
-        Add(new CliCommandDescriptor("ias2 variants", "ias2 variants <ID|名称>", "列出合集模组的可转换版本。"), CliHandlers.Ias2.VariantsAsync);
-        Add(new CliCommandDescriptor("ias2 convert", "ias2 convert <ID|名称> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包] [--folders 目录列表]", "转换为 IAS 2.0 模型并导入模组库（Worker 编译）。", RequiresYes: true), CliHandlers.Ias2.ConvertAsync);
-        Add(new CliCommandDescriptor("ias2 export", "ias2 export <ID|名称> <输出目录> [--variant 版本] [--name 成品名] [--rig-pack 骨骼包]", "导出 IAS 2.0 模型压缩包，不修改模组库与配置。"), CliHandlers.Ias2.ExportAsync);
-
         Add(new CliCommandDescriptor("plugin list", "plugin list", "列出已安装插件。"), CliHandlers.Plugins.ListAsync);
         Add(new CliCommandDescriptor("plugin install", "plugin install <插件包路径>", "安装插件。", RequiresYes: true), CliHandlers.Plugins.InstallAsync);
         Add(new CliCommandDescriptor("plugin enable", "plugin enable <插件ID>", "启用插件。", RequiresYes: true), CliHandlers.Plugins.EnableAsync);

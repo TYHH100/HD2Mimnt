@@ -46,28 +46,6 @@ public sealed class SevenZipArchiveWriterAdapter : IArchiveWriter
         => SevenZipArchiveWriter.CreateFromDirectoryAsync(archivePath, directory, compression, token, format);
 }
 
-/// <summary><see cref="Hd2ClArtifactBuilder"/> 的端口适配器。</summary>
-public sealed class Hd2ClArtifactBuilderAdapter : IHd2ClArtifactBuilder
-{
-    public Task<Hd2ClArtifactResult> BuildAsync(Hd2ClArtifactRequest request,
-        IProgress<Hd2ClBuildProgress>? progress, CancellationToken token)
-        => Hd2ClArtifactBuilder.BuildAsync(request, progress, token);
-
-    public IEnumerable<string> ComponentFolders(string root) => Hd2ClArtifactBuilder.ComponentFolders(root);
-
-    public bool IsCompanionFile(string name) => Hd2ClArtifactBuilder.IsCompanionFile(name);
-
-    public bool IsPatchFile(string name) => Hd2ClArtifactBuilder.IsPatchFile(name);
-}
-
-/// <summary><see cref="Hd2ClVariantPlanner"/> 的端口适配器。</summary>
-public sealed class Hd2ClVariantPlannerAdapter : IHd2ClVariantPlanner
-{
-    public IReadOnlyList<Hd2ClVariantPlan> Plan(string modPath) => Hd2ClVariantPlanner.Plan(modPath);
-
-    public IReadOnlyList<Hd2ClVariantPlan> PlanExclusive(string modPath) => Hd2ClVariantPlanner.PlanExclusive(modPath);
-}
-
 /// <summary><see cref="PatchResourceInspectionService"/> 的端口适配器。</summary>
 public sealed class PatchResourceInspectorAdapter : IPatchResourceInspector
 {

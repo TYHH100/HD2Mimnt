@@ -39,9 +39,6 @@ public static class WorkerFactory
             "Cleanup" => new CleanupWorkerTask(services.GetRequiredService<DeploymentService>()),
             "HellForgeSync" => new HellForgeSyncWorkerTask(services.GetRequiredService<HellForgeModSyncService>()),
             "Import" => new ImportWorkerTask(services.GetRequiredService<ModService>()),
-            "Hd2ClConversion" => new Hd2ClConversionWorkerTask(),
-            "MmdAdaptation" => new MmdAdaptationWorkerTask(),
-            "Ias2Conversion" => new Ias2ConversionWorkerTask(),
             _ => throw new ArgumentException($"Unknown worker type: {workerType}", nameof(workerType))
         };
     }

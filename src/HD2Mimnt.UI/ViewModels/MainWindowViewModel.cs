@@ -43,9 +43,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private readonly BackupViewModel _backupViewModel;
     private readonly LogViewModel _logViewModel;
     private readonly ConfirmationService _confirmationService;
-    private readonly Hd2ClVariantPromptService? _hd2ClVariantPrompt;
-    private readonly Ias2VariantPromptService? _ias2VariantPrompt;
-    private readonly MmdSourceInfoPromptService? _mmdSourceInfoPrompt;
     private readonly ConflictsViewModel _conflictsViewModel;
     private readonly ImagePreviewService _imagePreview;
     private readonly NexusModsTestService _nexusModsTestService;
@@ -169,9 +166,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     public ModCreationViewModel? ModCreationViewModel { get; }
     public SoundFixViewModel? SoundFixViewModel { get; }
     public ModBinarySearchViewModel? ModBinarySearchViewModel { get; }
-    public Hd2ClViewModel? Hd2ClViewModel { get; }
-    public Ias2ViewModel? Ias2ViewModel { get; }
-    public MmdAdaptationViewModel? MmdAdaptationViewModel { get; }
     public ManagerMigrationViewModel? ManagerMigrationViewModel { get; }
     public AppUpdateViewModel? AppUpdateViewModel { get; }
     public HellForgeViewModel? HellForgeViewModel { get; }
@@ -208,12 +202,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         IPluginService? pluginService = null,
         HellForgeViewModel? hellForgeViewModel = null,
         HellForgeSessionService? hellForgeSessionService = null,
-        Hd2ClViewModel? hd2ClViewModel = null,
-        Ias2ViewModel? ias2ViewModel = null,
-        Hd2ClVariantPromptService? hd2ClVariantPrompt = null,
-        Ias2VariantPromptService? ias2VariantPrompt = null,
-        MmdAdaptationViewModel? mmdAdaptationViewModel = null,
-        MmdSourceInfoPromptService? mmdSourceInfoPrompt = null,
         ModBinarySearchViewModel? modBinarySearchViewModel = null,
         PluginWebView2Environment? pluginWebViewEnvironment = null,
         McpSupportViewModel? mcpSupportViewModel = null,
@@ -227,8 +215,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
         _pluginService = pluginService;
         _pluginWebViewEnvironment = pluginWebViewEnvironment;
-        Hd2ClViewModel = hd2ClViewModel;
-        Ias2ViewModel = ias2ViewModel;
         HellForgeViewModel = hellForgeViewModel;
         _hellForgeSessionService = hellForgeSessionService;
         if (hellForgeSessionService != null)
@@ -285,10 +271,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _logViewModel = logViewModel;
         NotificationPanelViewModel = notificationPanelViewModel;
         _confirmationService = confirmationService;
-        _hd2ClVariantPrompt = hd2ClVariantPrompt;
-        _ias2VariantPrompt = ias2VariantPrompt;
-        _mmdSourceInfoPrompt = mmdSourceInfoPrompt;
-        MmdAdaptationViewModel = mmdAdaptationViewModel;
         _imagePreview = imagePreviewService;
         _nexusModsTestService = nexusModsTestService;
         ManagerMigrationViewModel = managerMigrationViewModel;
@@ -330,15 +312,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             AppUpdateViewModel.InstallLaunched += () =>
                 (Avalonia.Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
         }
-        MoreViewModel.PropertyChanged += (_, args) =>
-        {
-            if (args.PropertyName == nameof(MoreViewModel.SelectedCategory) && MoreViewModel.IsHd2ClVisible
-                && Hd2ClViewModel is { IsBusy: false } cl)
-                _ = cl.RefreshCommand.ExecuteAsync(null);
-            if (args.PropertyName == nameof(MoreViewModel.SelectedCategory) && MoreViewModel.IsIas2Visible
-                && Ias2ViewModel is { IsBusy: false } ias2)
-                _ = ias2.RefreshCommand.ExecuteAsync(null);
-        };
         async Task ImportArchiveAsync(string archive, CancellationToken token, ModPlatformLink? sourceLink = null)
         {
             if (!_libraryViewModel.ImportCompletion.IsCompleted)
@@ -396,9 +369,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _settingsViewModel.EntryVisibilityChanged += (_, _) =>
             MoreViewModel.ApplyHiddenEntries(_settingsViewModel.HiddenEntryIds);
         MoreViewModel.ApplyHiddenEntries(_settingsViewModel.HiddenEntryIds);
-        // 实验功能开关同样决定工具页分类是否出现；保存后立即同步，不必重启。
-        _settingsService.SettingChanged += OnSettingsChanged;
-        SyncExperimentalEntries();
         _settingsViewModel.AutoCheckConflictsChanged += (_, enabled) =>
             ApplyOnUiThread(() => _conflictsViewModel.SetAutomaticChecking(enabled));
         _backupViewModel.RefreshAfterRestoreAsync = OnBackupRestoredAsync;
@@ -694,7 +664,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _deploymentService.DeploymentsChanged -= OnDeploymentsChanged;
         _settingsViewModel.AppearanceChanged -= OnAppearanceChanged;
         _settingsViewModel.GameSourceChanged -= OnGameSourceChanged;
-        _settingsService.SettingChanged -= OnSettingsChanged;
         if (_hellForgeSessionService != null)
             _hellForgeSessionService.SessionStarted -= OnHellForgeSessionStarted;
         _backupViewModel.RefreshAfterRestoreAsync = null;
@@ -711,18 +680,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         await WaitForRefreshesAsync();
         await _libraryViewModel.StopGpuUsageAsync();
         await _profileViewModel.StopGpuUsageAsync();
-    }
-
-    /// <summary>实验功能关闭时把对应工具页分类从列表移除，避免未完成能力出现在稳定界面。</summary>
-    private void SyncExperimentalEntries()
-        => MoreViewModel.ApplyUnavailableEntries(
-            _settingsService.GetSetting(SettingKeys.Ias2ConversionEnabled, false)
-                ? Array.Empty<string>()
-                : new[] { MoreViewModel.Ias2CategoryId });
-
-    private void OnSettingsChanged(object? sender, SettingChangedEventArgs e)
-    {
-        if (e.Key == SettingKeys.Ias2ConversionEnabled) ApplyOnUiThread(SyncExperimentalEntries);
     }
 
     private static void ApplyOnUiThread(Action action)
@@ -1180,9 +1137,6 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     {
         _ownerWindow = owner;
         _confirmationService.SetOwner(owner);
-        _hd2ClVariantPrompt?.SetOwner(owner);
-        _ias2VariantPrompt?.SetOwner(owner);
-        _mmdSourceInfoPrompt?.SetOwner(owner);
         // 实时玻璃的取屏要求窗口已显示（排除自身截图的 API 需要可见窗口），显示后再应用一次。
         owner.Opened += (_, _) => ApplyTransparencyBrushes();
         // 取屏是异步启动的：第一帧到达才知道图层可以显示，不能只看 Apply 那一刻有没有帧。

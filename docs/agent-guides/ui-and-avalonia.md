@@ -16,7 +16,7 @@
 
 - 配置变化事件刷新列表信息时，当前配置内容未变就保留已有模组卡片；修改其它配置或激活状态不能使当前右键菜单、详情和选择持有的卡片失效。内容变化仍须重载；模组元数据变化走完整刷新。回归见 `ProfileViewModelTests.ProfileRefresh_ShouldKeepCurrentCardsWhenOnlyAnotherProfileChanges` 和跨配置删除 UI 测试。
 
-- 实验功能默认关闭，入口与命令要各判一次：`SettingKeys.Experimental.*` 只控制入口是否出现，右键菜单、批量按钮和命令执行前还要再判实验开关（纹理降采样、IAS 2.0 转换）。工具页分类用 `MoreViewModel.ApplyUnavailableEntries` 叠加在入口自定义之上，开关打开后恢复用户原先的隐藏选择；只隐藏分类不挡命令，残留入口仍会改写模组库。开关保存后立即同步，不要求重启。回归 `ExperimentalIas2_ShouldHideToolCategoryUntilEnabled`、`TextureDownscale_ExperimentalEntryHiddenUntilEnabled`。来源：[MVVM 命令与 CanExecute](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/generators/relaycommand)
+- 实验功能默认关闭，入口与命令要各判一次：`SettingKeys.Experimental.*` 只控制入口是否出现，右键菜单和命令执行前还要再判实验开关（纹理降采样）。开关保存后立即同步，不要求重启。回归 `TextureDownscale_ExperimentalEntryHiddenUntilEnabled`。来源：[MVVM 命令与 CanExecute](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/generators/relaycommand)
 
 - 设置分类合并为“配置文件（含部署）”“模组库（含搜索）”“存储位置（含缓存）”；保留各分区原有 `settings.*` 稳定 ID，入口自定义仍按分区隐藏，只有组内全部隐藏才移除标签。旧分类跳转映射到所属标签；同标签的保存与恢复默认覆盖组内设置，不重置其它分类，存储路径恢复默认仍只回填、保存后才生效。更新分类列表后同时刷新分区可见性并恢复有效选择。来源：[Avalonia ListBox](https://docs.avaloniaui.net/docs/reference/controls/listbox)。
 

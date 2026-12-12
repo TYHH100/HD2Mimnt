@@ -11,9 +11,6 @@ public sealed record ToolCategoryOption(string Id, string Name);
 /// </summary>
 public partial class MoreViewModel : ObservableObject
 {
-    /// <summary>IAS 2.0 模型转换分类 ID；实验功能关闭时由宿主按此 ID 屏蔽。</summary>
-    public const string Ias2CategoryId = "tools.ias2";
-
     /// <summary>全部工具分类，顺序即列表显示顺序；新增分类必须同时补稳定英文 Id，避免隐藏设置失效。</summary>
     public static IReadOnlyList<ToolCategoryOption> AllCategories { get; } = new[]
     {
@@ -26,8 +23,6 @@ public partial class MoreViewModel : ObservableObject
         new ToolCategoryOption("tools.mod-binary-search", "模组二分排查"),
         new ToolCategoryOption("tools.logs", "日志"),
         new ToolCategoryOption("tools.external-tools", "外部工具"),
-        new ToolCategoryOption("tools.hd2cl", "HD2CL 角色库"),
-        new ToolCategoryOption(Ias2CategoryId, "IAS 2.0 模型转换"),
         new ToolCategoryOption("tools.dev-tools", "开发工具")
     };
 
@@ -48,8 +43,6 @@ public partial class MoreViewModel : ObservableObject
     public bool IsBackupVisible => SelectedCategory == "备份与恢复";
     public bool IsLogsVisible => SelectedCategory == "日志";
     public bool IsExternalToolsVisible => SelectedCategory == "外部工具";
-    public bool IsHd2ClVisible => SelectedCategory == "HD2CL 角色库";
-    public bool IsIas2Visible => SelectedCategory == "IAS 2.0 模型转换";
     public bool IsDevToolsVisible => SelectedCategory == "开发工具";
     public bool IsMigrationVisible => SelectedCategory == "管理器迁移";
     public bool IsDirectDownloadVisible => SelectedCategory == "直链下载";
@@ -101,8 +94,6 @@ public partial class MoreViewModel : ObservableObject
         OnPropertyChanged(nameof(IsBackupVisible));
         OnPropertyChanged(nameof(IsLogsVisible));
         OnPropertyChanged(nameof(IsExternalToolsVisible));
-        OnPropertyChanged(nameof(IsHd2ClVisible));
-        OnPropertyChanged(nameof(IsIas2Visible));
         OnPropertyChanged(nameof(IsDevToolsVisible));
         OnPropertyChanged(nameof(IsMigrationVisible));
         OnPropertyChanged(nameof(IsDirectDownloadVisible));
