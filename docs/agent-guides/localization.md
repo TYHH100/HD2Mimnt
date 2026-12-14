@@ -17,16 +17,15 @@
 await localization.SetLanguageAsync(LanguageCodes.TraditionalChinese);
 var saveLabel = localization["Common.Save"];
 var errorText = localization.Format("Settings.SaveFailed", exception.Message);
-await localization.SetLanguageAsync(LanguageCodes.Automatic);
 ```
 
 语言写入成功后，后端状态、资源查找和通知立即生效；写入失败保持之前的语言。设置批量保存、重置 UI 分类、重置全部及备份恢复后的 `ReloadAsync` 都会同步语言状态。相同语言/模式不重复发布通知；从自动转为相同实际语言的手动模式仍通知模式变化。
 
-新增语言时添加对应 Culture 的 `Strings.<culture>.resx` 和 `TranslationCatalog.SupportedLanguages` 项。系统匹配会读取父 Culture/语言；存在多种脚本时补充明确映射。为新增文字提供英语回退和三份对应翻译，格式参数保持一致。
+新增语言时添加对应 Culture 的 `Strings.<culture>.resx` 和 `TranslationCatalog.SupportedLanguages` 项。系统匹配会读取父 Culture/语言；存在多种脚本时补充明确映射。新增文案同步维护英语回退资源 `Strings.resx`、`Strings.zh-CN.resx` 和 `Strings.zh-TW.resx`，三份格式参数保持一致。
 
 ## 前端接入
 
-“设置 → 外观 → 语言”提供跟随系统、简体中文、繁体中文和 English，并显示实际生效语言。选择独立立即保存，不受游戏路径验证或“保存设置”按钮影响；保存失败恢复旧选项，连续选择串行保存。重置、设置重载和自动检测均同步当前界面。
+“设置 → 外观 → 语言”提供跟随系统、简体中文、繁体中文和 English，并显示实际生效语言。选择独立立即保存，不受游戏路径验证或“保存设置”按钮影响；保存失败提示错误并恢复旧选项，连续选择串行保存。重置、设置重载和自动检测均同步当前界面。
 
 - 语言控件初始化/重建选中项时可能先回写空值再恢复原代码；空值和已生效的同一选择都不能触发保存。仅打开或重新进入外观标签不应写数据库；保留从“跟随系统”切换为相同实际语言的手动模式保存，它们的选择代码不同。回归四种语言选项的分类点击及实际语言切换。来源：[Avalonia ComboBox](https://docs.avaloniaui.net/docs/reference/controls/combobox)。
 
@@ -57,7 +56,7 @@ await localization.SetLanguageAsync(LanguageCodes.Automatic);
 - 自定义扩展创建反射绑定时用 `ReflectionBindingExtension.ProvideValue(serviceProvider)` 保留 `$parent` 的解析上下文。这类路径不需要编译绑定的 `((vm:类型)DataContext)` 转型；直接从父控件 DataContext 访问属性，防止自定义扩展字符串中的类型前缀无法解析。
 - `LocalizedBinding` 对 ViewModel 属性值走「资源原文 → 资源键」反查（`UiLocalization._sources`，按 zh-CN、zh-TW、en-US 顺序首次写入者胜），所以属性只能存某语言的资源原文（如 `Deployed`、`Not Deployed`），存成资源键会原样显示；资源键要动态取译文时改用 `LocExtension.CreateBinding(key)`。新增此类状态文字必须三份资源齐全（`TranslationCatalogTests` 校验键集与格式参数一致）且各语言值在全表唯一，否则反查命中其他键。来源：[ResourceManager.GetString](https://learn.microsoft.com/dotnet/api/system.resources.resourcemanager.getstring)
 - 工具页侧栏分类（`MoreViewModel.Categories`）是硬编码中文键，经 `{loc:LocalizedBinding}` 反查显示。新增分类时必须在 zh-CN resx 增加一个值恰好等于分类键的条目（如 `IasSystem.NavItem` = `HD2IAS 系统`）；复用页面标题键不够——`IasSystem.Title` 是“HD2IAS 系统部署”，反查不中就整串原样显示中文。zh-TW 可能与简体同文，回归断言只对 en-US 断言译文不同（`LocalizationUiTests.TranslatedPages`）。
-- ComboBox 初始化选中值时可能短暂回写空值，过滤这次过渡，避免持久化空代码或生成误报；真实写入失败必须提示并回滚。资源模板匹配接受 CRLF/LF 差异，但不修改捕获到的用户参数或路径。
+- 资源模板匹配接受 CRLF/LF 差异，但不修改捕获到的用户参数或路径。
 - 动态翻译的 `ComboBoxItem` 使用内层 `TextBlock Text="{loc:Loc ...}"`；直接绑定字符串 `Content` 时，Avalonia 12 的已选展示可能保留选择时的字符串，语言切换后属性已更新但画面仍旧。验证实际选中区域的截图，不只检查 `SelectedItem.Content`。来源：[ComboBox.UpdateSelectionBoxItem](https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Avalonia.Controls/ComboBox.cs)。
 - 英文长说明在最小窗口可能挤掉列表；限制辅助说明的展示高度并用完整悬停提示，检查三语、深浅主题和最小尺寸，不只验证编译成功。
 

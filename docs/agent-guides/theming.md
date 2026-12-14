@@ -39,8 +39,7 @@
 1. 在 `AppThemeService` 增加主题常量、皮肤字典 URI 与样式 URI；`Apply` 的挂载/卸载逻辑是通用的，无需修改。
 2. `SettingsViewModel.ThemeOptions` 加入新值；`UiLocalization.OptionKeys` 增加“主题名 → 文案键”映射；三语 `Strings*.resx` 补 `Options.<名称>`。
 3. 按“三件套”结构新建皮肤文件（建议命名 `XxxSkin.axaml` / `XxxControls.axaml` / `XxxStyles.axaml`），先复制 token 清单再逐组替换颜色与形状。
-4. 补回归测试：仿照 [ThemeSkinUiTests.cs](../../tests/HD2Mimnt.UITests/ThemeSkinUiTests.cs) 断言资源覆盖与切走后恢复；仿照 [ThemeLayoutUiTests.cs](../../tests/HD2Mimnt.UITests/ThemeLayoutUiTests.cs) 断言布局不回归。
-5. 按下文“验收清单”做无头截图与视觉比对。
+4. 按下方验收清单验证新主题。
 
 ## 注意事项（易错点）
 
@@ -55,7 +54,7 @@
 - **透明度 token 不能被新画刷替换**：`CardSurfaceOpacity` / `ChromeSurfaceOpacity` / `ContentSurfaceOpacity` 是运行时绑定目标，皮肤只能覆盖画刷颜色，不能覆盖成丢失绑定的新画刷，否则跟随系统切换主题时颜色失联。
 - **强调色只覆盖 `SystemAccentColor*` 五个颜色**：FluentAvalonia 的全部强调画刷由它们派生，逐个覆盖画刷既费力又容易漏。
 - **白色 2px 描边只作为 `:focus` 状态**：不要写成常驻样式；引入浅色输入控件后，搜索图标等叠在输入框上的前景要跟随 `TextControlForeground`，否则深色图标在浅底上看不清。
-- **隐藏的 `TabItem` 必须在元素上直接设置本地 `IsVisible="False"`**：只靠样式隐藏时，运行时换肤触发样式重算会让页签短暂参与测量，把页签条撑到约 192px，页面内容整体下移（详见 [UI 指南](ui-and-avalonia.md)对应条目）。
+- 换肤后检查隐藏页签是否占位，修法见 [UI 指南](ui-and-avalonia.md)。
 - **素材版权**：不要打包 Minecraft 的纹理、字体、音效（ore-ui 仓库仅开源 @react-facet，MIT，见 <https://github.com/Mojang/ore-ui>）；第三方字体必须连同许可证文件入库（Monocraft 为 OFL-1.1，见 `Assets/Fonts/OFL.txt`）。显示字体不写进 `AvaloniaResource`（csproj 用 `Exclude` 从 `Assets\**` glob 剔除），只以 `Content` 复制到输出与发布目录，因此单文件 exe 内不含字体。
 - **显示字体走外置文件**：`DisplayFontService` 在换肤时把应用目录 `Assets/Fonts` 注册成 `fonts:` 字体集合（`EmbeddedFontCollection`），再覆盖皮肤字典里的 `DisplayFontFamily`；字体文件缺失就保留皮肤自带的回退字体。易错点：集合 Key 必须是 `fonts:` 方案并带尾斜杠（如 `fonts:HD2MimntDisplay/`），与 `FontFamily("fonts:HD2MimntDisplay/#Monocraft, …")` 解析出的来源完全一致，否则不报错、直接静默回退系统字体；`new FontFamily(baseUri, names)` 会丢掉 `fonts:` 来源，只能用字符串形式；来源未注册就排版文本会抛 `InvalidOperationException`；字体集合由各自 Application 的 `FontManager` 持有，缓存要按实例（`ConditionalWeakTable`），否则无头测试新建应用时会复用失效注册。XAML 里不要再写 `avares://.../#Monocraft`。来源：[Avalonia FontCollectionBase](https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Avalonia.Base/Media/Fonts/FontCollectionBase.cs)、[Avalonia FontManager](https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Avalonia.Base/Media/FontManager.cs)、[Monocraft](https://github.com/IdreesInc/Monocraft)
 - **用户自选界面字体覆盖皮肤**：外观设置可把界面字体切到系统字体族或字体文件，由 `AppFontService` 在应用级资源里写入 `UiFontFamily`（`Window` 样式引用）和 `DisplayFontFamily`；恢复默认时移除这两个覆盖，皮肤字体重新生效。字体文件经 `FontFileReader` 读出字体族名后注册成 `fonts:` 集合；**TTF/OTF 的 `name` 表是大端，`BinaryReader` 是小端**，必须逐字节按大端拼装，否则所有表标签都读反、解析静默失败。系统字体族用 GDI+ `InstalledFontCollection` 枚举，列表**枚举完成后整体赋值**再用普通 `ComboBox` 展示；不要用 `AutoCompleteBox` 做字体候选——Avalonia 12.1 在提交选择关闭下拉时会走 `SelectingItemsControlSelectionAdapter` → `PopupRoot.SetChild` → `AvaloniaList.Remove`，列表在打开期间增减就会抛 `ArgumentOutOfRangeException` 并冒到界面线程。
@@ -63,12 +62,11 @@
 
 ## 验收清单
 
-1. `dotnet build HD2Mimnt.slnx --no-restore` 通过；共享 `bin/obj` 时不并行构建。
-2. 回归测试：`ThemeSkinUiTests`、`ThemeLayoutUiTests` 及既有外观相关测试全部通过，并为新主题补齐资源覆盖/恢复断言。
-3. 视觉验收用无头截图：临时测试通过 `UiScope.CreateAsync` 启动真实 `MainWindow`，`AppThemeService.Apply` 切到新主题后用 `CaptureRenderedFrame`（实际合成渲染，`RenderTargetBitmap.Render` 不能代替）保存 PNG，与参考图逐状态（Normal / Hover / Focused / Pressed / Disabled）比对。
-4. 截图前排空通知横幅，避免遮挡控件；焦点/悬停等状态用无头鼠标与 `Focus()` 驱动后再次截帧。
-5. 运行中的正式程序会占用 `bin` 输出：验证用 `dotnet test -p:OutputPath=bin/TempVerify/` 独立构建，结束后删除临时输出目录、临时测试文件与截图，不留在仓库。
-6. 文档同步：皮肤结构或约束变化时更新本文件与 [UI 指南](ui-and-avalonia.md)的对应条目。
+1. 在 [ThemeSkinUiTests](../../tests/HD2Mimnt.UITests/ThemeSkinUiTests.cs) 验证资源覆盖和切走后恢复，在 [ThemeLayoutUiTests](../../tests/HD2Mimnt.UITests/ThemeLayoutUiTests.cs) 验证布局。
+2. 视觉验收用无头截图：临时测试通过 `UiScope.CreateAsync` 启动真实 `MainWindow`，`AppThemeService.Apply` 切到新主题后用 `CaptureRenderedFrame`（实际合成渲染，`RenderTargetBitmap.Render` 不能代替）保存 PNG，与参考图逐状态（Normal / Hover / Focused / Pressed / Disabled）比对。
+3. 截图前排空通知横幅，避免遮挡控件；焦点/悬停等状态用无头鼠标与 `Focus()` 驱动后再次截帧。
+4. 正式程序占用输出目录时，可用 `dotnet test -p:OutputPath=bin/TempVerify/` 验证。
+5. 文档同步：皮肤结构或约束变化时更新本文件与 [UI 指南](ui-and-avalonia.md)的对应条目。
 
 ## Ore 皮肤待扩展项
 

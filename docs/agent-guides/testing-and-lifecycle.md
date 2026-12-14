@@ -10,7 +10,7 @@
 
 - TaskService 的取消返回时必须已等待 Worker 清理和最终状态保存；启动与完成使用实际任务信号，不靠固定延时。强制终止后的进度不得再覆盖终止状态；退出取消并等待执行体。测试用可控清理信号验证等待关系，不能靠额外 sleep 使断言通过。来源：[任务取消](https://learn.microsoft.com/dotnet/standard/parallel-programming/task-cancellation)。
 
-- 必须等待的页面联动使用返回 `Task` 的回调；事件触发的异步刷新交给可等待的串行队列，统一报告错误，并在退出与服务释放前排空。禁止向 `Action` 传入异步 lambda；备份恢复命令等待页面刷新结束后才报告整体成功。来源：[异步返回类型](https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-return-types)。
+- 必须等待的页面联动使用返回 `Task` 的回调。事件触发的异步刷新交给可等待的串行队列，统一报告错误，并在退出与服务释放前排空。备份恢复命令等待页面刷新结束后才报告整体成功。来源：[异步返回类型](https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-return-types)。
 
 - 文件日志遇到 `IOException` / `UnauthorizedAccessException` 时只向调试输出报告，不再调用 `ILogger`，也不能把日志错误抛回业务调用链，否则 SQLite 保存失败会被日志异常替换。数据库保存失败仍须传播，不能发布新设置快照或成功通知；用数据库和日志同时只读、恢复可写后的重试回归。排查 SQLite Error 8 时记录实际数据库路径和 `SqliteExtendedErrorCode`，检查主库、WAL/SHM 与父目录，不能仅凭错误 8 认定文件只读属性或自动改权限。来源：[SQLite 返回码](https://www.sqlite.org/rescode.html)、[Microsoft.Data.Sqlite 数据库错误](https://learn.microsoft.com/dotnet/standard/data/sqlite/database-errors)。
 
@@ -18,9 +18,7 @@
 
 - Headless 实际点击验证在工具栏、弹窗等改变布局后，应先排空 Dispatcher、更新布局并调用 `CaptureRenderedFrame` 刷新合成命中场景，再执行 `InputHitTest` 和鼠标输入。单独 `UpdateLayout` 或 `RenderTargetBitmap.Render` 可能显示新位置却命中旧场景，不能据此误改业务绑定。来源：https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs
 
-- 导入、部署、清理等耗时操作必须可取消并保持 UI 可响应；临时解压目录和测试目录必须在流程结束后清理。
-
-- `async` 和 `Task.Yield()` 不会把同步文件删除移到后台，UI 调用的部署清理须显式在后台执行；进度通过捕获 UI 上下文的 `Progress<T>` 回传，文件级更新限频，结束后的旧回调用本次操作标识拦截。部署/清理采用与导入一致的居中进度浮窗，不改成底部进度条；关闭浮窗仅收起显示，后台继续执行，顶部入口可重新打开，取消和退出须等待执行体结束再释放令牌和服务。回归用暂停的同步清理验证浮窗、收起后 UI 实际输入、跨页重新打开、取消保留追踪与重试。来源：[异步场景与 Task.Run](https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios)、[Progress<T> 上下文](https://learn.microsoft.com/dotnet/api/system.progress-1)。
+- 部署清理的同步文件删除在后台执行。进度通过捕获 UI 上下文的 `Progress<T>` 回传，文件级更新限频，结束后的旧回调用本次操作标识拦截。部署/清理采用与导入一致的居中进度浮窗，不改成底部进度条；关闭浮窗仅收起显示，后台继续执行，顶部入口可重新打开，取消和退出须等待执行体结束再释放令牌和服务。回归用暂停的同步清理验证浮窗、收起后 UI 实际输入、跨页重新打开、取消保留追踪与重试。来源：[异步场景与 Task.Run](https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios)、[Progress<T> 上下文](https://learn.microsoft.com/dotnet/api/system.progress-1)。
 
 - 修改后先顺序执行 `dotnet build HD2Mimnt.slnx --no-restore` 和相关测试；共享 SQLite 输出的测试程序集已禁用类级并行，避免全局池清理互相干扰。
 - 主套件分快速/慢速两层：SQL 时序门禁 10 类 + Worker 子进程 4 类共 14 个类标有 `[Trait("Category","Slow")]`。日常验证跑快速层 `dotnet test tests/HD2Mimnt.Tests --no-build --filter "Category!=Slow"`；提交前、慢层相关改动或排查时再跑全量或 `--filter "Category=Slow"`。给慢层新增用例必须同步加 Trait，否则快速层周期会被拖长；`scripts/run-sql-safety-tests.ps1` 按 FQN 过滤，不受 Category 影响。

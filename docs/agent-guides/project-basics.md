@@ -23,26 +23,12 @@ HD2Mimnt 是基于 .NET 10、Avalonia 和 SQLite 的 Helldivers 2 模组管理�
 - 桌面启动流程（数据库自检、迁移、主题/字体、主窗口创建）在 `App.DesktopStartup.cs`；`App.axaml.cs` 只保留 Avalonia 生命周期与图标。
 - 主窗口：`src/HD2Mimnt.UI/MainWindow.axaml` 及 `.cs`；页面模型在 `ViewModels/`。
 - 当前导入入口是 Application 的 `ModImportService`，部署为 `DeploymentService`，配置激活为 `ProfileService.SetActiveProfileAsync`。未接入的 Core 旧导入器、`UnifiedDeploymentService` 和 `ProfileSwitchService` 已移除；归档阶段报告不代表当前调用链。
-- 业务服务：`src/HD2Mimnt.Application/Services/`，按业务域分子目录（`Mods`、`Platforms`、`Plugins`、`Deployment`、`Preview`、`HellForge`、`Hd2IAS`、`Profiles`、`Storage`、`Game`、`Tools`、`Tasks`、`Settings`、`Localization`、`Notifications`、`AI`）。**命名空间统一保持 `HD2Mimnt.Application.Services`（及 AI 子命名空间），不随目录变化**：这些服务高度互联，拆命名空间会制造大量跨命名空间 using，收益低于成本。新增服务按业务域放对应目录即可，csproj 用 SDK glob 自动包含。实体在 `src/HD2Mimnt.Core/Entities/`，枚举在 `HD2Mimnt.Core.Enums`。
-- 数据访问通过 `IModRepository`、`IProfileRepository`、`ITaskRepository`、`IDeploymentRepository` 等接口完成。
-- `ModService` 管理模组，`ProfileService` 管理配置及成员，`DeploymentService` 编排部署/清理，`TaskService` 管理任务，搜索与资源分析由各自服务负责。
+- 新增 Application 服务按业务域放入 `Services/` 子目录，沿用 `HD2Mimnt.Application.Services` 或现有 AI 子命名空间。
 - 图片相关：Infrastructure 的 `ImageCacheService`（LRU 缓存）、Application 的 `ThumbnailService`（缩略图生成）、UI 的 `ImagePreviewService`/`ModImageCache`（预览加载与按模组缓存）。
 
 ## 分层收敛约定（Application → Infrastructure）
 
-`tests/HD2Mimnt.Tests/Architecture/` 用反射扫描 IL 依赖，把「Application 引用 Infrastructure 具体类型」的清单与 `ArchitectureRules` 中的基线比对，**基线只允许缩减**。收敛时按以下顺序选择手段，不要为了消数把实现细节搬进 Application：
-
-1. **纯逻辑直接下沉 Core**：只依赖 Core 类型的解析/规则类（如 `Core/Analysis` 的补丁索引读取与 LRU 缓存、`LoaderRegistry`、`BslModDetector`、`Core/ModelConversion` 的 IAS 序列化）放进 Core，两侧共用一份，避免各写一套而分叉。
-2. **跨进程共享的数据结构下沉 Core**：进度、请求、结果、异常等记录放 `Core/<域>/`，Infrastructure 与 Application 同时引用。
-3. **需要 I/O 的实现走端口**：在 `Core/Interfaces/IInfrastructurePorts.cs` 定义最小端口，`Infrastructure/Ports/PortAdapters.cs` 写只做转发的适配器，`PortRegistration.AddInfrastructurePorts()` 统一注册；需要宿主上下文（路径、设置库）的端口由各宿主自行注册。新增端口后同步在 UI 与 Worker/Agent 三处组合根注册。
-4. **保持构造参数显式**：服务一律通过构造函数拿端口，不要在服务内部 `new` 实现或保留「未注入就回退到实现」的分支——回退分支会让依赖继续存在，架构测试不会通过。
-
-5. **数据层服务直接落到 Infrastructure**：整段逻辑就是读写 SQLite 或搬运游戏文件的（如部署状态迁移），实现放 `Infrastructure/<域>/`，在 Core 定义接口与结果记录供 Application 调用，不要把连接、事务、参数绑定留在 Application。
-6. **宿主侧仍需引用 Infrastructure**：UI/Worker/Agent 的组合根负责把实现接到端口上，测试同理；因此端口注册位置、构造函数参数都要在这三处同步。
-
-**当前状态：类型层基线为空集**（`ApplicationTypesReferencingInfrastructure = []`）。Application 里已无任何类型直接引用 Infrastructure 具体类型，剩下的只是 `SettingsService(string appDataPath)` 便捷构造函数内部的 `new SettingsRepository(...)`，属方法体依赖、不被签名级扫描覆盖，因此 `HD2Mimnt.Application.csproj` 仍保留对 Infrastructure 的项目引用；改造该便捷构造函数（改为显式传入 `ISettingsRepository`）后即可删除引用。
-
-本轮收敛的手法与对应端口（新增同类依赖时照此选择）：
+架构测试位于 `tests/HD2Mimnt.Tests/Architecture/`，`ArchitectureRules` 的依赖基线只允许缩减。跨进程共享的请求、结果和进度类型放在 Core。Application 服务通过构造函数显式接收端口，新增端口时同步检查 UI、Worker 和 Agent 的注册。通用适配器由 `PortRegistration.AddInfrastructurePorts()` 注册，依赖宿主路径或设置的端口由宿主注册。
 
 | 依赖性质 | 处理方式 | 例子 |
 | --- | --- | --- |
