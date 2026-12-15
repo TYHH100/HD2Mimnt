@@ -167,15 +167,41 @@ public sealed class SqlSafetyTimingTests : IDisposable
         var profile = (await repository.GetByIdAsync(profileId))!;
         profile.Name = "Renamed";
         profile.Mods.Clear();
-        profile.Mods.Add(new ProfileMod { ProfileId = profileId, ModId = Guid.NewGuid(), Enabled = true, Order = 0 });
+        profile.Mods.Add(new ProfileMod { ProfileId = profileId, ModId = firstMod, Enabled = true, Order = 0 });
 
-        await Assert.ThrowsAsync<SqliteException>(() => repository.UpdateAsync(profile));
+        // 生产代码会跳过不存在的 ModId，因此用测试专用触发器在真实成员插入阶段注入失败。
+        var trigger = "inject_profilemods_failure_" + Guid.NewGuid().ToString("N");
+        using (var inject = await db.OpenConnectionAsync())
+        {
+            await ExecuteAsync(inject, $"""
+                CREATE TRIGGER "{trigger}" BEFORE INSERT ON ProfileMods
+                WHEN NEW.ModId = '{firstMod}'
+                BEGIN
+                    SELECT RAISE(ABORT, 'injected failure');
+                END;
+                """);
+            try
+            {
+                var ex = await Assert.ThrowsAsync<SqliteException>(() => repository.UpdateAsync(profile));
+                Assert.Contains("injected failure", ex.Message);
+            }
+            finally
+            {
+                await ExecuteAsync(inject, $"DROP TRIGGER IF EXISTS \"{trigger}\";");
+            }
+        }
 
         using var verify = await db.OpenConnectionAsync();
         Assert.Equal("P", (string?)await ScalarObjectAsync(verify, "SELECT Name FROM Profiles WHERE Id = @Id",
             ("@Id", profileId.ToString())));
         Assert.Equal(2L, await ScalarAsync(verify, "SELECT COUNT(*) FROM ProfileMods WHERE ProfileId = @Id",
             ("@Id", profileId.ToString())));
+        Assert.Equal(1L, await ScalarAsync(verify,
+            "SELECT COUNT(*) FROM ProfileMods WHERE ProfileId = @Id AND ModId = @First",
+            ("@Id", profileId.ToString()), ("@First", firstMod.ToString())));
+        Assert.Equal(1L, await ScalarAsync(verify,
+            "SELECT COUNT(*) FROM ProfileMods WHERE ProfileId = @Id AND ModId = @Second",
+            ("@Id", profileId.ToString()), ("@Second", secondMod.ToString())));
     }
 
     private async Task<(HD2MimntDbContext Db, string ModPath)> CreateDatabaseAsync()

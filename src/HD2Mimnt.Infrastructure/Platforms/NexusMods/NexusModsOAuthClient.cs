@@ -184,9 +184,10 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
         var root = payload.RootElement;
         if (root.GetProperty("iss").GetString() is not ("nexus-user-service" or "https://users.nexusmods.com"))
             throw new JsonException();
-        // Nexus 官方 OAuth 指南的访问令牌示例不含 aud（Discovery 仅列出 aud 为受支持声明）。
-        // 按 RFC 7519 §4.1.3：aud 存在时必须包含本应用登记的 Client ID，不匹配或格式错误一律拒绝；
-        // 官方规范未强制该令牌携带 aud，因此缺失时不额外要求。
+        // Nexus 公开 OAuth 指南的访问令牌示例不含 aud，Discovery 仅将 aud 列入 claims_supported，
+        // 公开文档未定义 Access Token 的 aud 语义、必需性或预期值；按官方示例允许缺失（待 Nexus Support 确认）。
+        // aud 存在时必须为单个字符串或全部由字符串组成的非空数组，并以本应用登记的 Client ID 作为预期值
+        // 做 ordinal 精确匹配（该预期值尚未由公开规范确认）；其余类型、空值、混合数组或不匹配一律拒绝。
         if (root.TryGetProperty("aud", out var audience) && !AudienceMatches(audience, expectedAudience))
             throw new JsonException();
         var expiry = DateTimeOffset.FromUnixTimeSeconds(root.GetProperty("exp").GetInt64());
@@ -253,10 +254,22 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
         return audience.ValueKind switch
         {
             JsonValueKind.String => string.Equals(audience.GetString(), expectedAudience, StringComparison.Ordinal),
-            JsonValueKind.Array => audience.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.String &&
-                string.Equals(item.GetString(), expectedAudience, StringComparison.Ordinal)),
+            JsonValueKind.Array => AudienceArrayMatches(audience, expectedAudience),
             _ => false
         };
+    }
+
+    private static bool AudienceArrayMatches(JsonElement audience, string expectedAudience)
+    {
+        // 数组必须非空且全部元素均为字符串；任一非法元素都使整个 aud 无效，不能因其它元素匹配而接受。
+        if (audience.GetArrayLength() == 0) return false;
+        var matched = false;
+        foreach (var item in audience.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String) return false;
+            if (string.Equals(item.GetString(), expectedAudience, StringComparison.Ordinal)) matched = true;
+        }
+        return matched;
     }
 
     private static async Task ReplyAsync(HttpListenerContext context, int status, string message, CancellationToken token)

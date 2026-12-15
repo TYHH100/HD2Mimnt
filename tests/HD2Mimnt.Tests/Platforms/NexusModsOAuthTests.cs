@@ -155,7 +155,22 @@ public sealed class NexusModsOAuthTests
     }
 
     [Fact]
-    public async Task Token_WithoutAudience_ShouldBeAcceptedForOfficialNexusAccessTokenShape()
+    public async Task Token_AudienceForDifferentConfiguredClient_ShouldBeRejected()
+    {
+        using var rsa = RSA.Create(2048);
+        using var handler = new TokenHandler(rsa) { AudienceKind = "match" };
+        using var http = new HttpClient(handler);
+        var client = new NexusModsOAuthClient(http, tokenPublicKey: rsa.ExportSubjectPublicKeyInfoPem());
+        var otherOptions = Options() with { ClientId = "hd2mimnt-other-client" };
+        var ex = await Assert.ThrowsAsync<NexusModsOAuthException>(() => client.RefreshAsync(otherOptions, OldTokens()));
+        Assert.Contains("无效", ex.Message);
+        Assert.DoesNotContain(handler.AccessToken!, ex.Message);
+        Assert.DoesNotContain("synthetic-refresh-old", ex.Message);
+        Assert.DoesNotContain("synthetic-refresh-new", ex.Message);
+    }
+
+    [Fact]
+    public async Task Token_WithoutAudience_ShouldBeAccepted_BecauseOfficialGuideExampleOmitsAud()
     {
         using var rsa = RSA.Create(2048);
         using var handler = new TokenHandler(rsa);
@@ -165,10 +180,27 @@ public sealed class NexusModsOAuthTests
         Assert.Equal("123", tokens.UserId);
     }
 
+    [Fact]
+    public async Task Token_WithDiscoveryIssuer_ShouldBeAccepted()
+    {
+        using var rsa = RSA.Create(2048);
+        using var handler = new TokenHandler(rsa) { Issuer = "https://users.nexusmods.com" };
+        using var http = new HttpClient(handler);
+        var client = new NexusModsOAuthClient(http, tokenPublicKey: rsa.ExportSubjectPublicKeyInfoPem());
+        var tokens = await client.RefreshAsync(Options(), OldTokens());
+        Assert.Equal("Tester", tokens.UserName);
+    }
+
     [Theory]
     [InlineData("mismatch")]
     [InlineData("array-mismatch")]
+    [InlineData("mixed-array")]
+    [InlineData("object-element-array")]
+    [InlineData("number-array")]
+    [InlineData("array-with-null")]
     [InlineData("number")]
+    [InlineData("boolean")]
+    [InlineData("object")]
     [InlineData("empty-array")]
     [InlineData("empty")]
     [InlineData("null")]
@@ -181,6 +213,8 @@ public sealed class NexusModsOAuthTests
         var ex = await Assert.ThrowsAsync<NexusModsOAuthException>(() => client.RefreshAsync(Options(), OldTokens()));
         Assert.Contains("无效", ex.Message);
         Assert.DoesNotContain(handler.AccessToken!, ex.Message);
+        Assert.DoesNotContain("synthetic-refresh-old", ex.Message);
+        Assert.DoesNotContain("synthetic-refresh-new", ex.Message);
     }
 
     [Fact]
@@ -238,6 +272,7 @@ public sealed class NexusModsOAuthTests
     {
         public string? Fault { get; init; }
         public string? AudienceKind { get; init; }
+        public string Issuer { get; init; } = "nexus-user-service";
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
         public bool OmitRefreshToken { get; set; }
         public bool UseJwks { get; init; }
@@ -274,7 +309,7 @@ public sealed class NexusModsOAuthTests
                 kid = UseJwks ? "current-key" : null, jku = "https://untrusted.invalid/keys" }));
             var payloadData = new Dictionary<string, object?>
             {
-                ["iss"] = Fault == "issuer" ? "wrong-service" : "nexus-user-service", ["sub"] = "123",
+                ["iss"] = Fault == "issuer" ? "wrong-service" : Issuer, ["sub"] = "123",
                 ["exp"] = DateTimeOffset.UtcNow.AddMinutes(Fault == "expired" ? -10 : 30).ToUnixTimeSeconds(),
                 ["user"] = new { id = Fault == "user" ? 999 : 123, username = "Tester" }
             };
@@ -285,7 +320,13 @@ public sealed class NexusModsOAuthTests
                     "array-match" => new[] { "other", "hd2mimnt-test" },
                     "mismatch" => "other-client",
                     "array-mismatch" => new[] { "other-client" },
+                    "mixed-array" => new object?[] { "hd2mimnt-test", 123 },
+                    "object-element-array" => new object?[] { "hd2mimnt-test", new { } },
+                    "number-array" => new[] { 1, 2, 3 },
+                    "array-with-null" => new object?[] { "hd2mimnt-test", null },
                     "number" => 123,
+                    "boolean" => true,
+                    "object" => new { audience = "hd2mimnt-test" },
                     "empty-array" => Array.Empty<string>(),
                     "empty" => "",
                     "null" => null,

@@ -93,11 +93,11 @@ HD2Mimnt 是开源桌面 **Public Application**，采用 **Authorization Code + 
 
 每次登录生成独立随机 state 与 verifier，授权 URL 仅带 S256 challenge。监听先于打开浏览器启动，只监听 `127.0.0.1` 的登记端口/路径，检查 GET、回调地址、单一 state 与 code。错 state 或重复参数不能兑换令牌，取消/离页/关闭/5 分钟超时均释放监听；回调仅用于当前实例当前登录，不复用 NXM 注册或盲目接受外来协议。
 
-Token endpoint 采用 form-urlencoded，校验官方公钥的 RS256 签名、签发方、有效期、账户编号与用户名，以及存在的 `aud`（若令牌包含 `aud` 字段，则必须是本应用登记的 Client ID：字符串或字符串数组均可，大小写敏感精确匹配；官方指南示例令牌不含 `aud`，允许缺失；类型非法、空数组、空串、`null` 或不匹配一律拒绝且不保存登录信息）后才保存。Access Token、Refresh Token、到期时间与账户显示名封装后复用 DPAPI `CurrentUser` 的 `PlatformCredentials` 密文存储；数据库列 `ProtectedApiKey` 保持兼容，不写普通设置、日志、历史任务或开发者服务器。随机 verifier、state 和授权码仅驻留当前登录内存。
+Token endpoint 采用 form-urlencoded，校验官方公钥的 RS256 签名、签发方、有效期、账户编号与用户名，以及存在的 `aud`（Nexus 公开 OAuth 指南示例令牌不含 `aud`，Discovery 仅将 `aud` 列入 `claims_supported`，公开文档未定义 Access Token 的 `aud` 语义、必需性或预期值，以下策略待 Nexus Support 确认：缺失按官方示例允许；存在时必须是单个字符串或全部元素均为字符串的非空数组，并以本应用登记的 Client ID 为预期值做 ordinal 精确匹配；空数组、空串、`null`、数字、布尔值、对象、混合类型数组或不匹配一律拒绝且不保存登录信息）后才保存。Access Token、Refresh Token、到期时间与账户显示名封装后复用 DPAPI `CurrentUser` 的 `PlatformCredentials` 密文存储；数据库列 `ProtectedApiKey` 保持兼容，不写普通设置、日志、历史任务或开发者服务器。随机 verifier、state 和授权码仅驻留当前登录内存。
 
 启动及备份恢复只恢复本机状态，不请求 Nexus；需要认证的用户 API 操作前，在到期前 60 秒串行刷新并保存旋转 Refresh Token，再发送 Bearer 请求。刷新明确的 4xx（429 除外）清除登录并要求重登，网络/5xx/429 保留状态；429 遵守 Retry-After。签名存档、图片和公开热门接口不带凭据。OAuth 登录与 NXM 下载授权分工保持不变。
 
-当前申请仍待批准，模拟 HTTP、回环回调、加密存储和 UI 验证不能替代拿到 Client ID 后的真实账户登录/下载验证。先用指南公钥验证 RS256；未通过且令牌带 `kid` 时，从固定官方 Discovery 的 `https://users.nexusmods.com/oauth/discovery/keys` 取得对应 RSA 签名公钥，再验证签名。公钥缓存 10 分钟，未命中或签名不匹配时重新取官方密钥；不使用令牌提供的 `jku/x5u` 地址、不关闭校验；`aud` 校验以本应用 Client ID 为期望值。2026-10-14 实际读取的 JWKS 与指南静态公钥不同；尚不能据此断言真实 Access Token 使用哪一把密钥，保留两条官方校验路径等待真实账户验收。
+当前申请仍待批准，模拟 HTTP、回环回调、加密存储和 UI 验证不能替代拿到 Client ID 后的真实账户登录/下载验证。先用指南公钥验证 RS256；未通过且令牌带 `kid` 时，从固定官方 Discovery 的 `https://users.nexusmods.com/oauth/discovery/keys` 取得对应 RSA 签名公钥，再验证签名。公钥缓存 10 分钟，未命中或签名不匹配时重新取官方密钥；不使用令牌提供的 `jku/x5u` 地址、不关闭校验；`aud` 校验当前以本应用 Client ID 为期望值（公开规范未确认，待 Nexus Support 确认）。2026-10-14 实际读取的 JWKS 与指南静态公钥不同；尚不能据此断言真实 Access Token 使用哪一把密钥，保留两条官方校验路径等待真实账户验收。
 
 ## 设置账号与请求额度
 
@@ -121,7 +121,7 @@ Rate Limiting 从最近一次认证 API 响应解析 `X-RL-Hourly-Limit/Remainin
 | Authorize URL | 官方 authorize 端点；client_id、response_type=code、scope 空、精确 redirect_uri、随机 state、S256 challenge；URL 不暴露 verifier |
 | 桌面回调 | 系统浏览器 + IPv4 loopback，监听先于浏览器启动；检查单一 state/code，错误/缺失/重复参数拒绝；取消后端口可立即重用 |
 | Token exchange | 官方 token 端点 POST form-urlencoded，authorization_code、同一 client_id/redirect_uri、空 scope、code、原 verifier；兑换一次 |
-| JWT | RS256 官方签名、签发方、exp/nbf、sub 与 user.id、用户名；存在的 `aud` 必须精确匹配本应用 Client ID（字符串/字符串数组均可，缺失允许，类型非法/空值/不匹配拒绝）；错误签名/算法/过期/账号不一致拒绝，不泄漏令牌 |
+| JWT | RS256 官方签名、签发方、exp/nbf、sub 与 user.id、用户名；`aud` 按官方指南示例允许缺失（公开规范未定义，待 Nexus Support 确认），存在时必须为字符串或全部元素为字符串的非空数组并精确匹配本应用 Client ID（ordinal；预期值同样待确认），混合类型数组、空值、非法类型或不匹配拒绝；错误签名/算法/过期/账号不一致拒绝，不泄漏令牌 |
 | Refresh | 请求前判断有效期；refresh_token grant、client_id、refresh_token，无 secret；串行刷新、保存旋转凭据、使用新的过期时间，保存失败不重复使用已旋转的旧令牌 |
 | API token usage | v1/v2/v3 只使用 Authorization: Bearer，不发送 apikey，已移除全部个人 API Key 入口；公开接口与签名存档不带凭据 |
 | 4xx/限流/撤销 | 刷新撤销要求重新登录；429 和临时网络/5xx 保留状态并退避；网站授权页可撤销，退出删除本机密文 |
