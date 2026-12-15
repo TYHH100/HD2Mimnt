@@ -13,7 +13,7 @@ public sealed class NexusModsRateLimitTests
         using var http = new HttpClient(handler);
         var platform = new NexusModsPlatformAdapter(http);
         Assert.Null(platform.RateLimit.DailyRemaining);
-        platform.SetApiKey("synthetic-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("synthetic-token"));
         var changes = 0;
         platform.RateLimitChanged += (_, _) => changes++;
         await platform.RefreshRateLimitAsync();
@@ -27,7 +27,7 @@ public sealed class NexusModsRateLimitTests
         Assert.NotNull(quota.UpdatedAt);
         Assert.Null(quota.RetryAt);
         Assert.Equal(1, changes);
-        platform.SetApiKey("another-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("another-token"));
         Assert.Null(platform.RateLimit.UpdatedAt);
         Assert.Null(platform.RateLimit.DailyRemaining);
         await platform.RefreshRateLimitAsync();
@@ -41,7 +41,7 @@ public sealed class NexusModsRateLimitTests
         using var handler = new QuotaHandler { Status = HttpStatusCode.TooManyRequests };
         using var http = new HttpClient(handler);
         var platform = new NexusModsPlatformAdapter(http);
-        platform.SetApiKey("synthetic-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("synthetic-token"));
         await Assert.ThrowsAsync<PlatformRequestException>(() => platform.RefreshRateLimitAsync());
         Assert.Equal(0, platform.RateLimit.DailyRemaining);
         Assert.NotNull(platform.RateLimit.RetryAt);
@@ -54,7 +54,7 @@ public sealed class NexusModsRateLimitTests
         using var handler = new QuotaHandler { Invalid = true };
         using var http = new HttpClient(handler);
         var platform = new NexusModsPlatformAdapter(http);
-        platform.SetApiKey("synthetic-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("synthetic-token"));
         await platform.RefreshRateLimitAsync();
         Assert.Equal(new NexusModsRateLimit(), platform.RateLimit);
     }
@@ -65,7 +65,7 @@ public sealed class NexusModsRateLimitTests
         using var handler = new QuotaHandler { Pending = true };
         using var http = new HttpClient(handler);
         var platform = new NexusModsPlatformAdapter(http);
-        platform.SetApiKey("synthetic-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("synthetic-token"));
         var task = platform.RefreshRateLimitAsync();
         platform.ClearAuthentication();
         handler.Release.SetResult();

@@ -24,19 +24,12 @@ public partial class NexusModsAccountViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private bool _isRefreshingRateLimit;
     [ObservableProperty] private object _rateLimitMessage = "";
-    [ObservableProperty] private string _apiKey = "";
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyApiKeyCommand), nameof(ClearApiKeyCommand))]
-    private bool _isSavingKey;
     public string HourlyRateLimitText => FormatQuota("Nexus.HourlyQuota", _auth.RateLimit.HourlyRemaining, _auth.RateLimit.HourlyLimit);
     public string DailyRateLimitText => FormatQuota("Nexus.DailyQuota", _auth.RateLimit.DailyRemaining, _auth.RateLimit.DailyLimit);
     public string HourlyResetText => FormatDate("Nexus.HourlyReset", _auth.RateLimit.HourlyReset);
     public string DailyResetText => FormatDate("Nexus.DailyReset", _auth.RateLimit.DailyReset);
     public string RateLimitUpdatedText => FormatDate("Nexus.QuotaUpdated", _auth.RateLimit.UpdatedAt);
     public string RateLimitRetryText => _auth.RateLimit.RetryAt is { } date ? FormatDate("Nexus.RetryAt", date) : "";
-
-    /// <summary>用户申请个人 API Key 的官方页面；应用不内置任何密钥。</summary>
-    public const string ApiKeyPageUrl = "https://www.nexusmods.com/settings/api-keys";
 
     private static string FormatQuota(string key, int? remaining, int? limit) => UiLocalization.Current.Format(key,
         remaining?.ToString(UiLocalization.Current.Culture) ?? UiLocalization.Current["Nexus.QuotaUnknown"],
@@ -86,14 +79,11 @@ public partial class NexusModsAccountViewModel : ObservableObject, IDisposable
         IsSignedIn = _auth.IsOAuthSignedIn;
         HasAuthentication = _auth.IsAuthenticated;
         Status = IsSignedIn ? UiLocalization.Current.Format("Nexus.SignedIn", _auth.UserName ?? "")
-            : HasAuthentication ? UiLocalization.Current["Nexus.UsingKey"]
             : _auth.IsOAuthConfigured ? UiLocalization.Current["Nexus.SignedOut"]
             : UiLocalization.Current["Nexus.PendingRegistration"];
         LoginCommand.NotifyCanExecuteChanged();
         LogoutCommand.NotifyCanExecuteChanged();
         RefreshRateLimitCommand.NotifyCanExecuteChanged();
-        ApplyApiKeyCommand.NotifyCanExecuteChanged();
-        ClearApiKeyCommand.NotifyCanExecuteChanged();
         RateChanged(this, EventArgs.Empty);
     }
 
@@ -101,53 +91,12 @@ public partial class NexusModsAccountViewModel : ObservableObject, IDisposable
     {
         LoginCommand.NotifyCanExecuteChanged(); LogoutCommand.NotifyCanExecuteChanged(); CancelLoginCommand.NotifyCanExecuteChanged();
         RefreshRateLimitCommand.NotifyCanExecuteChanged();
-        ApplyApiKeyCommand.NotifyCanExecuteChanged(); ClearApiKeyCommand.NotifyCanExecuteChanged();
     }
     private bool CanLogin() => !IsBusy && !IsSignedIn;
     private bool CanLogout() => !IsBusy && HasAuthentication;
     private bool CanCancel() => IsBusy;
     private bool CanRefreshRateLimit() => !IsRefreshingRateLimit && !IsBusy && HasAuthentication;
-    private bool CanChangeKey() => !IsSavingKey && !IsBusy;
-    /// <summary>OAuth 登录期间不能清除密钥，服务端该操作会直接返回且不改动登录状态。</summary>
-    private bool CanClearApiKey() => CanChangeKey() && !IsSignedIn;
     partial void OnIsRefreshingRateLimitChanged(bool value) => RefreshRateLimitCommand.NotifyCanExecuteChanged();
-
-    [RelayCommand(CanExecute = nameof(CanChangeKey))]
-    private async Task ApplyApiKeyAsync()
-    {
-        IsSavingKey = true;
-        try
-        {
-            await _auth.ApplyApiKeyAsync(ApiKey);
-            ApiKey = string.Empty;
-            Message = UiLocalization.Current["Nexus.ApiKeyApplied"];
-        }
-        catch (ArgumentException) { Message = UiLocalization.Current["Nexus.ApiKeyInvalid"]; }
-        catch { Message = UiLocalization.Current["Nexus.ApiKeySaveFailed"]; }
-        finally { IsSavingKey = false; RefreshStatus(); }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanClearApiKey))]
-    private async Task ClearApiKeyAsync()
-    {
-        IsSavingKey = true;
-        try
-        {
-            await _auth.ClearApiKeyAsync();
-            ApiKey = string.Empty;
-            Message = UiLocalization.Current["Nexus.ApiKeyCleared"];
-        }
-        catch { Message = UiLocalization.Current["Nexus.ApiKeyClearFailed"]; }
-        finally { IsSavingKey = false; RefreshStatus(); }
-    }
-
-    /// <summary>打开官方 API Key 管理页，由用户自行申请并填写个人密钥。</summary>
-    [RelayCommand]
-    private void OpenApiKeyPage()
-    {
-        try { _browser.Open(ApiKeyPageUrl); Message = ""; }
-        catch { Message = UiLocalization.Current["Nexus.BrowserFailed"]; }
-    }
 
     [RelayCommand(CanExecute = nameof(CanRefreshRateLimit))]
     private Task RefreshRateLimitAsync() => _rateRefreshTask = RunRateRefreshAsync();

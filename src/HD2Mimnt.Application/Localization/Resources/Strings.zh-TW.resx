@@ -411,6 +411,45 @@
   <data name="Library.CleanMissingModsFailed" xml:space="preserve">
     <value>清理無效模組記錄失敗：{0}</value>
   </data>
+  <data name="UI.CleanOrphanMods" xml:space="preserve">
+    <value>清理殘留目錄</value>
+  </data>
+  <data name="UI.CleanOrphanModsHint" xml:space="preserve">
+    <value>尋找並清理模組庫中未登記到模組庫的殘留目錄</value>
+  </data>
+  <data name="Library.CleanOrphanModsTitle" xml:space="preserve">
+    <value>清理殘留模組目錄</value>
+  </data>
+  <data name="Library.CleanOrphanModsNone" xml:space="preserve">
+    <value>沒有發現未登記的殘留模組目錄。</value>
+  </data>
+  <data name="Library.CleanOrphanModsMore" xml:space="preserve">
+    <value>…另有 {0} 個</value>
+  </data>
+  <data name="Library.CleanOrphanModsConfirm" xml:space="preserve">
+    <value>發現 {0} 個未登記到模組庫的殘留目錄：
+{1}
+
+將遞迴刪除這些目錄及其中的檔案，無法復原。請確認這些目錄不再需要。是否繼續？</value>
+  </data>
+  <data name="Library.CleanOrphanModsResult" xml:space="preserve">
+    <value>已清理 {0} 個殘留目錄，跳過 {1} 個，失敗 {2} 個。</value>
+  </data>
+  <data name="Library.CleanOrphanModsScanFailed" xml:space="preserve">
+    <value>檢查殘留模組目錄失敗：{0}</value>
+  </data>
+  <data name="Library.CleanOrphanModsFailed" xml:space="preserve">
+    <value>清理殘留模組目錄失敗：{0}</value>
+  </data>
+  <data name="Library.ModCleanupFailedTitle" xml:space="preserve">
+    <value>模組檔案未完全清理</value>
+  </data>
+  <data name="Library.ModCleanupFailedMessage" xml:space="preserve">
+    <value>已從模組庫刪除「{0}」，但部分檔案未能清理，可能被其他程式佔用。
+殘留路徑：{1}
+原因：{2}
+可關閉佔用該目錄的程式後手動刪除，或使用「清理殘留目錄」。</value>
+  </data>
   <data name="UI.CurrentProfile" xml:space="preserve">
     <value>當前 Profile</value>
   </data>
@@ -514,7 +553,7 @@
     <value>關</value>
   </data>
   <data name="UI.DownloadOrUpdateOpensTheSelectedFilePageConfirmTheDownloadThereAndOpen" xml:space="preserve">
-    <value>點擊下載或更新后會打開所選檔案網頁。在網頁完成下載確認，選擇 HD2Mimnt 打開連結，應用會自動繼續。網頁需登錄 API 密鑰對應的帳戶。</value>
+    <value>點擊下載或更新后會打開所選檔案網頁。在網頁完成下載確認，選擇 HD2Mimnt 打開連結，應用會自動繼續。網頁需登錄對應的 N 網帳戶。</value>
   </data>
   <data name="UI.BrowserAuthorizationIsOffDirectAPIDownloadLinksRequireTheAppropriateAc" xml:space="preserve">
     <value>已關閉網頁授權：通過 API 直接獲取下載連結，需要相應的帳戶權限。</value>
@@ -1224,13 +1263,10 @@
     <value>網頁臨時下載授權已過期。請到 N 網檔案頁面重新點擊“Mod manager download”，粘貼新的 nxm:// 連結后重試。</value>
   </data>
   <data name="UI.NexusModsReportsAnAccountOrFileMismatchSignInWithTheAccountThatOwnsThe" xml:space="preserve">
-    <value>N 網認為臨時授權與帳戶或檔案不匹配。請使用 API 密鑰所屬帳戶重新登錄網頁，并完整複製所選檔案的 nxm:// 連結。</value>
+    <value>N 網認為臨時授權與帳戶或檔案不匹配。請使用同一 N 網帳戶登錄網頁，并完整複製所選檔案的 nxm:// 連結。</value>
   </data>
   <data name="UI.NexusModsRejectedThisAuthorizationUseTheSameAccountToRequestANewModMan" xml:space="preserve">
     <value>N 網拒絕當前網頁授權。請使用同一帳戶在檔案頁面重新點擊“Mod manager download”獲取臨時連結后重試。</value>
-  </data>
-  <data name="UI.TheServerRejectedAuthenticationReapplyAValidAPIKeyInToolsDeveloperTool" xml:space="preserve">
-    <value>伺服器未接受目前認證。請到「設定 → 帳號」重新填寫並套用 API 金鑰，確認金鑰有效且未被撤銷。</value>
   </data>
   <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
     <value>下載伺服器未接受此下載連結的授權。請重新檢查更新以獲取新的下載連結后重試。</value>
@@ -1368,24 +1404,6 @@
   </data>
   <data name="UI.UnitVersion" xml:space="preserve">
     <value>Unit 版本 {0}</value>
-  </data>
-  <data name="UI.NexusModsCredentialsConfiguredAndEncryptedKeyNotYetValidated" xml:space="preserve">
-    <value>已配置 N 網認證，密鑰已加密儲存（尚未驗證密鑰）。</value>
-  </data>
-  <data name="UI.NexusModsCredentialsConfiguredKeyNotYetValidated" xml:space="preserve">
-    <value>已配置 N 網認證（尚未驗證密鑰）。</value>
-  </data>
-  <data name="UI.NoNexusModsAPIKeyConfigured" xml:space="preserve">
-    <value>尚未配置 N 網 API 密鑰。</value>
-  </data>
-  <data name="UI.EnterAValidAPIKeyWithoutNewlinesOrControlCharacters" xml:space="preserve">
-    <value>請輸入有效的 API 密鑰，不能包含換行或控制字符。</value>
-  </data>
-  <data name="UI.FailedToSaveKeyThePreviousKeyIsUnchangedTryAgain" xml:space="preserve">
-    <value>密鑰儲存失敗，未更改原密鑰，請重試。</value>
-  </data>
-  <data name="UI.FailedToClearKeySavedDataIsRetainedTryAgain" xml:space="preserve">
-    <value>密鑰清除失敗，儲存的數據仍保留，請重試。</value>
   </data>
   <data name="UI.GeneratingTestData" xml:space="preserve">
     <value>正在生成測試數據...</value>
@@ -1729,9 +1747,6 @@
   </data>
   <data name="UI.TaskFailed" xml:space="preserve">
     <value>任務“{0}”執行失敗：{1}</value>
-  </data>
-  <data name="UI.CouldNotReadTheSavedNexusModsKeyEnterAndSaveItAgainInDeveloperTools" xml:space="preserve">
-    <value>無法讀取已儲存的 N 網金鑰，請在「設定 → 帳號」重新填寫並儲存。</value>
   </data>
   <data name="UI.NexusModsAuthentication" xml:space="preserve">
     <value>N 網認證</value>
@@ -3336,9 +3351,6 @@
   <data name="Browse.DownloadFailed" xml:space="preserve">
     <value>下載失敗：{0}</value>
   </data>
-  <data name="Browse.ApiAuthenticationRequired" xml:space="preserve">
-    <value>Nexus Mods 此操作需要 API Key 或 Bearer JWT 驗證。</value>
-  </data>
   <data name="Browse.ApiMissingData" xml:space="preserve">
     <value>Nexus Mods API 回應缺少 data 欄位。</value>
   </data>
@@ -3356,9 +3368,6 @@
   </data>
   <data name="Browse.NxmUrlInvalid" xml:space="preserve">
     <value>N 網未回傳有效的 HTTPS 下載位址，請重新取得臨時授權。</value>
-  </data>
-  <data name="Browse.NxmAccountMismatch" xml:space="preserve">
-    <value>臨時連結的 N 網帳戶與目前 API 金鑰所屬帳戶不同。請使用同一帳戶登入網頁並重新取得連結，或更換 API 金鑰。</value>
   </data>
   <data name="Browse.FileUnavailable" xml:space="preserve">
     <value>臨時連結對應檔案已刪除、封存或回傳編號不一致，請從網頁重新選擇。</value>
@@ -3557,53 +3566,20 @@
   <data name="Nexus.ManageAuthorization" xml:space="preserve">
     <value>管理授權</value>
   </data>
-  <data name="Nexus.ApiKeySectionTitle" xml:space="preserve">
-    <value>個人 API 金鑰</value>
-  </data>
-  <data name="Nexus.ApiKeyHelp" xml:space="preserve">
-    <value>在 Nexus Mods 網站申請個人 API 金鑰後貼到此處。金鑰僅以加密形式儲存在本機，不會上傳；應用程式不內置任何金鑰。套用金鑰會替換目前的 N 網帳號登入。</value>
-  </data>
-  <data name="Nexus.ApiKeyApplyLink" xml:space="preserve">
-    <value>申請個人 API 金鑰</value>
-  </data>
-  <data name="Nexus.ApiKeyPlaceholder" xml:space="preserve">
-    <value>貼上你的 Nexus Mods API 金鑰</value>
-  </data>
-  <data name="Nexus.ApiKeyApplied" xml:space="preserve">
-    <value>個人 API 金鑰已儲存並套用。</value>
-  </data>
-  <data name="Nexus.ApiKeyCleared" xml:space="preserve">
-    <value>個人 API 金鑰已從本機刪除。</value>
-  </data>
-  <data name="Nexus.ApiKeyInvalid" xml:space="preserve">
-    <value>請輸入有效的 API 金鑰，不能包含換行或控制字元。</value>
-  </data>
-  <data name="Nexus.ApiKeySaveFailed" xml:space="preserve">
-    <value>金鑰儲存失敗，未變更原金鑰，請重試。</value>
-  </data>
-  <data name="Nexus.ApiKeyClearFailed" xml:space="preserve">
-    <value>金鑰清除失敗，儲存的資料仍保留，請重試。</value>
-  </data>
   <data name="Nexus.OAuthSectionTitle" xml:space="preserve">
     <value>N 網帳號登入（OAuth）</value>
   </data>
   <data name="Nexus.OAuthSectionHelp" xml:space="preserve">
-    <value>選用：需已核准的 OAuth 應用程式 Client ID；登入會開啟系統瀏覽器，權杖僅加密儲存在本機。</value>
-  </data>
-  <data name="Nexus.AuthRequiredHint" xml:space="preserve">
-    <value>尚未設定 N 網認證。可在上方填寫個人 API 金鑰，或在下方使用 N 網帳號登入。</value>
+    <value>需要已核准的 OAuth 應用程式 Client ID；登入會開啟系統瀏覽器，權杖僅加密儲存在本機。</value>
   </data>
   <data name="Nexus.SignedIn" xml:space="preserve">
     <value>已登入 N 網：{0}</value>
-  </data>
-  <data name="Nexus.UsingKey" xml:space="preserve">
-    <value>正在使用個人 API 金鑰。</value>
   </data>
   <data name="Nexus.SignedOut" xml:space="preserve">
     <value>尚未登入 N 網。</value>
   </data>
   <data name="Nexus.PendingRegistration" xml:space="preserve">
-    <value>OAuth 應用申請中；核准後設定 Client ID 即可登入。</value>
+    <value>OAuth 應用申請中；設定公開 Client ID 後即可登入。</value>
   </data>
   <data name="Nexus.Waiting" xml:space="preserve">
     <value>請在系統瀏覽器中完成 N 網授權。</value>
@@ -3666,13 +3642,13 @@
     <value>N 網登入狀態已變更，請重試操作。</value>
   </data>
   <data name="Nexus.LoginRequired" xml:space="preserve">
-    <value>請先在「設定 → 帳號」登入 N 網，或填寫個人 API 金鑰。</value>
+    <value>請先在「設定 → 帳號」登入 N 網。</value>
   </data>
   <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>無法讀取已儲存的 N 網憑證，請在「設定 → 帳號」重新登入或填寫個人 API 金鑰。</value>
+    <value>無法讀取已儲存的 N 網憑證，請在「設定 → 帳號」重新登入。</value>
   </data>
   <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>伺服器未接受目前認證。請在「設定 → 帳號」重新登入 N 網，或重新填寫有效的個人 API 金鑰。</value>
+    <value>伺服器未接受目前認證。請在「設定 → 帳號」重新登入 N 網。</value>
   </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>暫時連結的 N 網帳號與目前驗證帳號不同。請用同一帳號登入網頁並重新取得連結，或重新登入 N 網。</value>
@@ -3681,31 +3657,16 @@
     <value>N 網認為暫時授權與帳號或檔案不符。請使用目前驗證帳號重新登入網頁，並完整複製所選檔案的 nxm:// 連結。</value>
   </data>
   <data name="Nexus.ClientIdTesting" xml:space="preserve">
-    <value>OAuth Client ID 測試</value>
+    <value>OAuth 設定</value>
   </data>
   <data name="Nexus.ClientIdTestingHint" xml:space="preserve">
-    <value>Client ID 是公開設定，儲存後立即生效並在重啟後保留，然後到設定的帳號頁登入。留空還原預設設定；更換已登入的 OAuth 應用程式前請先登出，無需 Client Secret。</value>
-  </data>
-  <data name="Nexus.ClientIdPlaceholder" xml:space="preserve">
-    <value>填寫 Nexus Mods 分配的 Client ID</value>
+    <value>正式版本固定使用程式碼中的公開 Client ID 與登記回呼位址；僅 Debug 版本可用環境變數 HD2MIMNT_NEXUS_CLIENT_ID 與 HD2MIMNT_NEXUS_REDIRECT_URI 覆寫，不使用 Client Secret。登入入口位於「設定 → 帳號」。</value>
   </data>
   <data name="Nexus.CallbackUriLabel" xml:space="preserve">
     <value>Callback URI（必須與登記位址完全一致）</value>
   </data>
   <data name="Nexus.ApplyClientId" xml:space="preserve">
     <value>儲存並套用 Client ID</value>
-  </data>
-  <data name="Nexus.ClientIdApplied" xml:space="preserve">
-    <value>Client ID 設定已儲存並套用，可以到設定的帳號頁測試登入。</value>
-  </data>
-  <data name="Nexus.ClientIdInvalid" xml:space="preserve">
-    <value>Client ID 不能包含換行或控制字元。</value>
-  </data>
-  <data name="Nexus.ClientIdLogoutFirst" xml:space="preserve">
-    <value>請先在設定的帳號頁登出 OAuth，再更換 Client ID。</value>
-  </data>
-  <data name="Nexus.ClientIdSaveFailed" xml:space="preserve">
-    <value>Client ID 儲存失敗，原設定保持不變，請重試。</value>
   </data>
   <data name="Accounts.Title" xml:space="preserve">
     <value>帳號</value>
@@ -3815,10 +3776,19 @@
     <value>無法變更 A 網金鑰，原金鑰仍保持不變。</value>
   </data>
   <data name="Ayaka.BrowseHelp" xml:space="preserve">
-    <value>AyakaMods · Helldivers 2。透過瀏覽器下載；下載並匯入會等待本機檔案。公開 API 未提供關鍵字搜尋，請使用清單或模組連結。</value>
+    <value>AyakaMods · Helldivers 2。檔案需在瀏覽器登入 A 網帳號後下載；介面未提供檔案名稱或大小時，下載完成後請點擊「選擇已下載的檔案…」。A 網 API 不支援關鍵字搜尋：搜尋時會在本機讀取完整目錄並篩選模組名稱或作者，首次需要一些時間，索引快取 15 分鐘。</value>
   </data>
   <data name="Ayaka.ListScope" xml:space="preserve">
     <value>A 網 Helldivers 2：共 {0} 項，第 {1} 頁。</value>
+  </data>
+  <data name="Ayaka.Searching" xml:space="preserve">
+    <value>正在搜尋 A 網模組…</value>
+  </data>
+  <data name="Ayaka.SearchIndexing" xml:space="preserve">
+    <value>正在讀取 A 網目錄（{0}/{1} 頁）並搜尋「{2}」…</value>
+  </data>
+  <data name="Ayaka.SearchScope" xml:space="preserve">
+    <value>A 網搜尋「{0}」：共 {1} 項，第 {2} 頁。</value>
   </data>
   <data name="Ayaka.LoadList" xml:space="preserve">
     <value>A 網 · Helldivers 2 · 點選載入清單。</value>
@@ -3867,7 +3837,7 @@
 最新可用版本：{4}</value>
   </data>
   <data name="Ayaka.DownloadHint" xml:space="preserve">
-    <value>A 網透過瀏覽器下載。自動比對所選附件，或手動選擇已下載的檔案；保留原始檔案。</value>
+    <value>A 網檔案需在瀏覽器登入 A 網帳號後下載；介面未提供檔案名稱或大小時，下載完成後請點擊「選擇已下載的檔案…」。保留原始檔案。</value>
   </data>
   <data name="Ayaka.OAuth.SignedIn" xml:space="preserve">
     <value>已登入 A 網 OAuth 帳戶。</value>
@@ -3954,7 +3924,13 @@
     <value>請在瀏覽器下載所選附件：{0}。</value>
   </data>
   <data name="Ayaka.BrowserUpdateHint" xml:space="preserve">
-    <value>A 網檔案由瀏覽器下載；點擊下載並更新後，將等待所選附件並取代原模組。</value>
+    <value>A 網檔案需在瀏覽器登入 A 網帳號後下載；點擊「下載並更新」，下載完成後選擇已下載的檔案以取代原模組。</value>
+  </data>
+  <data name="Ayaka.BrowserManualImport" xml:space="preserve">
+    <value>已在瀏覽器發起下載：{0}。A 網未提供檔案名稱與大小，下載完成後請點擊「選擇已下載的檔案…」匯入。</value>
+  </data>
+  <data name="Ayaka.BrowserManualUpdate" xml:space="preserve">
+    <value>已在瀏覽器發起下載：{0}。A 網未提供檔案名稱與大小，下載完成後請點擊「選擇已下載的檔案…」以取代原模組。</value>
   </data>
   <data name="BrowserDownload.SelectOperation" xml:space="preserve">
     <value>選擇瀏覽器下載檔案</value>
@@ -3972,10 +3948,10 @@
     <value>勾選後，瀏覽模組中的 A 網下載使用 API；取消勾選恢復瀏覽器下載。僅本次執行生效。</value>
   </data>
   <data name="Ayaka.ApiBrowseHelp" xml:space="preserve">
-    <value>AyakaMods · Helldivers 2。已開啟開發測試：透過 API 下載。公開 API 未提供關鍵字搜尋，請使用清單或模組連結。</value>
+    <value>AyakaMods · Helldivers 2。已開啟開發測試：透過 API 下載（線上 A 網 API 下載目前回傳 HTTP 400，建議使用瀏覽器下載）。A 網 API 不支援關鍵字搜尋：搜尋時會在本機讀取完整目錄並篩選模組名稱或作者，首次需要一些時間，索引快取 15 分鐘。</value>
   </data>
   <data name="Ayaka.ApiDownloadHint" xml:space="preserve">
-    <value>開發測試：透過 A 網 API 下載所選檔案，失敗時顯示實際錯誤。</value>
+    <value>開發測試：透過 A 網 API 下載所選檔案，失敗時顯示實際錯誤；線上 API 下載目前回傳 HTTP 400，請改用瀏覽器下載。</value>
   </data>
   <data name="Metadata.OpenSource" xml:space="preserve">
     <value>開啟來源網頁</value>

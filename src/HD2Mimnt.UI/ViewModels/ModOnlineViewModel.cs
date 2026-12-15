@@ -101,7 +101,7 @@ public partial class ModOnlineViewModel(ModOnlineService service, Func<Task> ref
         Files = result.Files;
         SelectedFile = Files.FirstOrDefault();
         Message = Files.Count == 0 ? "没有可下载的托管文件，请查看来源网页。" : IsAyaka
-            ? "A 网文件由浏览器下载；点击下载并更新后，将等待所选附件并替换原模组。" : UseWebsiteAuthorization
+            ? "A 网文件需在浏览器登录 A 网账号后下载；点击“下载并更新”，下载完成后选择已下载的文件以替换原模组。" : UseWebsiteAuthorization
             ? "选择文件后点击下载或更新，将自动打开该文件的 N 网网页。"
             : "已获取文件列表，默认选择主文件。";
     });
@@ -205,7 +205,9 @@ public partial class ModOnlineViewModel(ModOnlineService service, Func<Task> ref
                 using var session = await (browserDownloads ?? throw new InvalidOperationException("浏览器下载接管不可用。"))
                     .StartAsync(file, token);
                 _browserSession = session; IsWaitingForBrowser = true;
-                Message = $"已在浏览器发起下载：{file.FileName}。完成后将自动更新；也可以选择已下载的文件。";
+                Message = !string.IsNullOrWhiteSpace(file.FileName) && file.Size > 0
+                    ? $"已在浏览器发起下载：{file.DisplayName}。完成后将自动更新；也可以选择已下载的文件。"
+                    : $"已在浏览器发起下载：{file.DisplayName}。A 网未提供文件名与大小，下载完成后请点击“选择已下载的文件…”以替换原模组。";
                 try
                 {
                     _websiteLauncher.Open(service.GetWebsiteDownloadUrl(link, file));
@@ -266,7 +268,7 @@ public partial class ModOnlineViewModel(ModOnlineService service, Func<Task> ref
         try
         {
             _websiteLauncher.Open(service.GetWebsiteDownloadUrl(_link, SelectedFile!));
-            Message = $"已在浏览器发起下载：{SelectedFile!.FileName}。";
+            Message = $"已在浏览器发起下载：{SelectedFile!.DisplayName}。";
         }
         catch (Exception ex) { Message = ModPlatformErrorFormatter.Format(ex, "打开模组网页"); }
     }

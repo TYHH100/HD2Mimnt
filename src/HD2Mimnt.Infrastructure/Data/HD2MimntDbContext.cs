@@ -54,8 +54,49 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
     public async Task InitializeDatabaseAsync(CancellationToken cancellationToken = default)
     {
         await _initializationGate.WaitAsync(cancellationToken);
-        try { await InitializeSchemaAsync(cancellationToken); }
+        try
+        {
+            // 跨进程文件锁串行化结构迁移：UI、任务/预览 Worker、Agent、CLI 可能同时启动，
+            // 首次升级时并发执行补列/索引/触发器重建会相互冲突或把瞬时 schema 变化暴露给另一方。
+            using var initLock = await AcquireInitializationLockAsync(cancellationToken);
+            await InitializeSchemaAsync(cancellationToken);
+        }
         finally { _initializationGate.Release(); }
+    }
+
+    private async Task<InitializationLock> AcquireInitializationLockAsync(CancellationToken cancellationToken)
+    {
+        var lockPath = Path.GetFullPath(DatabasePath) + ".init.lock";
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(120);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var stream = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite,
+                    FileShare.None, bufferSize: 1, FileOptions.None);
+                return new InitializationLock(stream, lockPath);
+            }
+            catch (IOException) when (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(100, cancellationToken);
+            }
+            catch (IOException ex)
+            {
+                throw new TimeoutException($"等待数据库初始化锁超时：{lockPath}", ex);
+            }
+        }
+    }
+
+    private sealed class InitializationLock(FileStream stream, string path) : IDisposable
+    {
+        public void Dispose()
+        {
+            stream.Dispose();
+            // 释放后尝试删除锁文件；若另一进程已打开它则删除会失败，保留该文件不影响后续加锁。
+            try { File.Delete(path); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>VACUUM INTO 生成一致快照；备份包内只需要这一份自洽的数据库文件。</summary>
@@ -100,6 +141,25 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
     /// </summary>
     private static async Task EnsureUpgradeEnhancementsAsync(SqliteConnection connection, CancellationToken cancellationToken)
     {
+        // 旧版本使用过的 DeploymentTransactions 仍带指向 Mods/Profiles/LogicalMods 的无级联外键，
+        // 当前版本已不再读写；清空遗留行，避免删除模组或配置时因外键约束失败。空表只读检查，不产生写入。
+        using (var legacyTableCheck = connection.CreateCommand())
+        {
+            legacyTableCheck.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'DeploymentTransactions'";
+            if (Convert.ToInt64(await legacyTableCheck.ExecuteScalarAsync(cancellationToken)) > 0)
+            {
+                using var legacyRowsCheck = connection.CreateCommand();
+                legacyRowsCheck.CommandText = "SELECT EXISTS(SELECT 1 FROM DeploymentTransactions LIMIT 1)";
+                if (Convert.ToInt64(await legacyRowsCheck.ExecuteScalarAsync(cancellationToken)) > 0)
+                {
+                    using var clearLegacy = connection.CreateCommand();
+                    clearLegacy.CommandText = "DELETE FROM DeploymentTransactions";
+                    await clearLegacy.ExecuteNonQueryAsync(cancellationToken);
+                }
+            }
+        }
+
         // FTS 一次性修复：旧触发器可能已写出不一致词条，rebuild 是全量重扫——
         // 只在首次升级执行一次并落标记，不再每次启动都扫。
         using (var settingsMigrationsCheck = connection.CreateCommand())
@@ -122,7 +182,8 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
         }
 
         // 部署查询用 GamePath COLLATE NOCASE 匹配，BINARY 索引无法 seek：换名重建为 NOCASE 索引
-        // （DROP IF EXISTS + 新名 CREATE IF NOT EXISTS 均幂等，只在首次升级时真正重建）。
+        // （旧索引存在才删除、新索引缺失才创建；两者都已就绪时保持零 DDL，避免每次子进程启动
+        // 都改动 schema，与主进程的删除/写入并发冲突）。
         // 极老库可能缺部署表：缺表时跳过，schema 脚本建表后下次启动再建索引。
         using (var deploymentTablesCheck = connection.CreateCommand())
         {
@@ -131,13 +192,22 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
                     AND name IN ('DeploymentRecords', 'DeploymentFiles')";
             if (Convert.ToInt64(await deploymentTablesCheck.ExecuteScalarAsync(cancellationToken)) == 2)
             {
-                using var nocaseIndexCommand = connection.CreateCommand();
-                nocaseIndexCommand.CommandText = @"
-                    DROP INDEX IF EXISTS idx_deployment_gamepath_mod;
-                    DROP INDEX IF EXISTS idx_deploymentfiles_gamepath_target;
-                    CREATE INDEX IF NOT EXISTS idx_deployment_gamepath_mod_nocase ON DeploymentRecords(GamePath COLLATE NOCASE, ModId);
-                    CREATE INDEX IF NOT EXISTS idx_deploymentfiles_gamepath_target_nocase ON DeploymentFiles(GamePath COLLATE NOCASE, TargetPath COLLATE NOCASE);";
-                await nocaseIndexCommand.ExecuteNonQueryAsync(cancellationToken);
+                foreach (var (oldIndex, newIndex, newIndexSql) in new[]
+                         {
+                             ("idx_deployment_gamepath_mod", "idx_deployment_gamepath_mod_nocase",
+                                 "CREATE INDEX IF NOT EXISTS idx_deployment_gamepath_mod_nocase ON DeploymentRecords(GamePath COLLATE NOCASE, ModId)"),
+                             ("idx_deploymentfiles_gamepath_target", "idx_deploymentfiles_gamepath_target_nocase",
+                                 "CREATE INDEX IF NOT EXISTS idx_deploymentfiles_gamepath_target_nocase ON DeploymentFiles(GamePath COLLATE NOCASE, TargetPath COLLATE NOCASE)")
+                         })
+                {
+                    var hasOldIndex = await IndexExistsAsync(connection, oldIndex, cancellationToken);
+                    var hasNewIndex = await IndexExistsAsync(connection, newIndex, cancellationToken);
+                    if (!hasOldIndex && hasNewIndex) continue;
+                    using var indexCommand = connection.CreateCommand();
+                    indexCommand.CommandText = (hasOldIndex ? $"DROP INDEX IF EXISTS {oldIndex};\n" : string.Empty) +
+                        (hasNewIndex ? string.Empty : newIndexSql);
+                    await indexCommand.ExecuteNonQueryAsync(cancellationToken);
+                }
             }
         }
 
@@ -172,6 +242,109 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             alter.CommandText = $"ALTER TABLE Mods ADD COLUMN {column} TEXT";
             await alter.ExecuteNonQueryAsync(cancellationToken);
         }
+    }
+
+    private const string ModsFtsInsertTriggerSql = """
+        CREATE TRIGGER mods_fts_insert AFTER INSERT ON Mods BEGIN
+            INSERT INTO ModsFTS(rowid, Id, Name, Description, Author)
+            VALUES (new.rowid, new.Id, new.Name, new.Description, new.Author);
+        END
+        """;
+
+    private const string ModsFtsUpdateTriggerSql = """
+        CREATE TRIGGER mods_fts_update AFTER UPDATE ON Mods BEGIN
+            INSERT INTO ModsFTS(ModsFTS, rowid, Id, Name, Description, Author)
+            VALUES ('delete', old.rowid, old.Id, old.Name, old.Description, old.Author);
+            INSERT INTO ModsFTS(rowid, Id, Name, Description, Author)
+            VALUES (new.rowid, new.Id, new.Name, new.Description, new.Author);
+        END
+        """;
+
+    private const string ModsFtsDeleteTriggerSql = """
+        CREATE TRIGGER mods_fts_delete AFTER DELETE ON Mods BEGIN
+            INSERT INTO ModsFTS(ModsFTS, rowid, Id, Name, Description, Author)
+            VALUES ('delete', old.rowid, old.Id, old.Name, old.Description, old.Author);
+        END
+        """;
+
+    /// <summary>
+    /// FTS5 同步触发器按需创建：定义已匹配时零 DDL，只有缺失或旧定义才在事务内重建。
+    /// 每次初始化都 DROP/CREATE 触发器会让每个子进程（任务/预览 Worker）启动时都改变 schema，
+    /// 与主进程删除模组（依赖删除触发器）并发时 FTS5 内部准备会失败并报 no such table: Mods。
+    /// </summary>
+    private static async Task EnsureModsFtsTriggersAsync(SqliteConnection connection, CancellationToken cancellationToken)
+    {
+        var expected = new (string Name, string Sql)[]
+        {
+            ("mods_fts_insert", ModsFtsInsertTriggerSql),
+            ("mods_fts_update", ModsFtsUpdateTriggerSql),
+            ("mods_fts_delete", ModsFtsDeleteTriggerSql)
+        };
+        var existing = await ReadModsFtsTriggersAsync(connection, null, cancellationToken);
+        if (TriggersMatch(existing, expected)) return;
+
+        // BEGIN IMMEDIATE 先取得写锁，事务内复查避免重复重建；与初始化文件锁共同覆盖多进程启动。
+        using var transaction = connection.BeginTransaction(deferred: false);
+        existing = await ReadModsFtsTriggersAsync(connection, transaction, cancellationToken);
+        if (TriggersMatch(existing, expected))
+        {
+            transaction.Commit();
+            return;
+        }
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText = $"""
+                DROP TRIGGER IF EXISTS mods_fts_insert;
+                {ModsFtsInsertTriggerSql};
+                DROP TRIGGER IF EXISTS mods_fts_update;
+                {ModsFtsUpdateTriggerSql};
+                DROP TRIGGER IF EXISTS mods_fts_delete;
+                {ModsFtsDeleteTriggerSql};
+                INSERT INTO ModsFTS(ModsFTS) VALUES('rebuild');
+                INSERT OR REPLACE INTO SettingsMigrations(Id) VALUES('ModsFts.RebuildDone');
+                """;
+            await command.ExecuteNonQueryAsync(cancellationToken);
+        }
+        transaction.Commit();
+    }
+
+    private static async Task<Dictionary<string, string>> ReadModsFtsTriggersAsync(
+        SqliteConnection connection, SqliteTransaction? transaction, CancellationToken cancellationToken)
+    {
+        var existing = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        using var read = connection.CreateCommand();
+        if (transaction != null) read.Transaction = transaction;
+        read.CommandText = """
+            SELECT name, sql FROM sqlite_master
+            WHERE type = 'trigger' AND name IN ('mods_fts_insert', 'mods_fts_update', 'mods_fts_delete')
+            """;
+        using var reader = await read.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+            if (!reader.IsDBNull(1)) existing[reader.GetString(0)] = reader.GetString(1);
+        return existing;
+    }
+
+    private static bool TriggersMatch(Dictionary<string, string> existing,
+        (string Name, string Sql)[] expected)
+        => expected.All(trigger => existing.TryGetValue(trigger.Name, out var sql)
+            && TriggerSqlMatches(sql, trigger.Sql));
+
+    private static bool TriggerSqlMatches(string existing, string expected)
+        => string.Equals(NormalizeTriggerSql(existing), NormalizeTriggerSql(expected), StringComparison.OrdinalIgnoreCase);
+
+    private static string NormalizeTriggerSql(string sql)
+    {
+        var collapsed = System.Text.RegularExpressions.Regex.Replace(sql.Trim(), @"\s+", " ");
+        return collapsed.TrimEnd().TrimEnd(';').TrimEnd();
+    }
+
+    private static async Task<bool> IndexExistsAsync(SqliteConnection connection, string name, CancellationToken cancellationToken)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = @Name";
+        command.Parameters.AddWithValue("@Name", name);
+        return Convert.ToInt64(await command.ExecuteScalarAsync(cancellationToken)) > 0;
     }
 
     private async Task InitializeSchemaAsync(CancellationToken cancellationToken)
@@ -451,25 +624,9 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             -- FTS5 触发器：插入时同步
             -- ModsFTS 是 external content 表，更新/删除必须用 'delete' 特殊命令传入旧值；
             -- 直接 UPDATE/DELETE 会按内容表新值反查旧词条，名称含数字/符号时抛 SQLITE_CORRUPT。
-            DROP TRIGGER IF EXISTS mods_fts_insert;
-            CREATE TRIGGER mods_fts_insert AFTER INSERT ON Mods BEGIN
-                INSERT INTO ModsFTS(rowid, Id, Name, Description, Author)
-                VALUES (new.rowid, new.Id, new.Name, new.Description, new.Author);
-            END;
-
-            DROP TRIGGER IF EXISTS mods_fts_update;
-            CREATE TRIGGER mods_fts_update AFTER UPDATE ON Mods BEGIN
-                INSERT INTO ModsFTS(ModsFTS, rowid, Id, Name, Description, Author)
-                VALUES ('delete', old.rowid, old.Id, old.Name, old.Description, old.Author);
-                INSERT INTO ModsFTS(rowid, Id, Name, Description, Author)
-                VALUES (new.rowid, new.Id, new.Name, new.Description, new.Author);
-            END;
-
-            DROP TRIGGER IF EXISTS mods_fts_delete;
-            CREATE TRIGGER mods_fts_delete AFTER DELETE ON Mods BEGIN
-                INSERT INTO ModsFTS(ModsFTS, rowid, Id, Name, Description, Author)
-                VALUES ('delete', old.rowid, old.Id, old.Name, old.Description, old.Author);
-            END;
+            -- 触发器由 EnsureModsFtsTriggersAsync 按需创建：定义已匹配时不重建，避免每次子进程
+            -- 启动都 DROP/CREATE 触发器改变 schema，与主进程的模组删除并发时导致 FTS 内部报
+            -- no such table: Mods / vtable constructor failed。
 
             -- 旧触发器可能已写出不一致的词条：由 InitializeSchemaAsync 的一次性 rebuild
             -- （SettingsMigrations 标记）修复，不在每次启动做全量重扫。
@@ -755,15 +912,18 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
         }
 
         // 这些索引依赖本次新增的列；必须在旧库补列之后创建，不能放进上方初始 SQL。
+        // 旧名 BINARY 部署索引不再创建：EnsureUpgradeEnhancementsAsync 负责迁移为 NOCASE 索引，
+        // 每次启动先建旧索引再删会反复改动 schema，与主进程的删除/写入并发冲突。
         using (var deploymentIndexes = connection.CreateCommand())
         {
             deploymentIndexes.CommandText = """
-                CREATE INDEX IF NOT EXISTS idx_deployment_gamepath_mod ON DeploymentRecords(GamePath, ModId);
-                CREATE INDEX IF NOT EXISTS idx_deploymentfiles_gamepath_target ON DeploymentFiles(GamePath, TargetPath);
                 CREATE INDEX IF NOT EXISTS idx_deploymentfiles_sourcekey ON DeploymentFiles(DeploymentId, SourceKey);
                 """;
             await deploymentIndexes.ExecuteNonQueryAsync(cancellationToken);
         }
+
+        // FTS 触发器按需创建：定义匹配时不重建，避免子进程每次启动都改动 schema。
+        await EnsureModsFtsTriggersAsync(connection, cancellationToken);
 
         // FTS 一次性修复、NOCASE 索引换名与清单 GUID 表达式索引同样依赖上面的补列，
         // 必须在补列之后执行（段内保留表/列存在性防护，老库缺件时自愈跳过）。

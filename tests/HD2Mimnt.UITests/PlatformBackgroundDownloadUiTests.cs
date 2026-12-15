@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
@@ -21,7 +21,7 @@ public sealed partial class FluentAvaloniaUiTests
         using var handler = new BrowseContractHandler { DelayArchive = true };
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         var window = new MainWindow { DataContext = main, Width = 1100, Height = 760 };
         const string link = "nxm://helldivers2/mods/123/files/456?key=background-secret&expires=4102444800&user_id=1";
@@ -126,7 +126,7 @@ public sealed partial class FluentAvaloniaUiTests
         using var handler = new ModLinkApiHandler();
         await using var scope = await UiScope.CreateAsync(seedMods: true, nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("ui-mod-link-key");
+        await scope.SignInNexusAsync();
         var library = main.LibraryViewModel;
         await library.InitializeAsync();
         var target = library.FilteredMods[0];

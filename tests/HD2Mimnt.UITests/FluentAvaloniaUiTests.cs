@@ -295,7 +295,7 @@ public sealed partial class FluentAvaloniaUiTests
     {
         using var handler = new ModLinkApiHandler();
         await using var scope = await UiScope.CreateAsync(seedMods: true, nexusHandler: handler);
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("ui-mod-link-key");
+        await scope.SignInNexusAsync();
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         var library = main.LibraryViewModel;
         await library.InitializeAsync();
@@ -370,7 +370,7 @@ public sealed partial class FluentAvaloniaUiTests
     {
         using var handler = new ModLinkApiHandler();
         await using var scope = await UiScope.CreateAsync(seedMods: true, nexusHandler: handler);
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("ui-mod-link-key");
+        await scope.SignInNexusAsync();
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         var library = main.LibraryViewModel;
         await library.InitializeAsync();
@@ -436,7 +436,7 @@ public sealed partial class FluentAvaloniaUiTests
     {
         using var handler = new ModLinkApiHandler();
         await using var scope = await UiScope.CreateAsync(seedMods: true, nexusHandler: handler);
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("ui-mod-link-key");
+        await scope.SignInNexusAsync();
         var library = scope.Services.GetRequiredService<LibraryViewModel>();
         library.ModOnline!.UseWebsiteAuthorization = false;
         await library.InitializeAsync();
@@ -492,7 +492,7 @@ public sealed partial class FluentAvaloniaUiTests
     {
         using var handler = new ModLinkApiHandler();
         await using var scope = await UiScope.CreateAsync(seedMods: true, nexusHandler: handler);
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("ui-mod-link-key");
+        await scope.SignInNexusAsync();
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         var library = main.LibraryViewModel;
         library.ModOnline!.UseWebsiteAuthorization = false;
@@ -647,7 +647,7 @@ public sealed partial class FluentAvaloniaUiTests
             await dialog.FetchCommand.ExecutionTask!;
             Assert.Contains("设置 → 账号", dialog.Message);
             Assert.Empty(handler.Requests);
-            await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("ui-mod-link-key");
+            await scope.SignInNexusAsync();
             Click("FetchModLinkButton");
             await dialog.FetchCommand.ExecutionTask!;
             Layout();
@@ -725,7 +725,9 @@ public sealed partial class FluentAvaloniaUiTests
                     writer.Write("ui downloaded patch");
                 return new(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(stream.ToArray()) };
             }
-            Assert.Equal("ui-mod-link-key", request.Headers.GetValues("apikey").Single());
+            Assert.False(request.Headers.Contains("apikey"));
+            Assert.Equal("Bearer", request.Headers.Authorization?.Scheme);
+            Assert.Equal("synthetic-access", request.Headers.Authorization?.Parameter);
             var path = request.RequestUri!.AbsolutePath;
             Requests.Add(path);
             if (path == FailurePath)
@@ -3821,6 +3823,18 @@ public sealed partial class FluentAvaloniaUiTests
         }
     }
 
+    private sealed class UiTestOAuthClient : HD2Mimnt.Core.Interfaces.INexusModsOAuthClient
+    {
+        public Task<NexusModsOAuthTokens> LoginAsync(NexusModsOAuthOptions options, Action<Uri> openBrowser,
+            CancellationToken cancellationToken = default) => Task.FromResult(new NexusModsOAuthTokens
+            {
+                AccessToken = "synthetic-access", RefreshToken = "synthetic-refresh",
+                ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30), UserName = "Tester", UserId = "123"
+            });
+        public Task<NexusModsOAuthTokens> RefreshAsync(NexusModsOAuthOptions options, NexusModsOAuthTokens tokens,
+            CancellationToken cancellationToken = default) => throw new InvalidOperationException("Refresh not expected");
+    }
+
     private sealed class UiScope : IAsyncDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), $"HD2Mimnt-FluentUi-{Guid.NewGuid():N}");
@@ -3861,7 +3875,9 @@ public sealed partial class FluentAvaloniaUiTests
                 if (systemLanguage != null) services.AddSingleton(systemLanguage);
                 if (directDownloads != null) services.AddSingleton(directDownloads);
                 if (nexusOAuthOptions != null) services.AddSingleton(nexusOAuthOptions);
+                else services.AddSingleton(new NexusModsOAuthOptions { ClientId = "hd2mimnt-ui-test" });
                 if (nexusOAuthClient != null) services.AddSingleton(nexusOAuthClient);
+                else services.AddSingleton<HD2Mimnt.Core.Interfaces.INexusModsOAuthClient>(new UiTestOAuthClient());
                 if (ayakaOAuthOptions != null) services.AddSingleton(ayakaOAuthOptions);
                 if (ayakaOAuthClient != null) services.AddSingleton(ayakaOAuthClient);
                 if (confirmation != null) services.AddSingleton<IConfirmationService>(confirmation);
@@ -3916,6 +3932,12 @@ public sealed partial class FluentAvaloniaUiTests
                 return scope;
             }
             catch { await scope.DisposeAsync(); throw; }
+        }
+
+        public async Task SignInNexusAsync()
+        {
+            await Services.GetRequiredService<NexusModsAuthService>().LoginAsync(_ => { });
+            Dispatcher.UIThread.RunJobs();
         }
 
         public async ValueTask DisposeAsync()

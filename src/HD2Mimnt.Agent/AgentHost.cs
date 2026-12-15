@@ -223,12 +223,8 @@ internal static class AgentHost
             return registry;
         });
         services.AddSingleton<DownloadManagerService>();
-        // OAuth 配置与 UI 的 NexusModsOAuthConfiguration.Create 同源（环境变量优先，获批后可填常量）。
-        services.AddSingleton(new NexusModsOAuthOptions
-        {
-            ClientId = Environment.GetEnvironmentVariable("HD2MIMNT_NEXUS_CLIENT_ID") ?? "",
-            RedirectUri = Environment.GetEnvironmentVariable("HD2MIMNT_NEXUS_REDIRECT_URI") ?? NexusModsOAuthOptions.DefaultRedirectUri
-        });
+        // 与 UI 共用同一公开配置来源：发行构建固定使用代码常量与登记回调地址。
+        services.AddSingleton(NexusModsOAuthOptions.CreateApplicationDefault());
         services.AddKeyedSingleton<HttpClient>("nexus-oauth", (_, _) =>
             new HttpClient(new System.Net.Http.HttpClientHandler { AllowAutoRedirect = false })
             { Timeout = TimeSpan.FromSeconds(30) });

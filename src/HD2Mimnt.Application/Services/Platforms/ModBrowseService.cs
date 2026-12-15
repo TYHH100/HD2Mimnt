@@ -32,8 +32,9 @@ public sealed class ModBrowseService(IPlatformRegistry platforms, DownloadManage
         => Platform is IPagedBrowsePlatform paged
             ? paged.BrowsePageAsync(feed, page, token) : BrowseAsync(feed, token);
 
-    public Task<PlatformSearchResult> SearchAsync(string query, int page, CancellationToken token)
-        => Browser.SearchBrowseAsync(new() { Query = query, Page = page, PageSize = 20 }, token);
+    public Task<PlatformSearchResult> SearchAsync(string query, int page, CancellationToken token,
+        IProgress<PlatformSearchProgress>? progress = null)
+        => Browser.SearchBrowseAsync(new() { Query = query, Page = page, PageSize = 20 }, progress, token);
 
     public async Task<BrowsedModDetails> GetDetailsAsync(string modId, CancellationToken token = default)
     {

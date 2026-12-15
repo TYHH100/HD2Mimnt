@@ -52,7 +52,9 @@
 
 - `Microsoft.Data.Sqlite` 的异步 API 实际同步执行，设置写事务在后台线程使用短连接；启动加载直接同步读取，禁止用 `Wait()` 等待会回到 UI 调度器的异步方法。短连接禁用连接池，避免备份恢复/目录搬迁时留下文件占用。数据库失败测试使用 SQLite 事务/触发器制造写入错误，不能再锁 `settings.json`。启动定位用的 `storage-locations.json` 负责在数据库打开前定位数据目录，不属于应用偏好设置。来源：https://learn.microsoft.com/dotnet/standard/data/sqlite/async 、https://learn.microsoft.com/dotnet/standard/data/sqlite/connection-strings
 
-- 表结构演进没有迁移框架：`HD2MimntDbContext.InitializeSchemaAsync` 用 `CREATE TABLE IF NOT EXISTS` 建新表，历史新增列靠 `ALTER TABLE ... ADD COLUMN` 逐列补齐（补列前先查 `pragma_table_info`）。**新增列必须同时改 CREATE TABLE 和补列逻辑**，只改前者会让旧库升级后缺列。守护测试在 `tests/HD2Mimnt.Tests/Infrastructure/DatabaseSchemaTests.cs`：结构快照 `schema-snapshot.txt`（268 项）锁住当前列集合，历史补列清单 `HistoricalColumns` 删除后重新初始化必须全部恢复，另验证重复初始化幂等。新增补列时同步 `HistoricalColumns` 与快照文件，并在失败信息里确认旧库升级路径。来源：https://www.sqlite.org/lang_altertable.html
+- 表结构演进没有迁移框架：`HD2MimntDbContext.InitializeSchemaAsync` 用 `CREATE TABLE IF NOT EXISTS` 建新表，历史新增列靠 `ALTER TABLE ... ADD COLUMN` 逐列补齐（补列前先查 `pragma_table_info`）。**新增列必须同时改 CREATE TABLE 和补列逻辑**，只改前者会让旧库升级后缺列。守护测试在 `tests/HD2Mimnt.Tests/Infrastructure/DatabaseSchemaTests.cs`：结构快照 `schema-snapshot.txt`（268 项）锁住当前列集合，历史补列清单 `HistoricalColumns` 删除后重新初始化必须全部恢复，另验证重复初始化幂等。新增补列时同步 `HistoricalColumns` 与快照文件，并在失败信息里确认旧库升级路径。初始化通过数据库旁的 `.init.lock` 文件锁跨进程串行化（释放后尽力删除），FTS 触发器重建使用 `BEGIN IMMEDIATE` 并在事务内复查，避免 UI 与 Worker/Agent 首次升级并发执行 DDL。来源：https://www.sqlite.org/lang_altertable.html
+
+- `DeploymentTransactions` 是已移除的旧部署事务表，仍带指向 `Mods`/`Profiles`/`LogicalMods` 的无级联外键；当前版本不再读写，初始化在表非空时清空遗留行，避免删除模组或配置时触发 `FOREIGN KEY constraint failed`。`DeploymentStateMigrationService` 使用 `BEGIN IMMEDIATE` 先取得写锁再读取迁移，避免多进程同时启动时升级写锁遇到 `SQLITE_BUSY_SNAPSHOT`。
 
 - 设置的同步读取不能等待跨越数据库 `await` 的写入闸门：保存续体等待 UI 线程、配置页刷新在 UI 线程等待读锁时会死锁。读操作使用最近一次提交的只读字典快照，写入/重置/恢复仍串行，数据库成功后整体发布新快照，再释放闸门并通知；失败不发布。回归用受控挂起写入验证读取立即返回旧值，并覆盖成功、失败及实际部署方式保存后的分类点击。来源：https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios
 
@@ -62,7 +64,7 @@
 
 - SQLite 上下文串行初始化 schema，释放时只标记上下文已结束，后续打开连接应拒绝；已取得的独占连接由调用方释放。不要在生产 `DbContext.Dispose` 中调用全局 `ClearAllPools` 或强制 GC，否则会干扰并行测试和其他上下文的连接。
 
-- `ModsFTS` 是 external content 的 FTS5 表，触发器中更新/删除必须用 `INSERT INTO ModsFTS(ModsFTS, ...) VALUES('delete', old...)` 再插入新值；直接 `UPDATE`/`DELETE` 会按内容表已更新的值反查旧词条，改 `Name` 为含数字/符号的名称（如 `MDL3 3.0.0-dev.52`）时抛 `SQLITE_CORRUPT`（Error 11），而 `PRAGMA integrity_check` 仍显示 ok。schema 初始化重建触发器后需 `INSERT INTO ModsFTS(ModsFTS) VALUES('rebuild')` 修复历史不一致。回归见 `ModVersionHistoryTests.Update_WithNewManifestName_ReplacesTitle`。来源：https://www.sqlite.org/fts5.html#external_content_tables
+- `ModsFTS` 是 external content 的 FTS5 表，触发器中更新/删除必须用 `INSERT INTO ModsFTS(ModsFTS, ...) VALUES('delete', old...)` 再插入新值；直接 `UPDATE`/`DELETE` 会按内容表已更新的值反查旧词条，改 `Name` 为含数字/符号的名称（如 `MDL3 3.0.0-dev.52`）时抛 `SQLITE_CORRUPT`（Error 11），而 `PRAGMA integrity_check` 仍显示 ok。初始化只在触发器缺失或定义不匹配时重建并 `INSERT INTO ModsFTS(ModsFTS) VALUES('rebuild')`，定义匹配时零 DDL；索引缺词条会让后续写触发器报 `database disk image is malformed`，因此 `ModRepository` 的 Mods 写操作遇到 FTS 损坏错误会先 `rebuild` 再重试一次。回归见 `ModVersionHistoryTests.Update_WithNewManifestName_ReplacesTitle`、`ModFtsRecoveryTests`。来源：https://www.sqlite.org/fts5.html#external_content_tables
 
 - Avalonia Headless 测试在同一进程只能进行一次 `AppBuilder.SetupWithoutStarting()`；新增窗口布局测试必须复用现有测试应用或拆分到独立测试程序集，不能再创建第二个 AppBuilder，否则会出现初始化冲突、资源缺失或测试宿主不退出。
 

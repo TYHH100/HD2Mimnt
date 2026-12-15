@@ -346,6 +346,65 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         }
     }
 
+    [RelayCommand]
+    private async Task CleanupOrphanModsAsync()
+    {
+        IReadOnlyList<OrphanModDirectory> orphans;
+        IsLoading = true;
+        try
+        {
+            orphans = await _modService.GetOrphanModDirectoriesAsync();
+            if (orphans.Count == 0)
+            {
+                _notificationService.ShowInfo(UiLocalization.Current["Library.CleanOrphanModsNone"],
+                    UiLocalization.Current["Library.CleanOrphanModsTitle"]);
+                return;
+            }
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError(
+                UiLocalization.Current.Format("Library.CleanOrphanModsScanFailed", ex.Message),
+                UiLocalization.Current["Library.CleanOrphanModsTitle"]);
+            return;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+
+        var preview = string.Join("\n", orphans.Take(8).Select(item => $"• {item.Name}\n  {item.Path}"));
+        if (orphans.Count > 8)
+            preview += $"\n{UiLocalization.Current.Format("Library.CleanOrphanModsMore", orphans.Count - 8)}";
+        var message = UiLocalization.Current.Format("Library.CleanOrphanModsConfirm", orphans.Count, preview);
+        if (!await _confirmationService.ConfirmAsync(UiLocalization.Current["Library.CleanOrphanModsTitle"], message))
+            return;
+
+        IsLoading = true;
+        try
+        {
+            var result = await _modService.CleanupOrphanModDirectoriesAsync(orphans.Select(item => item.Path).ToArray());
+            var summary = UiLocalization.Current.Format("Library.CleanOrphanModsResult",
+                result.RemovedCount, result.SkippedCount, result.FailedCount);
+            if (result.Errors.Count > 0)
+                summary += $"\n{string.Join("\n", result.Errors.Take(5))}";
+            if (result.FailedCount > 0)
+                _notificationService.ShowWarning(summary, UiLocalization.Current["Library.CleanOrphanModsTitle"]);
+            else
+                _notificationService.ShowSuccess(summary, UiLocalization.Current["Library.CleanOrphanModsTitle"]);
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError(
+                UiLocalization.Current.Format("Library.CleanOrphanModsFailed", ex.Message),
+                UiLocalization.Current["Library.CleanOrphanModsTitle"]);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
     public IEnumerable<DeploymentMethod> DeploymentMethods => Enum.GetValues<DeploymentMethod>();
 
     /// <summary>排序下拉的本地化选项（直接绑定枚举会显示英文名）。</summary>

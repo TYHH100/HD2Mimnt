@@ -1,5 +1,6 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Platforms;
 using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
@@ -126,8 +127,8 @@ public sealed class ModOnlineService(IPlatformRegistry platforms,
     {
         var platform = platforms.GetPlatform(link.PlatformId)
             ?? throw new InvalidOperationException("模组平台未注册。");
-        if (link.PlatformId == "nexusmods" && platform is IApiKeyPlatform { IsAuthenticated: false })
-            throw new InvalidOperationException("请先在“设置 → 账号”中登录 N 网，或在开发工具应用个人 API Key 测试。");
+        if (link.PlatformId == "nexusmods" && platform is INexusModsAuthPlatform { IsAuthenticated: false })
+            throw new InvalidOperationException("请先在“设置 → 账号”中登录 N 网。");
         return platform;
     }
 }

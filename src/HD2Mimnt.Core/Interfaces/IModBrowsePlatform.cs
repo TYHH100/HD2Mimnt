@@ -8,6 +8,7 @@ public enum ModBrowseFeed { Trending, LatestAdded, LatestUpdated }
 public interface IModBrowsePlatform
 {
     Task<PlatformSearchResult> BrowseAsync(ModBrowseFeed feed, CancellationToken cancellationToken = default);
-    Task<PlatformSearchResult> SearchBrowseAsync(PlatformSearchQuery query, CancellationToken cancellationToken = default);
+    Task<PlatformSearchResult> SearchBrowseAsync(PlatformSearchQuery query, IProgress<PlatformSearchProgress>? progress = null,
+        CancellationToken cancellationToken = default);
     Task<PlatformModInfo> GetBrowseDetailsAsync(string modId, CancellationToken cancellationToken = default);
 }

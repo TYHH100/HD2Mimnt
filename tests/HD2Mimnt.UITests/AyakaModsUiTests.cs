@@ -406,7 +406,8 @@ public sealed partial class FluentAvaloniaUiTests
             await vm.RefreshCommand.ExecutionTask!; Layout(window);
             Assert.Equal("/api/mod-games/119/mods/?order=download_count&direction=desc&page=1", ayaka.Paths.Last());
             Assert.Equal("A 网模组", Assert.Single(vm.Mods).Info.Name);
-            Assert.False(view.FindControl<Button>("BrowseSearchButton")!.IsEffectivelyEnabled);
+            Assert.True(view.FindControl<Button>("BrowseSearchButton")!.IsEffectivelyEnabled);
+            Assert.True(vm.CanSearch);
             Assert.True(vm.CanNextPage);
             Click(window, view.FindControl<Button>("BrowseNextPageButton")!);
             await vm.NextPageCommand.ExecutionTask!; Layout(window);
@@ -447,6 +448,51 @@ public sealed partial class FluentAvaloniaUiTests
             dev.Close(); await main.BrowseModsViewModel!.CloseAsync();
             window.Close(); app.RequestedThemeVariant = originalTheme;
         }
+    }
+
+    [AvaloniaFact]
+    public async Task AyakaSearch_ShouldEnableSearchIndexCatalogLocallyAndSwitchLanguages()
+    {
+        using var ayaka = new AyakaUiHandler();
+        await using var scope = await UiScope.CreateAsync(ayakaHandler: ayaka, ayakaDownloadHandler: ayaka);
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await scope.Services.GetRequiredService<AyakaModsAuthService>().ApplyApiKeyAsync("synthetic-ui-ayaka-key");
+        var vm = main.BrowseModsViewModel!;
+        vm.SelectedPlatform = vm.Platforms.Single(p => p.Id == "ayakamods"); await vm.PlatformChange;
+        var view = new BrowseModsView { DataContext = vm };
+        var window = new Window { Content = view, Width = 960, Height = 740 };
+        try
+        {
+            window.Show();
+            void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); using var frame = window.CaptureRenderedFrame(); }
+            Layout();
+            var input = view.FindControl<TextBox>("BrowseSearchInput")!;
+            var button = view.FindControl<Button>("BrowseSearchButton")!;
+            Assert.True(input.IsEffectivelyEnabled);
+            Assert.True(button.IsEffectivelyEnabled);
+            input.Text = "模组"; Layout();
+            await vm.SearchCommand.ExecuteAsync(null); Layout();
+            Assert.Contains("/api/mod-games/119/mods/?order=mod_date&direction=asc&page=1", ayaka.Paths);
+            Assert.Contains("/api/mod-games/119/mods/?order=mod_date&direction=asc&page=2", ayaka.Paths);
+            Assert.Equal("A 网模组", Assert.Single(vm.Mods).Info.Name);
+            Assert.True(vm.IsSearchResults);
+            Assert.Contains("共 1 项", vm.ScopeDescription);
+            // 目录索引已缓存：再次搜索不再请求列表接口。
+            var requests = ayaka.Paths.Count;
+            input.Text = "A 网"; Layout();
+            await vm.SearchCommand.ExecuteAsync(null); Layout();
+            Assert.Equal(requests, ayaka.Paths.Count);
+            var localization = scope.Services.GetRequiredService<ILocalizationService>();
+            HD2Mimnt.UI.Localization.UiLocalization.Current.Attach(localization);
+            foreach (var language in new[] { "en-US", "zh-TW", "zh-CN" })
+            {
+                await localization.SetLanguageAsync(language); Layout();
+                Assert.Equal(localization.Format("Ayaka.SearchScope", "A 网", 1, 1), view.FindControl<TextBlock>("BrowseScopeText")!.Text);
+                Assert.Equal(localization["Browse.Search"], button.Content);
+                Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == localization["Ayaka.BrowseHelp"] && text.IsEffectivelyVisible);
+            }
+        }
+        finally { await vm.CloseAsync(); window.Content = null; window.Close(); }
     }
 
     private sealed class AyakaUiHandler : HttpMessageHandler

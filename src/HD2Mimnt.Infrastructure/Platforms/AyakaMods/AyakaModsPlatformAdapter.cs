@@ -14,12 +14,18 @@ public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePl
     IModFileDownloadPlatform, IModDownloadAccessPlatform, IApiKeyPlatform, IPagedBrowsePlatform, IDisposable
 {
     public const string Helldivers2GameId = "119";
+    // 公开 API 无关键词参数：搜索在本机读取完整目录后筛选，缓存 15 分钟并单飞，避免重复整表扫描。
+    private static readonly TimeSpan CatalogLifetime = TimeSpan.FromMinutes(15);
+    private const int MaxCatalogPages = 500;
     private readonly AyakaModsApiClient _api;
     private readonly HttpClient _downloadClient;
     private readonly IHttpDownloadService _downloads;
     private readonly IDownloadOptionsProvider? _options;
+    private readonly TimeProvider _time;
     // Cache only mapped public metadata: no version DTOs, raw storage URLs or credentials.
     private readonly ConcurrentDictionary<string, (DateTime Expires, int Revision, object Value)> _cache = new();
+    private readonly SemaphoreSlim _catalogGate = new(1, 1);
+    private CatalogSnapshot? _catalog;
     public override string Id => "ayakamods";
     public override string Name => "Ayaka Mods";
     public override PlatformCapabilities Capabilities => PlatformCapabilities.Metadata | PlatformCapabilities.Versions |
@@ -28,17 +34,18 @@ public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePl
 
     public AyakaModsPlatformAdapter(HttpClient apiClient, IDownloadOptionsProvider? options = null,
         string? resumeDirectory = null, string? tempDirectory = null, HttpMessageHandler? downloadTransport = null,
-        ILogger<AyakaModsPlatformAdapter>? logger = null) : base(apiClient)
+        ILogger<AyakaModsPlatformAdapter>? logger = null, TimeProvider? time = null) : base(apiClient)
     {
         _api = new(apiClient, logger);
         _options = options;
+        _time = time ?? TimeProvider.System;
         _downloadClient = new(new DirectDownloadResponseGuard(new AyakaModsDownloadHandler(() => _api.ApiKey,
             downloadTransport ?? new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }, logger)));
         _downloads = new HttpDownloadService(_downloadClient, options, resumeDirectory, tempDirectory);
     }
 
-    public void SetApiKey(string value) { _api.SetApiKey(value); _cache.Clear(); }
-    public void ClearApiKey() { _api.ClearApiKey(); _cache.Clear(); }
+    public void SetApiKey(string value) { _api.SetApiKey(value); _catalog = null; _cache.Clear(); }
+    public void ClearApiKey() { _api.ClearApiKey(); _catalog = null; _cache.Clear(); }
 
     private T? Cached<T>(string key, CancellationToken token) where T : class
     {
@@ -96,10 +103,112 @@ public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePl
     }
 
     public override Task<PlatformSearchResult> SearchAsync(PlatformSearchQuery query, CancellationToken cancellationToken = default)
-        => SearchBrowseAsync(query, cancellationToken);
+        => SearchBrowseAsync(query, cancellationToken: cancellationToken);
 
-    public Task<PlatformSearchResult> SearchBrowseAsync(PlatformSearchQuery query, CancellationToken cancellationToken = default)
-        => throw new NotSupportedException("A 网公开 API 暂未提供关键词搜索，请使用列表或模组链接。");
+    /// <summary>公开 API 只提供分页列表：顺序读取完整目录后在本机按模组名或作者筛选，再按页返回。</summary>
+    public async Task<PlatformSearchResult> SearchBrowseAsync(PlatformSearchQuery query, IProgress<PlatformSearchProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var terms = (query.Query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (terms.Length == 0) throw new ArgumentException("请输入模组名或作者后搜索。");
+        var page = Math.Max(1, query.Page);
+        var pageSize = Math.Clamp(query.PageSize, 1, 100);
+        var catalog = await GetCatalogAsync(cancellationToken, progress);
+        cancellationToken.ThrowIfCancellationRequested();
+        var matches = new List<(PlatformModInfo Mod, int Score)>();
+        foreach (var mod in catalog.Mods)
+        {
+            var score = MatchScore(mod, terms);
+            if (score > 0) matches.Add((mod, score));
+        }
+        matches.Sort(static (left, right) =>
+        {
+            var order = right.Score.CompareTo(left.Score);
+            if (order == 0) order = right.Mod.DownloadCount.CompareTo(left.Mod.DownloadCount);
+            if (order == 0) order = StringComparer.OrdinalIgnoreCase.Compare(left.Mod.Name, right.Mod.Name);
+            return order != 0 ? order : StringComparer.Ordinal.Compare(left.Mod.Id, right.Mod.Id);
+        });
+        var skip = (long)(page - 1) * pageSize;
+        var pageMods = skip >= matches.Count ? new List<PlatformModInfo>()
+            : matches.Skip((int)skip).Take(pageSize).Select(item => item.Mod).ToList();
+        return new PlatformSearchResult
+        {
+            Mods = pageMods, TotalCount = matches.Count, Page = page, PageSize = pageSize,
+            ScopeDescription = $"Ayaka Mods · Helldivers 2 · {matches.Count}/{catalog.Mods.Count}"
+        };
+    }
+
+    private CatalogSnapshot? CurrentCatalog()
+    {
+        var snapshot = _catalog;
+        return snapshot != null && snapshot.Revision == _api.Revision && _time.GetUtcNow() < snapshot.ExpiresAt ? snapshot : null;
+    }
+
+    private async Task<CatalogSnapshot> GetCatalogAsync(CancellationToken token, IProgress<PlatformSearchProgress>? progress)
+    {
+        _api.EnsureAuthenticated();
+        token.ThrowIfCancellationRequested();
+        if (CurrentCatalog() is { } cached) return cached;
+        await _catalogGate.WaitAsync(token);
+        try
+        {
+            if (CurrentCatalog() is { } ready) return ready;
+            var revision = _api.Revision;
+            var game = await GetGameIdAsync(token);
+            // 按发布时间升序翻页：新发布的模组追加在末尾，读取期间已读页保持稳定。
+            var mods = new List<PlatformModInfo>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            for (var page = 1; ; page++)
+            {
+                token.ThrowIfCancellationRequested();
+                var response = await _api.GetAsync($"mod-games/{game}/mods/?order=mod_date&direction=asc&page={page}", token);
+                var items = Array(response, "mods");
+                if (items.Any(mod => Text(mod, "game_id") != game)) throw new JsonException("A 网列表包含其它游戏，已拒绝显示。");
+                var pagination = Property(response, "pagination");
+                var current = checked((int)Number(pagination, "current_page"));
+                var size = checked((int)Number(pagination, "per_page"));
+                var total = checked((int)Number(pagination, "total"));
+                var last = checked((int)Number(pagination, "last_page"));
+                if (size < 1 || total < 0 || last < 1 || last > MaxCatalogPages) throw new JsonException("A 网分页信息无效。");
+                if (current != page)
+                {
+                    // 扫描期间目录缩短时服务器可能回退到末页：以已读取部分作为快照。
+                    if (current < page) break;
+                    throw new JsonException("A 网分页信息无效。");
+                }
+                foreach (var mod in items)
+                {
+                    var info = Mod(mod);
+                    if (seen.Add(info.Id)) mods.Add(info);
+                }
+                progress?.Report(new(page, last));
+                if (page >= last) break;
+            }
+            token.ThrowIfCancellationRequested();
+            var snapshot = new CatalogSnapshot(revision, _time.GetUtcNow().Add(CatalogLifetime), mods);
+            _api.EnsureRevision(revision);
+            _catalog = snapshot;
+            return snapshot;
+        }
+        finally { _catalogGate.Release(); }
+    }
+
+    /// <summary>每个关键词都须出现在模组名或作者中；命中名称优先于作者，名称前缀优先于包含。</summary>
+    private static int MatchScore(PlatformModInfo mod, string[] terms)
+    {
+        var score = 0;
+        foreach (var term in terms)
+        {
+            var inName = mod.Name.Contains(term, StringComparison.OrdinalIgnoreCase);
+            var inAuthor = mod.Author.Contains(term, StringComparison.OrdinalIgnoreCase);
+            if (!inName && !inAuthor) return 0;
+            if (inName) score += 2 + (mod.Name.StartsWith(term, StringComparison.OrdinalIgnoreCase) ? 1 : 0);
+            else score += 1;
+        }
+        return score;
+    }
+
+    private sealed record CatalogSnapshot(int Revision, DateTimeOffset ExpiresAt, IReadOnlyList<PlatformModInfo> Mods);
 
     public async Task<PlatformModInfo> GetBrowseDetailsAsync(string modId, CancellationToken cancellationToken = default)
     {
@@ -151,7 +260,10 @@ public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePl
         var files = await GetFilesAsync(modId, cancellationToken: cancellationToken);
         if (!files.Any(file => file.Id == fileVersionId)) throw new InvalidOperationException("所选 A 网文件已不可用，请重新检查。");
         var parts = fileVersionId.Split(':');
-        var uri = new Uri(AyakaModsApiClient.BaseUri, $"mod-versions/{parts[1]}/download?file={parts[2]}");
+        if (parts.Length is not (2 or 3) || parts[0] != "ayaka-file") throw new InvalidOperationException("所选 A 网文件已不可用，请重新检查。");
+        // 版本条目 ayaka-file:{versionId} 没有附件编号，直接请求版本下载；旧的三段式仍带 file= 参数。
+        var path = parts.Length == 3 ? $"mod-versions/{parts[1]}/download?file={parts[2]}" : $"mod-versions/{parts[1]}/download";
+        var uri = new Uri(AyakaModsApiClient.BaseUri, path);
         var configured = _options == null ? new DownloadOptions() : await _options.GetOptionsAsync();
         // Ayaka's fair-use guidance takes precedence over a user's global parallel segment setting.
         var options = new DownloadOptions { MaxParallelSegments = 1, MinimumSegmentSize = configured.MinimumSegmentSize,
@@ -160,5 +272,5 @@ public sealed class AyakaModsPlatformAdapter : BasePlatformAdapter, IModBrowsePl
         return await _downloads.DownloadAsync(uri, options, progress, cancellationToken, resumeKey: $"ayakamods:{modId}:{fileVersionId}");
     }
 
-    public void Dispose() { _downloadClient.Dispose(); _api.Dispose(); }
+    public void Dispose() { _downloadClient.Dispose(); _api.Dispose(); _catalogGate.Dispose(); }
 }

@@ -141,6 +141,48 @@ public sealed class NexusModsOAuthTests
         Assert.DoesNotContain("synthetic-refresh-old", ex.Message);
     }
 
+    [Theory]
+    [InlineData("match")]
+    [InlineData("array-match")]
+    public async Task Token_WithMatchingAudience_ShouldBeAccepted(string audienceKind)
+    {
+        using var rsa = RSA.Create(2048);
+        using var handler = new TokenHandler(rsa) { AudienceKind = audienceKind };
+        using var http = new HttpClient(handler);
+        var client = new NexusModsOAuthClient(http, tokenPublicKey: rsa.ExportSubjectPublicKeyInfoPem());
+        var tokens = await client.RefreshAsync(Options(), OldTokens());
+        Assert.Equal("Tester", tokens.UserName);
+    }
+
+    [Fact]
+    public async Task Token_WithoutAudience_ShouldBeAcceptedForOfficialNexusAccessTokenShape()
+    {
+        using var rsa = RSA.Create(2048);
+        using var handler = new TokenHandler(rsa);
+        using var http = new HttpClient(handler);
+        var client = new NexusModsOAuthClient(http, tokenPublicKey: rsa.ExportSubjectPublicKeyInfoPem());
+        var tokens = await client.RefreshAsync(Options(), OldTokens());
+        Assert.Equal("123", tokens.UserId);
+    }
+
+    [Theory]
+    [InlineData("mismatch")]
+    [InlineData("array-mismatch")]
+    [InlineData("number")]
+    [InlineData("empty-array")]
+    [InlineData("empty")]
+    [InlineData("null")]
+    public async Task Token_WithInvalidAudience_ShouldBeRejected(string audienceKind)
+    {
+        using var rsa = RSA.Create(2048);
+        using var handler = new TokenHandler(rsa) { AudienceKind = audienceKind };
+        using var http = new HttpClient(handler);
+        var client = new NexusModsOAuthClient(http, tokenPublicKey: rsa.ExportSubjectPublicKeyInfoPem());
+        var ex = await Assert.ThrowsAsync<NexusModsOAuthException>(() => client.RefreshAsync(Options(), OldTokens()));
+        Assert.Contains("无效", ex.Message);
+        Assert.DoesNotContain(handler.AccessToken!, ex.Message);
+    }
+
     [Fact]
     public async Task Login_MissingRegistration_ShouldNotOpenBrowserOrListen()
     {
@@ -195,6 +237,7 @@ public sealed class NexusModsOAuthTests
     private sealed class TokenHandler(RSA rsa) : HttpMessageHandler
     {
         public string? Fault { get; init; }
+        public string? AudienceKind { get; init; }
         public HttpStatusCode Status { get; init; } = HttpStatusCode.OK;
         public bool OmitRefreshToken { get; set; }
         public bool UseJwks { get; init; }
@@ -229,12 +272,26 @@ public sealed class NexusModsOAuthTests
             if (Status != HttpStatusCode.OK) return new(Status) { Content = new StringContent("echo synthetic-refresh-old") };
             var header = Encode(JsonSerializer.SerializeToUtf8Bytes(new { alg = Fault == "algorithm" ? "none" : "RS256",
                 kid = UseJwks ? "current-key" : null, jku = "https://untrusted.invalid/keys" }));
-            var payload = Encode(JsonSerializer.SerializeToUtf8Bytes(new
+            var payloadData = new Dictionary<string, object?>
             {
-                iss = Fault == "issuer" ? "wrong-service" : "nexus-user-service", sub = "123",
-                exp = DateTimeOffset.UtcNow.AddMinutes(Fault == "expired" ? -10 : 30).ToUnixTimeSeconds(),
-                user = new { id = Fault == "user" ? 999 : 123, username = "Tester" }
-            }));
+                ["iss"] = Fault == "issuer" ? "wrong-service" : "nexus-user-service", ["sub"] = "123",
+                ["exp"] = DateTimeOffset.UtcNow.AddMinutes(Fault == "expired" ? -10 : 30).ToUnixTimeSeconds(),
+                ["user"] = new { id = Fault == "user" ? 999 : 123, username = "Tester" }
+            };
+            if (AudienceKind != null)
+                payloadData["aud"] = AudienceKind switch
+                {
+                    "match" => "hd2mimnt-test",
+                    "array-match" => new[] { "other", "hd2mimnt-test" },
+                    "mismatch" => "other-client",
+                    "array-mismatch" => new[] { "other-client" },
+                    "number" => 123,
+                    "empty-array" => Array.Empty<string>(),
+                    "empty" => "",
+                    "null" => null,
+                    _ => throw new InvalidOperationException("Unknown audience kind: " + AudienceKind)
+                };
+            var payload = Encode(JsonSerializer.SerializeToUtf8Bytes(payloadData));
             var signature = rsa.SignData(Encoding.ASCII.GetBytes(header + "." + payload), HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
             if (Fault == "signature") signature[0] ^= 0xFF;
             AccessToken = header + "." + payload + "." + Encode(signature);

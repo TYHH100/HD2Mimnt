@@ -94,7 +94,7 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
                 ["grant_type"] = "authorization_code", ["client_id"] = options.ClientId,
                 ["redirect_uri"] = options.RedirectUri, ["scope"] = "", ["code"] = code,
                 ["code_verifier"] = verifier
-            }, null, timeout.Token);
+            }, null, options.ClientId, timeout.Token);
         }
         catch (Exception ex) when (timeout.IsCancellationRequested &&
             ex is OperationCanceledException or HttpListenerException or ObjectDisposedException)
@@ -112,14 +112,14 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
         {
             ["grant_type"] = "refresh_token", ["client_id"] = options.ClientId,
             ["refresh_token"] = tokens.RefreshToken
-        }, tokens.RefreshToken, cancellationToken);
+        }, tokens.RefreshToken, options.ClientId, cancellationToken);
         if (refreshed.UserId != tokens.UserId)
             throw new NexusModsOAuthException("刷新令牌的账户与原登录账户不同，请重新登录。", true);
         return refreshed;
     }
 
     private async Task<NexusModsOAuthTokens> RequestTokensAsync(Dictionary<string, string> fields,
-        string? previousRefreshToken, CancellationToken token)
+        string? previousRefreshToken, string expectedAudience, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "https://users.nexusmods.com/oauth/token")
         { Content = new FormUrlEncodedContent(fields) };
@@ -150,7 +150,7 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
             if (string.IsNullOrWhiteSpace(access) || string.IsNullOrWhiteSpace(refresh) ||
                 refresh.Any(char.IsControl) || lifetime <= 0 || lifetime > 31536000)
                 throw new JsonException();
-            var (userId, name, expiry) = await ValidateAccessTokenAsync(access, token);
+            var (userId, name, expiry) = await ValidateAccessTokenAsync(access, expectedAudience, token);
             var responseExpiry = _time.GetUtcNow().AddSeconds(lifetime);
             return new()
             {
@@ -163,7 +163,8 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
         { throw new NexusModsOAuthException("N 网令牌响应或签名无效，未保存登录信息，请重新登录。"); }
     }
 
-    private async Task<(string UserId, string Name, DateTimeOffset Expiry)> ValidateAccessTokenAsync(string access, CancellationToken token)
+    private async Task<(string UserId, string Name, DateTimeOffset Expiry)> ValidateAccessTokenAsync(string access,
+        string expectedAudience, CancellationToken token)
     {
         var parts = access.Split('.');
         if (parts.Length != 3) throw new JsonException();
@@ -182,6 +183,11 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
         using var payload = JsonDocument.Parse(Decode(parts[1]));
         var root = payload.RootElement;
         if (root.GetProperty("iss").GetString() is not ("nexus-user-service" or "https://users.nexusmods.com"))
+            throw new JsonException();
+        // Nexus 官方 OAuth 指南的访问令牌示例不含 aud（Discovery 仅列出 aud 为受支持声明）。
+        // 按 RFC 7519 §4.1.3：aud 存在时必须包含本应用登记的 Client ID，不匹配或格式错误一律拒绝；
+        // 官方规范未强制该令牌携带 aud，因此缺失时不额外要求。
+        if (root.TryGetProperty("aud", out var audience) && !AudienceMatches(audience, expectedAudience))
             throw new JsonException();
         var expiry = DateTimeOffset.FromUnixTimeSeconds(root.GetProperty("exp").GetInt64());
         if (expiry <= _time.GetUtcNow() || (root.TryGetProperty("nbf", out var nbf) &&
@@ -239,6 +245,18 @@ public sealed class NexusModsOAuthClient(HttpClient httpClient, TimeProvider? ti
             return Verify();
         }
         finally { _keyGate.Release(); }
+    }
+
+    private static bool AudienceMatches(JsonElement audience, string expectedAudience)
+    {
+        if (string.IsNullOrWhiteSpace(expectedAudience)) return false;
+        return audience.ValueKind switch
+        {
+            JsonValueKind.String => string.Equals(audience.GetString(), expectedAudience, StringComparison.Ordinal),
+            JsonValueKind.Array => audience.EnumerateArray().Any(item => item.ValueKind == JsonValueKind.String &&
+                string.Equals(item.GetString(), expectedAudience, StringComparison.Ordinal)),
+            _ => false
+        };
     }
 
     private static async Task ReplyAsync(HttpListenerContext context, int status, string message, CancellationToken token)

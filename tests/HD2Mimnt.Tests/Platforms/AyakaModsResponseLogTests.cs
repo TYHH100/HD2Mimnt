@@ -105,7 +105,7 @@ public sealed partial class AyakaModsPlatformTests
         await platform.BrowsePageAsync(ModBrowseFeed.LatestUpdated, 2);
         await platform.GetFilesAsync("42");
         Assert.Contains(logger.Messages, log => log.Contains("获取游戏模组列表") && log.Contains("/api/mod-games/119/mods/"));
-        Assert.Contains(logger.Messages, log => log.Contains("获取模组版本与文件列表") && log.Contains("/api/mods/42/versions/"));
+        Assert.Contains(logger.Messages, log => log.Contains("获取模组版本列表") && log.Contains("/api/mods/42/versions/"));
         Assert.Contains("GET https://ayakamods.com/api/mod-games/119/mods/?order=last_update&direction=desc&page=2", string.Join("\n", logger.Messages));
         Assert.Contains("https://untrusted.test/raw-secret", string.Join("\n", logger.Messages)); // No credential field: retain the full address.
     }

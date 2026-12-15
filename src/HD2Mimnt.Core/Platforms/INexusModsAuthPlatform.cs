@@ -8,7 +8,7 @@ namespace HD2Mimnt.Core.Platforms;
 /// </summary>
 public interface INexusModsAuthPlatform
 {
-    /// <summary>当前是否持有可用凭据（API Key 或 OAuth 令牌）。</summary>
+    /// <summary>当前是否持有可用的 OAuth 访问令牌。</summary>
     bool IsAuthenticated { get; }
 
     /// <summary>最近一次响应解析出的限速配额。</summary>
@@ -17,13 +17,10 @@ public interface INexusModsAuthPlatform
     /// <summary>限速配额变化通知。</summary>
     event EventHandler? RateLimitChanged;
 
-    /// <summary>写入 API Key 凭据（个人密钥登录）。</summary>
-    void SetApiKey(string apiKey);
-
     /// <summary>写入 OAuth 令牌提供器（浏览器登录）。</summary>
     void SetOAuthAuthentication(Func<CancellationToken, Task<string>> tokenProvider);
 
-    /// <summary>清除全部凭据，回到未登录状态。</summary>
+    /// <summary>清除 OAuth 凭据，回到未登录状态。</summary>
     void ClearAuthentication();
 
     /// <summary>主动刷新限速配额。</summary>

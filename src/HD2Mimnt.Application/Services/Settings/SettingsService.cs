@@ -383,7 +383,6 @@ public static class SettingKeys
     public const string UpdatesChannel = "Updates.Channel";
 
     // 下载相关
-    public const string NexusOAuthTestClientId = "Nexus.OAuthTestClientId";
     public const string DownloadParallelSegments = "Download.ParallelSegments";
     public const string DownloadSegmentSizeKiB = "Download.SegmentSizeKiB";
     public const string LegacyDownloadSegmentSizeMiB = "Download.SegmentSizeMiB";

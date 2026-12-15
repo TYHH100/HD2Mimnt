@@ -141,7 +141,6 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("browse download", "browse download <平台模组ID|链接> [--file 序号]", "下载并导入（Worker 任务）。", RequiresYes: true), CliHandlers.Browse.DownloadAsync);
         Add(new CliCommandDescriptor("download direct", "download direct <URL> [--out 目录]", "直链下载。", RequiresYes: true), CliHandlers.Download.DirectAsync);
         Add(new CliCommandDescriptor("account nexus status", "account nexus status", "检查 Nexus 凭据与限流状态（只读）。"), CliHandlers.Account.NexusStatusAsync);
-        Add(new CliCommandDescriptor("account nexus api-key", "account nexus api-key [--key KEY]", "保存 Nexus API Key（CLI 授权路径）。", RequiresYes: true), CliHandlers.Account.NexusApiKeyAsync);
         Add(new CliCommandDescriptor("account nexus logout", "account nexus logout", "退出 Nexus 登录。", RequiresYes: true), CliHandlers.Account.NexusLogoutAsync);
         Add(new CliCommandDescriptor("account ayaka status", "account ayaka status", "查看 Ayaka 凭据状态（只读）。"), CliHandlers.Account.AyakaStatusAsync);
         Add(new CliCommandDescriptor("account ayaka api-key", "account ayaka api-key [--key KEY]", "保存 Ayaka API Key。", RequiresYes: true), CliHandlers.Account.AyakaApiKeyAsync);

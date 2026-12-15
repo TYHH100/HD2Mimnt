@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 namespace HD2Mimnt.Infrastructure.Platforms;
 
 /// <summary>Nexus module entry point implementing the shared platform contract.</summary>
-public class NexusModsPlatformAdapter : BasePlatformAdapter, IModFileDownloadPlatform, IModProtocolDownloadPlatform, IModBrowsePlatform, IModDownloadAccessPlatform, IApiKeyPlatform, INexusModsAuthPlatform
+public class NexusModsPlatformAdapter : BasePlatformAdapter, IModFileDownloadPlatform, IModProtocolDownloadPlatform, IModBrowsePlatform, IModDownloadAccessPlatform, INexusModsAuthPlatform
 {
     private readonly NexusModsApiClient _api;
     private readonly NexusModsFileService _files;
@@ -39,10 +39,7 @@ public class NexusModsPlatformAdapter : BasePlatformAdapter, IModFileDownloadPla
         _browse = new NexusModsBrowseService(_api);
     }
 
-    public void SetApiKey(string apiKey) => _api.SetApiKey(apiKey);
-    public void SetBearerToken(string token) => _api.SetBearerToken(token);
     public void SetOAuthAuthentication(Func<CancellationToken, Task<string>> tokenProvider) => _api.SetOAuthAuthentication(tokenProvider);
-    public void ClearApiKey() => _api.ClearApiKey();
     public void ClearAuthentication() => _api.ClearAuthentication();
     public bool IsAuthenticated => _api.IsAuthenticated;
     public NexusModsRateLimit RateLimit => _api.RateLimit;
@@ -60,7 +57,8 @@ public class NexusModsPlatformAdapter : BasePlatformAdapter, IModFileDownloadPla
     public Task<PlatformModInfo> GetBrowseDetailsAsync(string modId, CancellationToken cancellationToken = default)
         => _browse.GetDetailsAsync(modId, cancellationToken);
 
-    public Task<PlatformSearchResult> SearchBrowseAsync(PlatformSearchQuery query, CancellationToken cancellationToken = default)
+    public Task<PlatformSearchResult> SearchBrowseAsync(PlatformSearchQuery query, IProgress<PlatformSearchProgress>? progress = null,
+        CancellationToken cancellationToken = default)
         => _browse.SearchAsync(query, cancellationToken);
 
     /// <summary>Checks public API availability, not credential validity (v3 has no validation endpoint).</summary>

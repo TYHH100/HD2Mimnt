@@ -1,4 +1,6 @@
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Data;
+using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 using Xunit;
 
@@ -96,6 +98,43 @@ public sealed class SqlForeignKeysTests : IDisposable
                 Assert.Equal(defaultId.ToString(), await command.ExecuteScalarAsync());
             }
         }
+    }
+
+    /// <summary>另一进程删除模组后，UI 用旧配置快照保存不得因 ProfileMods 外键失败，已删成员应被跳过。</summary>
+    [Fact]
+    public async Task ProfileUpdate_AfterModDeletedByAnotherProcess_SkipsMissingMember()
+    {
+        Directory.CreateDirectory(_root);
+        using var db = new HD2MimntDbContext(Path.Combine(_root, "hd2mimnt.db"));
+        await db.InitializeDatabaseAsync();
+        var profileRepository = new ProfileRepository(db);
+        var modRepository = new ModRepository(db);
+        var mod = new Mod
+        {
+            Id = Guid.NewGuid(), Name = "Deleted Elsewhere", Version = "1", Path = "C:\\m",
+            ImportedAt = DateTime.UtcNow, ModifiedAt = DateTime.UtcNow
+        };
+        await modRepository.AddAsync(mod);
+        var profile = new Profile
+        {
+            Id = Guid.NewGuid(), Name = "Stale Snapshot", CreatedAt = DateTime.UtcNow, ModifiedAt = DateTime.UtcNow,
+            IsActive = true,
+            Mods = [new ProfileMod { ProfileId = Guid.Empty, ModId = mod.Id, Enabled = true, Order = 0 }]
+        };
+        profile.Mods[0].ProfileId = profile.Id;
+        await profileRepository.AddAsync(profile);
+        var loaded = (await profileRepository.GetByIdAsync(profile.Id))!;
+        Assert.Single(loaded.Mods);
+
+        await modRepository.DeleteAsync(mod.Id);
+
+        loaded.Description = "updated";
+        loaded.ModifiedAt = DateTime.UtcNow;
+        await profileRepository.UpdateAsync(loaded);
+
+        var saved = (await profileRepository.GetByIdAsync(profile.Id))!;
+        Assert.Equal("updated", saved.Description);
+        Assert.Empty(saved.Mods);
     }
 
     public void Dispose()

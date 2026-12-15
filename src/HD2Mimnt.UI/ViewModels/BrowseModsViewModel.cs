@@ -37,7 +37,7 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
     public string SelectHint => UiLocalization.Current[IsAyaka ? "Ayaka.SelectHint" : "Browse.SelectHint"];
     public string BrowserDownloadsDirectory => browserDownloads?.DownloadsDirectory ?? "";
     private BrowserDownloadSession? _browserSession;
-    public bool CanSearch => !IsAyaka && !IsBusy;
+    public bool CanSearch => !IsBusy;
     public bool HasPagination => IsSearchResults || (IsAyaka && HasLoaded);
     public Task PlatformChange { get; private set; } = Task.CompletedTask;
     private readonly SemaphoreSlim _platformGate = new(1, 1);
@@ -192,12 +192,12 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
     private Task SearchAsync() => SearchPageAsync(SearchText.Trim(), 1);
 
     [RelayCommand]
-    private Task PreviousPageAsync() => !CanPreviousPage ? Task.CompletedTask : IsAyaka
-        ? LoadFeedPageAsync(_searchResult!.Page - 1) : SearchPageAsync(_searchedText, _searchResult!.Page - 1);
+    private Task PreviousPageAsync() => !CanPreviousPage ? Task.CompletedTask
+        : IsSearchResults ? SearchPageAsync(_searchedText, _searchResult!.Page - 1) : LoadFeedPageAsync(_searchResult!.Page - 1);
 
     [RelayCommand]
-    private Task NextPageAsync() => !CanNextPage ? Task.CompletedTask : IsAyaka
-        ? LoadFeedPageAsync(_searchResult!.Page + 1) : SearchPageAsync(_searchedText, _searchResult!.Page + 1);
+    private Task NextPageAsync() => !CanNextPage ? Task.CompletedTask
+        : IsSearchResults ? SearchPageAsync(_searchedText, _searchResult!.Page + 1) : LoadFeedPageAsync(_searchResult!.Page + 1);
 
     private Task SearchPageAsync(string query, int page) => RunAsync(async token =>
     {
@@ -205,8 +205,16 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
         await StopPreviewsAsync();
         await StopFullPreviewAsync();
         token.ThrowIfCancellationRequested();
-        Message = "正在搜索 N 网模组…";
-        var result = await service.SearchAsync(query, page, token);
+        Message = IsAyaka ? "正在搜索 A 网模组…" : "正在搜索 N 网模组…";
+        // A 网无服务端关键词搜索：首次搜索顺序读取完整目录并显示页进度，索引命中后不再逐页请求。
+        var progress = IsAyaka
+            ? new InlineProgress<PlatformSearchProgress>(value => Dispatcher.UIThread.Post(() =>
+            {
+                if (token.IsCancellationRequested || _executionToken != token) return;
+                Message = $"正在读取 A 网目录（{value.CurrentPage}/{value.TotalPages} 页）并搜索“{query}”…";
+            }))
+            : null;
+        var result = await service.SearchAsync(query, page, token, progress);
         token.ThrowIfCancellationRequested();
         Details = null; Files = Array.Empty<PlatformModFile>(); SelectedFile = null; SelectedMod = null;
         ReleaseImages();
@@ -215,7 +223,7 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
         _loaded = result.Mods.Select(info => new BrowseModCardViewModel(info)).ToArray();
         Mods = _loaded;
         HasLoaded = IsSearchResults = true;
-        ScopeDescription = $"N 网搜索“{query}”：共 {result.TotalCount} 项，第 {result.Page} 页。";
+        ScopeDescription = $"{(IsAyaka ? "A 网" : "N 网")}搜索“{query}”：共 {result.TotalCount} 项，第 {result.Page} 页。";
         Message = "";
         _previews = LoadPreviewsAsync(_loaded);
     });
@@ -378,7 +386,9 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
                     .StartAsync(file, token);
                 _browserSession = session;
                 IsWaitingForBrowser = true;
-                Message = $"已在浏览器发起下载：{file.FileName}。完成后将自动导入；也可以选择已下载的文件。";
+                Message = !string.IsNullOrWhiteSpace(file.FileName) && file.Size > 0
+                    ? $"已在浏览器发起下载：{file.DisplayName}。完成后将自动导入；也可以选择已下载的文件。"
+                    : $"已在浏览器发起下载：{file.DisplayName}。A 网未提供文件名与大小，下载完成后请点击“选择已下载的文件…”导入。";
                 try
                 {
                     website.Open(service.GetWebsiteDownloadUrl(modId, file));
@@ -452,7 +462,7 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
         try
         {
             website.Open(service.GetWebsiteDownloadUrl(Details!.Id, SelectedFile!));
-            Message = $"已在浏览器发起下载：{SelectedFile!.FileName}。";
+            Message = $"已在浏览器发起下载：{SelectedFile!.DisplayName}。";
         }
         catch (Exception ex) { SetError(ex, "打开模组网页"); }
     }

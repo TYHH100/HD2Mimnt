@@ -122,7 +122,7 @@ internal static partial class CliHandlers
         }
     }
 
-    /// <summary>account 域：Nexus / Ayaka 的 API Key 与 OAuth 登录入口。</summary>
+    /// <summary>account 域：Nexus（OAuth）与 Ayaka 的认证入口。</summary>
     internal static class Account
     {
         public static async Task<CliCommandResponse> NexusStatusAsync(CliCommandContext context, CancellationToken ct)
@@ -134,15 +134,6 @@ internal static partial class CliHandlers
                 return CliCommandResponse.Fail("Nexus 凭据无效或网络失败：" + ex.Message);
             }
             return CliCommandResponse.Ok("Nexus API 凭据有效。");
-        }
-
-        public static async Task<CliCommandResponse> NexusApiKeyAsync(CliCommandContext context, CancellationToken ct)
-        {
-            var args = new CliArgs(context.Request.Arguments);
-            var key = args.Option("--key") ?? ReadStdin("粘贴 Nexus API Key：");
-            if (string.IsNullOrWhiteSpace(key)) return CliCommandResponse.Fail("未提供 API Key。");
-            await context.Get<NexusModsAuthService>().ApplyApiKeyAsync(key, ct);
-            return CliCommandResponse.Ok("Nexus API Key 已保存。");
         }
 
         public static async Task<CliCommandResponse> NexusLogoutAsync(CliCommandContext context, CancellationToken ct)

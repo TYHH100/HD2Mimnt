@@ -24,7 +24,8 @@ public sealed class DeploymentStateMigrationService(
         try
         {
             using var connection = await dbContext.OpenConnectionAsync(cancellationToken);
-            using var transaction = connection.BeginTransaction();
+            // 先取得写锁再读取：多个进程启动时串行执行迁移，避免升级写锁时遇到 SQLITE_BUSY_SNAPSHOT。
+            using var transaction = connection.BeginTransaction(deferred: false);
 
             var (records, removedRecordRows) = await ReadRecordsAsync(connection, transaction, logger, cancellationToken);
             var (files, removedFileRows) = await ReadFilesAsync(connection, transaction, logger, cancellationToken);

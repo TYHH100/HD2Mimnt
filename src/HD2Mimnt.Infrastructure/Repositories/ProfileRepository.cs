@@ -315,8 +315,10 @@ public class ProfileRepository : IProfileRepository
             command.Transaction = transaction;
             command.CommandText = @"
                 INSERT INTO ProfileMods (ProfileId, ModId, Enabled, [Order], OptionsJson)
-                VALUES (@ProfileId, @ModId, @Enabled, @Order, @OptionsJson)";
+                SELECT @ProfileId, @ModId, @Enabled, @Order, @OptionsJson
+                WHERE EXISTS (SELECT 1 FROM Mods WHERE Id = @ModId)";
 
+            // 跨进程并发删除模组时，内存中的配置快照可能仍含已删除成员；跳过它而不是撞外键失败。
             command.Parameters.AddWithValue("@ProfileId", profile.Id.ToString());
             command.Parameters.AddWithValue("@ModId", mod.ModId.ToString());
             command.Parameters.AddWithValue("@Enabled", mod.Enabled ? 1 : 0);

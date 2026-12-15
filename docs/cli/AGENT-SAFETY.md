@@ -17,7 +17,7 @@ MCP 使用同一套命令目录与安全守卫：破坏性工具必须经 elicit
    - `hellforge profile create|select` / `hellforge session` / `hellforge mods` / `hellforge settings` / `hellforge sync` — HellForge 侧写操作
    - `plugin install|enable|disable|uninstall` / `plugin grant|revoke` / `plugin exec` — 插件管理（exec 可执行任意插件命令）
    - `browse download` / `download direct` — 网络下载
-   - `account nexus|ayaka` — 写凭据
+   - `account nexus logout` / `account ayaka api-key|logout` — 写入或清除凭据
    - `tool register|delete|launch` / `tool soundfix repair` / `tool lua-extract` — 外部工具与结构修复
    - `migration import|export execute` — 批量迁移
    - `mod create from-dir|pack` — 生成模组文件

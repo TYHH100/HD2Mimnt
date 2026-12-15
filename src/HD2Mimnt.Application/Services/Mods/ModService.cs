@@ -22,6 +22,9 @@ public partial class ModService
     public sealed record MissingModCleanupResult(int RemovedCount, int SkippedCount, int FailedCount,
         IReadOnlyList<string> Errors);
 
+    /// <summary>模组数据库记录已删除，但部分派生物或目录文件未能清理时发布。</summary>
+    public sealed record ModCleanupWarning(Guid ModId, string ModName, string Path, string Message);
+
     private readonly IModRepository _modRepository;
     private readonly ModImportService _importService;
     private readonly ThumbnailService _thumbnailService;
@@ -94,6 +97,8 @@ public partial class ModService
     public event EventHandler? MetadataChanged;
     /// <summary>某个模组的未读提示被清除；库页与配置页的同一模组卡片需要同步隐藏。</summary>
     public event EventHandler<Guid>? NoticeDismissed;
+    /// <summary>模组记录已删除但文件未完全清理；UI 应提示残留路径，避免静默留下孤儿目录。</summary>
+    public event EventHandler<ModCleanupWarning>? FileCleanupFailed;
 
     private void RaiseModsChanged() => ModsChanged?.Invoke(this, EventArgs.Empty);
 
@@ -587,35 +592,82 @@ public partial class ModService
             await Task.Run(() => _deploymentService.DeleteModDeploymentRecordsAsync(id, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
 
-        // 先移除配置引用（纯数据库操作）；失败时源文件仍然完整。
-        // 数据库级联删除不会更新分隔符位置和成员数，所以仍需走配置服务。
-        if (_profileService != null)
-        {
-            var profiles = await _profileService.GetAllProfilesAsync(cancellationToken);
-            foreach (var profile in profiles.Where(profile => profile.Mods.Any(item => item.ModId == id)))
-                await _profileService.RemoveModFromProfileAsync(profile.Id, id, cancellationToken);
-        }
+        // 记录引用该模组的配置：删库成功后再清理配置派生状态。
+        // 删库失败时配置引用保持完整，用户可直接重试；不会出现“配置里已消失但模组与文件仍在”。
+        var affectedProfileIds = _profileService != null
+            ? (await _profileService.GetAllProfilesAsync(cancellationToken))
+                .Where(profile => profile.Mods.Any(item => item.ModId == id))
+                .Select(profile => profile.Id)
+                .ToList()
+            : [];
 
-        // 数据库行是“模组存在”的唯一依据：先删库，再清理文件。
-        // 任何后续清理失败都只会留下可恢复的孤儿文件，不会出现“模组还在但源文件/版本已丢”。
+        // 数据库行是“模组存在”的唯一依据：先删库（外键级联清理 ProfileMods/DeploymentFiles），
+        // 再清理配置派生状态与文件。任何后续清理失败都只会留下可恢复的孤儿文件或待规范化配置，
+        // 不会出现“模组还在但源文件/版本已丢”。
         await _modRepository.DeleteAsync(id, cancellationToken);
 
-        // 以下均为派生物或已确认要删除的用户文件；不再受取消影响，失败只记录日志。
+        // 外键级联不会更新分隔符位置和成员数；重新规范化受影响配置并通知界面刷新。
+        if (_profileService != null)
+        {
+            foreach (var profileId in affectedProfileIds)
+            {
+                try { await _profileService.PruneDeletedModReferencesAsync(profileId, CancellationToken.None); }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger?.LogWarning(ex, "清理已删除模组的配置引用失败: {ProfileId}", profileId);
+                }
+            }
+        }
+
+        // 以下均为派生物或已确认要删除的用户文件；删库已提交，不再受取消影响，失败只记录日志。
         // 递归删除整棵模组目录与全部历史版本可达数秒到数十秒，保持在 UI 线程会冻结界面。
+        var cleanupErrors = new List<string>();
         if (deleteFiles)
         {
-            await Task.Run(async () =>
+            try
             {
-                await DeleteSavedVersionsBestEffortAsync(id);
-                DeleteModDirectoryBestEffort(mod.Path);
-                try { await _metadata.DeleteAsync(id); }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                await Task.Run(async () =>
                 {
-                    _logger?.LogWarning(ex, "删除 Mod 元数据失败: {ModId}", id);
-                }
-                await _thumbnailService.DeleteThumbnailAsync(id, CancellationToken.None);
-                await _thumbnailService.DeleteThumbnailFileAsync(mod.ThumbnailPath, CancellationToken.None);
-            });
+                    if (await DeleteSavedVersionsBestEffortAsync(id) is { } versionsError)
+                        cleanupErrors.Add(versionsError);
+                    if (DeleteModDirectoryBestEffort(mod.Path) is { } directoryError)
+                        cleanupErrors.Add(directoryError);
+                    try { await _metadata.DeleteAsync(id); }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        _logger?.LogWarning(ex, "删除 Mod 元数据失败: {ModId}", id);
+                        cleanupErrors.Add($"删除 Mod 元数据失败：{ex.Message}");
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger?.LogWarning(ex, "删除 Mod 元数据失败: {ModId}", id);
+                        cleanupErrors.Add($"删除 Mod 元数据失败：{ex.Message}");
+                    }
+                    try
+                    {
+                        await _thumbnailService.DeleteThumbnailAsync(id, CancellationToken.None);
+                        await _thumbnailService.DeleteThumbnailFileAsync(mod.ThumbnailPath, CancellationToken.None);
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        _logger?.LogWarning(ex, "删除 Mod 缩略图失败: {ModId}", id);
+                        cleanupErrors.Add($"删除 Mod 缩略图失败：{ex.Message}");
+                    }
+                });
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // 模组行已删除；文件清理失败只留下可恢复的孤儿文件，不向界面报“删除失败”。
+                _logger?.LogWarning(ex, "清理已删除模组的文件失败: {ModId}", id);
+                cleanupErrors.Add(ex.Message);
+            }
+        }
+
+        if (cleanupErrors.Count > 0)
+        {
+            var cleanupMessage = string.Join("；", cleanupErrors);
+            _logger?.LogWarning("模组已删除但文件未完全清理: {ModId} {Message}", id, cleanupMessage);
+            FileCleanupFailed?.Invoke(this, new ModCleanupWarning(id, mod.Name, mod.Path, cleanupMessage));
         }
 
         _logger?.LogInformation("Mod 已删除: {ModId}", id);
@@ -623,30 +675,40 @@ public partial class ModService
         return true;
     }
 
-    private async Task DeleteSavedVersionsBestEffortAsync(Guid id)
+    private async Task<string?> DeleteSavedVersionsBestEffortAsync(Guid id)
     {
-        try { await DeleteSavedVersionsCoreAsync(id, CancellationToken.None); }
+        try { return await DeleteSavedVersionsCoreAsync(id, CancellationToken.None); }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger?.LogWarning(ex, "清理本地版本失败，保留文件供手动处理: {ModId}", id);
+            return $"清理本地版本失败：{ex.Message}";
         }
     }
 
-    private void DeleteModDirectoryBestEffort(string path)
+    private string? DeleteModDirectoryBestEffort(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return;
-        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
-        var libraryRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_storageDirectory));
-        // 只允许删除模组库内的子目录：损坏的 Path 可能指向库根或任意目录，不能整树删除。
-        if (!fullPath.StartsWith(libraryRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        if (string.IsNullOrWhiteSpace(path) || !Directory.Exists(path)) return null;
+        try
         {
-            _logger?.LogWarning("拒绝删除模组库之外的目录: {Path}", path);
-            return;
+            var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+            // 只允许删除模组库内的子目录：损坏的 Path 可能指向库根或任意目录，不能整树删除。
+            if (!PathGuard.IsInsideRoot(_storageDirectory, fullPath))
+            {
+                _logger?.LogWarning("拒绝删除模组库之外的目录: {Path}", path);
+                return $"拒绝删除模组库之外的目录：{path}";
+            }
+            Directory.Delete(fullPath, true);
+            return null;
         }
-        try { Directory.Delete(fullPath, true); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             _logger?.LogWarning(ex, "删除 Mod 文件失败: {Path}", path);
+            return $"删除模组目录失败：{path}（{ex.Message}）";
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            _logger?.LogWarning(ex, "删除 Mod 文件失败: {Path}", path);
+            return $"删除模组目录失败：{path}（{ex.Message}）";
         }
     }
 

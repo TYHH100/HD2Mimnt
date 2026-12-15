@@ -19,6 +19,9 @@ public class PlatformModFile
     /// <summary>平台提供的原始压缩包文件名；不存在时由 UI 给出默认名称。</summary>
     public string? FileName { get; set; }
 
+    /// <summary>界面与提示使用的显示名称：优先原始文件名，平台未提供文件名时回退条目名称。</summary>
+    public string DisplayName => !string.IsNullOrWhiteSpace(FileName) ? Path.GetFileName(FileName) : Name;
+
     /// <summary>
     /// Gets or sets the file size in bytes.
     /// </summary>

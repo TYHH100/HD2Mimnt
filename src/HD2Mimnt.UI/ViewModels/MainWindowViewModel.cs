@@ -375,6 +375,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         NotificationPanelViewModel.NavigationRequested += OnNotificationNavigationRequested;
         NotificationPanelViewModel.CloseRequested += (_, _) => CloseNotifications();
         _modService.ModsChanged += OnModsChanged;
+        _modService.FileCleanupFailed += OnModCleanupFailed;
         _libraryViewModel.ImportedModsChanged += OnImportedModsChanged;
         _modService.MetadataChanged += (_, _) => QueueUiRefresh(async () =>
             await _profileViewModel.RefreshAfterProfilesChangedAsync());
@@ -655,6 +656,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         _modService.ModsChanged -= OnModsChanged;
+        _modService.FileCleanupFailed -= OnModCleanupFailed;
         _libraryViewModel.ImportedModsChanged -= OnImportedModsChanged;
         _profileService.ProfilesChanged -= OnProfilesChanged;
         _profileViewModel.ActiveProfileChanged -= OnActiveProfileChanged;
@@ -764,6 +766,15 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             _conflictsViewModel.InvalidateResults();
             await _profileViewModel.RefreshAfterProfilesChangedAsync();
         });
+    }
+
+    /// <summary>模组记录已删除但目录/版本文件未清干净：提示残留路径，便于手动处理或使用残留清理入口。</summary>
+    private void OnModCleanupFailed(object? sender, ModService.ModCleanupWarning warning)
+    {
+        ApplyOnUiThread(() => _notificationService.ShowWarning(
+            UiLocalization.Current.Format("Library.ModCleanupFailedMessage",
+                warning.ModName, warning.Path, warning.Message),
+            UiLocalization.Current["Library.ModCleanupFailedTitle"]));
     }
 
     /// <summary>
@@ -879,10 +890,10 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private async Task RestoreNexusCredentialsAsync()
     {
         if (_settingsViewModel.AyakaAccount != null) await _settingsViewModel.AyakaAccount.RestoreAsync();
-        try { await _nexusModsTestService.RestoreApiKeyAsync(); }
+        try { await _nexusModsTestService.RestoreCredentialsAsync(); }
         catch
         {
-            _notificationService.ShowWarning("无法读取已保存的 N 网凭据，请在设置的账号页重新登录，或在开发工具重新填写个人 Key。", "N 网认证");
+            _notificationService.ShowWarning("无法读取已保存的 N 网凭据，请在设置的账号页重新登录。", "N 网认证");
         }
     }
 
@@ -1200,6 +1211,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         await _libraryViewModel.CancelDeploymentAndWaitAsync();
         if (_libraryViewModel.CleanupMissingModsCommand.ExecutionTask is { IsCompleted: false } cleanup)
             await cleanup;
+        if (_libraryViewModel.CleanupOrphanModsCommand.ExecutionTask is { IsCompleted: false } orphanCleanup)
+            await orphanCleanup;
         if (ModCreationViewModel != null)
         {
             await ModCreationViewModel.StopAsync();

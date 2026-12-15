@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using HD2Mimnt.Application.Services;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Platforms;
@@ -11,21 +12,22 @@ namespace HD2Mimnt.Tests.Services;
 
 public sealed class NexusModsCredentialTests
 {
-    private static NexusModsTestService CreateService(IPlatformCredentialStore store, HttpClient client)
+    private static readonly NexusModsOAuthOptions Options = new() { ClientId = "hd2mimnt-test" };
+
+    private static NexusModsTestService CreateService(IPlatformCredentialStore store, HttpClient client, INexusModsOAuthClient? oauth = null)
     {
         var registry = new PlatformRegistry();
         registry.RegisterPlatform(new NexusModsPlatformAdapter(client));
-        return new(registry, store);
+        return new(registry, store, oauth ?? new FakeOAuth(), Options);
     }
 
     [Fact]
-    public async Task Credentials_ShouldBeEncryptedRestoredAfterDatabaseReopenAndDeletedByClear()
+    public async Task Credentials_ShouldBeEncryptedRestoredAfterDatabaseReopenAndDeletedByLogout()
     {
         if (!OperatingSystem.IsWindows()) return;
         var root = Path.Combine(Path.GetTempPath(), "HD2Mimnt-Credentials-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "test.db");
-        const string key = "synthetic-long-nexus-key-for-encrypted-persistence";
         using var client = new HttpClient();
         try
         {
@@ -34,35 +36,34 @@ public sealed class NexusModsCredentialTests
                 await db.InitializeDatabaseAsync();
                 var store = new PlatformCredentialStore(db);
                 var auth = CreateService(store, client);
-                await auth.ApplyApiKeyAsync("first-test-key");
-                await auth.ApplyApiKeyAsync("  " + key + "  ");
-                Assert.True(auth.IsApiKeySaved);
+                await auth.LoginAsync(_ => { });
+                Assert.True(auth.IsOAuthSignedIn);
                 using var connection = await db.OpenConnectionAsync();
                 using var command = connection.CreateCommand();
                 command.CommandText = "SELECT ProtectedApiKey FROM PlatformCredentials";
                 var ciphertext = Assert.IsType<byte[]>(await command.ExecuteScalarAsync());
-                Assert.DoesNotContain(key, Encoding.UTF8.GetString(ciphertext));
+                Assert.DoesNotContain("synthetic-access", Encoding.UTF8.GetString(ciphertext));
                 command.CommandText = "SELECT COUNT(*) FROM PlatformCredentials";
                 Assert.Equal(1L, await command.ExecuteScalarAsync());
-                Assert.Equal(key, await store.ReadApiKeyAsync("nexusmods"));
+                Assert.StartsWith("hd2mimnt-oauth-v1:", await store.ReadApiKeyAsync("nexusmods"));
             }
-            Assert.DoesNotContain(key, Encoding.UTF8.GetString(await File.ReadAllBytesAsync(path)));
+            Assert.DoesNotContain("synthetic-access", Encoding.UTF8.GetString(await File.ReadAllBytesAsync(path)));
             using (var reopened = new HD2MimntDbContext(path))
             {
                 await reopened.InitializeDatabaseAsync();
                 var auth = CreateService(new PlatformCredentialStore(reopened), client);
                 Assert.False(auth.IsAuthenticated);
-                await auth.RestoreApiKeyAsync();
+                await auth.RestoreCredentialsAsync();
                 Assert.True(auth.IsAuthenticated);
-                Assert.True(auth.IsApiKeySaved);
-                await auth.ClearApiKeyAsync();
+                Assert.True(auth.IsOAuthSignedIn);
+                await auth.LogoutAsync();
                 Assert.False(auth.IsAuthenticated);
-                Assert.False(auth.IsApiKeySaved);
+                Assert.False(auth.IsOAuthSignedIn);
             }
             using var last = new HD2MimntDbContext(path);
             await last.InitializeDatabaseAsync();
             var finalAuth = CreateService(new PlatformCredentialStore(last), client);
-            await finalAuth.RestoreApiKeyAsync();
+            await finalAuth.RestoreCredentialsAsync();
             Assert.False(finalAuth.IsAuthenticated);
         }
         finally { Directory.Delete(root, true); }
@@ -81,52 +82,74 @@ public sealed class NexusModsCredentialTests
             await db.InitializeDatabaseAsync();
             var store = new PlatformCredentialStore(db);
             var auth = CreateService(store, client);
-            await auth.ApplyApiKeyAsync("synthetic-key");
+            await auth.LoginAsync(_ => { });
             using var connection = await db.OpenConnectionAsync();
             using (var command = connection.CreateCommand())
             {
                 command.CommandText = "UPDATE PlatformCredentials SET ProtectedApiKey = X'010203'";
                 await command.ExecuteNonQueryAsync();
             }
-            await Assert.ThrowsAsync<CryptographicException>(() => auth.RestoreApiKeyAsync());
+            await Assert.ThrowsAsync<CryptographicException>(() => auth.RestoreCredentialsAsync());
             Assert.False(auth.IsAuthenticated);
-            Assert.False(auth.IsApiKeySaved);
-            await auth.ApplyApiKeyAsync("replacement-key");
-            await auth.RestoreApiKeyAsync();
+            Assert.False(auth.IsOAuthSignedIn);
+            await auth.LoginAsync(_ => { });
+            await auth.RestoreCredentialsAsync();
             Assert.True(auth.IsAuthenticated);
-            Assert.Equal("replacement-key", await store.ReadApiKeyAsync("nexusmods"));
+            Assert.StartsWith("hd2mimnt-oauth-v1:", await store.ReadApiKeyAsync("nexusmods"));
         }
         finally { Directory.Delete(root, true); }
     }
 
     [Fact]
-    public async Task PersistenceFailures_ShouldKeepPreviouslyAppliedKeyAndSavedState()
+    public async Task PersistenceFailures_ShouldNotApplyUnauthenticatedStateOrDropExistingLogin()
     {
-        var store = new Mock<IPlatformCredentialStore>();
         using var handler = new CredentialHandler();
         using var client = new HttpClient(handler);
         var registry = new PlatformRegistry();
         var platform = new NexusModsPlatformAdapter(client);
         registry.RegisterPlatform(platform);
-        var auth = new NexusModsTestService(registry, store.Object);
-        await auth.ApplyApiKeyAsync("old-test-key");
-        store.Setup(s => s.SaveApiKeyAsync("nexusmods", "new-test-key", It.IsAny<CancellationToken>()))
+
+        var failingSave = new Mock<IPlatformCredentialStore>();
+        failingSave.Setup(s => s.SaveApiKeyAsync("nexusmods", It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("Synthetic write failure"));
+        var rejected = new NexusModsTestService(registry, failingSave.Object, new FakeOAuth(), Options);
+        await Assert.ThrowsAsync<IOException>(() => rejected.LoginAsync(_ => { }));
+        Assert.False(rejected.IsAuthenticated);
+
+        var store = new Mock<IPlatformCredentialStore>();
+        var auth = new NexusModsTestService(registry, store.Object, new FakeOAuth(), Options);
+        await auth.LoginAsync(_ => { });
         store.Setup(s => s.DeleteApiKeyAsync("nexusmods", It.IsAny<CancellationToken>()))
             .ThrowsAsync(new IOException("Synthetic deletion failure"));
-        await Assert.ThrowsAsync<IOException>(() => auth.ApplyApiKeyAsync("new-test-key"));
-        await Assert.ThrowsAsync<IOException>(() => auth.ClearApiKeyAsync());
-        Assert.True(auth.IsApiKeySaved);
+        await Assert.ThrowsAsync<IOException>(() => auth.LogoutAsync());
+        Assert.True(auth.IsOAuthSignedIn);
         await platform.GetModInfoAsync("123");
-        Assert.Equal("old-test-key", handler.AppliedKey);
+        Assert.Equal("Bearer synthetic-access", handler.Authorization);
+    }
+
+    private static class FakeTokens
+    {
+        public static NexusModsOAuthTokens Create() => new()
+        {
+            AccessToken = "synthetic-access", RefreshToken = "synthetic-refresh",
+            ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30), UserName = "Tester", UserId = "123"
+        };
+    }
+
+    private sealed class FakeOAuth : INexusModsOAuthClient
+    {
+        public Task<NexusModsOAuthTokens> LoginAsync(NexusModsOAuthOptions options, Action<Uri> openBrowser,
+            CancellationToken cancellationToken = default) => Task.FromResult(FakeTokens.Create());
+        public Task<NexusModsOAuthTokens> RefreshAsync(NexusModsOAuthOptions options, NexusModsOAuthTokens tokens,
+            CancellationToken cancellationToken = default) => throw new InvalidOperationException("Refresh not expected");
     }
 
     private sealed class CredentialHandler : HttpMessageHandler
     {
-        public string? AppliedKey { get; private set; }
+        public string? Authorization { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            AppliedKey = request.Headers.GetValues("apikey").Single();
+            Authorization = request.Headers.Authorization?.ToString();
             return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
             {
                 Content = new StringContent("""{"data":{"id":"test-global-id","game_id":"553850","game_scoped_id":"123","name":"Test mod"}}""")

@@ -33,7 +33,7 @@ public sealed class ModMetadataResponseTests
             "version":"0.2.3","uploaded_users_profile_url":"https://www.nexusmods.com/users/164716613"}
             """));
         var platform = new NexusModsPlatformAdapter(client, applicationVersion: "0.1.0");
-        platform.SetApiKey("test-only");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("test-token"));
         var info = await platform.GetBrowseDetailsAsync("16633");
         Assert.Equal(author, info.Author);
         Assert.Equal("0.2.3", info.Version);

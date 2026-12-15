@@ -22,8 +22,6 @@ internal sealed class NexusModsApiClient
     private readonly ILogger? _logger;
     private readonly string _applicationVersion;
     private readonly RateLimiter _rateLimiter = new();
-    private string? _apiKey;
-    private string? _bearerToken;
     private Func<CancellationToken, Task<string>>? _oauthTokenProvider;
     private NexusModsRateLimit _rateLimit = new();
     private int _authenticationRevision;
@@ -49,44 +47,21 @@ internal sealed class NexusModsApiClient
         _applicationVersion = applicationVersion;
     }
 
-    /// <summary>Sets API-key authentication without modifying shared HTTP headers.</summary>
-    public void SetApiKey(string apiKey)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(apiKey);
-        _apiKey = apiKey;
-        _bearerToken = null;
-        _oauthTokenProvider = null;
-        ResetRateLimit();
-    }
-
-    /// <summary>Sets an existing signed JWT; this adapter does not issue tokens.</summary>
-    public void SetBearerToken(string token)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(token);
-        _bearerToken = token;
-        _apiKey = null;
-        _oauthTokenProvider = null;
-        ResetRateLimit();
-    }
-
+    /// <summary>Sets OAuth bearer authentication without modifying shared HTTP headers.</summary>
     public void SetOAuthAuthentication(Func<CancellationToken, Task<string>> tokenProvider)
     {
+        ArgumentNullException.ThrowIfNull(tokenProvider);
         _oauthTokenProvider = tokenProvider;
-        _apiKey = null;
-        _bearerToken = null;
         ResetRateLimit();
     }
 
-    public void ClearApiKey() { _apiKey = null; ResetRateLimit(); }
     public void ClearAuthentication()
     {
-        _apiKey = null;
-        _bearerToken = null;
         _oauthTokenProvider = null;
         ResetRateLimit();
     }
 
-    public bool IsAuthenticated => _oauthTokenProvider != null || !string.IsNullOrWhiteSpace(_apiKey) || !string.IsNullOrWhiteSpace(_bearerToken);
+    public bool IsAuthenticated => _oauthTokenProvider != null;
 
     public Task<TrendingModsResponse> GetTrendingModsAsync(CancellationToken cancellationToken) =>
         GetDataAsync<TrendingModsResponse>($"/games/{GameDomain}/trending-mods", false, "获取热门模组", cancellationToken);
@@ -128,7 +103,7 @@ internal sealed class NexusModsApiClient
     public void EnsureAuthenticated()
     {
         if (!IsAuthenticated)
-            throw new InvalidOperationException("请先在“设置 → 账号”中登录 N 网，或在开发工具应用个人 API Key 测试。");
+            throw new InvalidOperationException("请先在“设置 → 账号”中登录 N 网。");
     }
 
     private HttpRequestMessage CreateApiRequest(HttpMethod method, string path, bool authenticated)
@@ -137,12 +112,10 @@ internal sealed class NexusModsApiClient
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         request.Headers.Add("Application-Name", "HD2Mimnt");
         request.Headers.Add("Application-Version", _applicationVersion);
-        if (authenticated)
+        if (authenticated && _oauthTokenProvider != null)
         {
             request.Options.Set(AuthenticationRevisionKey, Volatile.Read(ref _authenticationRevision));
-            if (_oauthTokenProvider != null) request.Options.Set(OAuthProviderKey, _oauthTokenProvider);
-            else if (_apiKey != null) request.Headers.Add("apikey", _apiKey);
-            else if (_bearerToken != null) request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _bearerToken);
+            request.Options.Set(OAuthProviderKey, _oauthTokenProvider);
         }
         return request;
     }
@@ -178,13 +151,10 @@ internal sealed class NexusModsApiClient
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", await provider(cancellationToken));
         using var response = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
         if (_logger?.IsEnabled(LogLevel.Debug) == true)
-        {
-            var requestKey = request.Headers.TryGetValues("apikey", out var keys) ? keys.SingleOrDefault() : null;
             await NexusModsResponseLog.WriteAsync(_logger, request, response, operation,
-                new[] { requestKey, request.Headers.Authorization?.Parameter, downloadKey }, cancellationToken);
-        }
+                new[] { request.Headers.Authorization?.Parameter, downloadKey }, cancellationToken);
         _rateLimiter.UpdateFromHeaders(response);
-        if ((request.Headers.Authorization != null || request.Headers.Contains("apikey")) &&
+        if (request.Headers.Authorization != null &&
             request.Options.TryGetValue(AuthenticationRevisionKey, out var revision) && revision == Volatile.Read(ref _authenticationRevision))
             UpdateRateLimit(response, revision);
         if (!response.IsSuccessStatusCode)
@@ -202,8 +172,7 @@ internal sealed class NexusModsApiClient
             var reason = string.Join(" · ", new[] { problem?.Title, problem?.Detail, problem?.Message }
                 .Where(value => !string.IsNullOrWhiteSpace(value)));
             // 服务端可能回显输入，展示前先去掉本次请求的认证值。
-            var requestKey = request.Headers.TryGetValues("apikey", out var keyValues) ? keyValues.SingleOrDefault() : null;
-            foreach (var secret in new[] { requestKey, request.Headers.Authorization?.Parameter, downloadKey,
+            foreach (var secret in new[] { request.Headers.Authorization?.Parameter, downloadKey,
                          downloadKey == null ? null : Uri.EscapeDataString(downloadKey) })
                 if (!string.IsNullOrEmpty(secret)) reason = reason.Replace(secret, "[已隐藏]", StringComparison.Ordinal);
             if (reason.Length > 1000) reason = reason[..1000] + "…";

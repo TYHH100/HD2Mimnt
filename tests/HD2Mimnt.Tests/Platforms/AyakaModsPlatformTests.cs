@@ -55,14 +55,14 @@ public sealed partial class AyakaModsPlatformTests
     }
 
     [Fact]
-    public async Task MissingKeyAndUndocumentedSearch_ShouldNotSendRequests()
+    public async Task MissingKey_ShouldNotSendRequests()
     {
         using var handler = new Handler(_ => Json("{}"));
         using var client = new HttpClient(handler);
         using var platform = new AyakaModsPlatformAdapter(client);
         await Assert.ThrowsAsync<InvalidOperationException>(() => platform.BrowseAsync(ModBrowseFeed.Trending));
         await Assert.ThrowsAsync<InvalidOperationException>(() => platform.GetModInfoAsync("42"));
-        await Assert.ThrowsAsync<NotSupportedException>(() => platform.SearchAsync(new() { Query = "armor" }));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => platform.SearchAsync(new() { Query = "armor" }));
         Assert.Empty(handler.Requests);
     }
 

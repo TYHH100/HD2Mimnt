@@ -17,10 +17,10 @@ public sealed class ModLinkService(IPlatformRegistry platforms, ModService mods)
         var link = Parse(input);
         var platform = platforms.GetPlatform(link.PlatformId)
             ?? throw new InvalidOperationException("所选模组平台未注册。");
-        if (platform is IApiKeyPlatform { IsAuthenticated: false })
-            throw new InvalidOperationException(link.PlatformId == "ayakamods"
-                ? "请先在“工具 → 开发工具”保存并应用 A 网 API Key。"
-                : "请先在“设置 → 账号”中登录 N 网，或在开发工具应用个人 API Key 测试。");
+        if (link.PlatformId == "nexusmods" && platform is INexusModsAuthPlatform { IsAuthenticated: false })
+            throw new InvalidOperationException("请先在“设置 → 账号”中登录 N 网。");
+        if (link.PlatformId == "ayakamods" && platform is IApiKeyPlatform { IsAuthenticated: false })
+            throw new InvalidOperationException("请先在“工具 → 开发工具”保存并应用 A 网 API Key。");
 
         var info = await platform.GetModInfoAsync(link.ModId, cancellationToken);
         if (info.Id != link.ModId)

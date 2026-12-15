@@ -16,10 +16,11 @@ public sealed class NexusModsBrowseTests
         using var handler = new BrowseHandler("""[{"mod_id":123,"name":"Armor","author":"Builder","summary":"Summary","picture_url":"https://staticdelivery.nexusmods.com/image.png","version":"2.0","updated_timestamp":1791763200}]""");
         using var client = new HttpClient(handler);
         var platform = new NexusModsPlatformAdapter(client, applicationVersion: "0.1.0");
-        platform.SetApiKey("browse-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("browse-token"));
         var result = await platform.BrowseAsync(feed);
         Assert.Equal($"https://api.nexusmods.com/v1/games/helldivers2/mods/{endpoint}.json", handler.Url);
-        Assert.Equal("browse-key", handler.ApiKey);
+        Assert.Null(handler.ApiKey);
+        Assert.Equal("Bearer browse-token", handler.Authorization);
         Assert.Equal("HD2Mimnt", handler.ApplicationName);
         Assert.Equal("0.1.0", handler.ApplicationVersion);
         var mod = Assert.Single(result.Mods);
@@ -51,7 +52,7 @@ public sealed class NexusModsBrowseTests
         using var handler = new BrowseHandler("""{"mod_id":123,"name":"Armor","description":"[b]Hello[/b]<br>World &amp; armor"}""");
         using var client = new HttpClient(handler);
         var platform = new NexusModsPlatformAdapter(client, applicationVersion: "0.1.0");
-        platform.SetApiKey("browse-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("browse-token"));
         var info = await platform.GetBrowseDetailsAsync("123");
         Assert.Equal("Hello\nWorld & armor", info.Description);
         await Assert.ThrowsAsync<JsonException>(() => platform.GetBrowseDetailsAsync("456"));
@@ -73,6 +74,7 @@ public sealed class NexusModsBrowseTests
     {
         public string? Url { get; private set; }
         public string? ApiKey { get; private set; }
+        public string? Authorization { get; private set; }
         public string? ApplicationName { get; private set; }
         public string? ApplicationVersion { get; private set; }
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
@@ -80,6 +82,7 @@ public sealed class NexusModsBrowseTests
             token.ThrowIfCancellationRequested();
             Url = request.RequestUri!.AbsoluteUri;
             ApiKey = request.Headers.TryGetValues("apikey", out var keys) ? keys.Single() : null;
+            Authorization = request.Headers.Authorization?.ToString();
             ApplicationName = request.Headers.GetValues("Application-Name").Single();
             ApplicationVersion = request.Headers.GetValues("Application-Version").Single();
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") });

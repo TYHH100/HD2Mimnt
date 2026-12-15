@@ -1,5 +1,7 @@
 using System.Text;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Infrastructure.Data;
+using HD2Mimnt.Infrastructure.Repositories;
 using Microsoft.Data.Sqlite;
 
 namespace HD2Mimnt.Tests.Infrastructure;
@@ -67,6 +69,7 @@ public sealed class DatabaseSchemaTests : IDisposable
     {
         SqliteConnection.ClearAllPools();
         TryDelete(_dbPath);
+        TryDelete(_dbPath + ".init.lock");
     }
 
     /// <summary>重复初始化必须幂等：启动流程可能因异常重试，不能重复补列时报错或改变结构。</summary>
@@ -149,6 +152,166 @@ public sealed class DatabaseSchemaTests : IDisposable
         builder.AppendLine("确认旧库升级路径已处理后，用下面的完整结构更新快照文件：");
         builder.AppendLine(Render(actual));
         Assert.Fail(builder.ToString());
+    }
+
+    /// <summary>旧版本遗留的 DeploymentTransactions 行带无级联外键，升级初始化必须清理，否则删除模组会失败。</summary>
+    [Fact]
+    public async Task InitializeDatabase_ClearsLegacyDeploymentTransactions()
+    {
+        using var context = new HD2MimntDbContext(_dbPath);
+        await context.InitializeDatabaseAsync();
+        var modId = Guid.NewGuid();
+        using (var connection = await context.OpenConnectionAsync())
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = @"
+                INSERT INTO Mods (Id, Name, Version, Path, ImportedAt, ModifiedAt)
+                VALUES (@Mod, 'Legacy Tx', '1', 'C:\m', @Now, @Now);
+                INSERT INTO DeploymentTransactions (Id, SessionId, ModId, Operation, Method, Status, StartTime)
+                VALUES (@Tx, @Session, @Mod, 'Install', 'Copy', 'Completed', @Now);";
+            command.Parameters.AddWithValue("@Mod", modId.ToString());
+            command.Parameters.AddWithValue("@Tx", Guid.NewGuid().ToString());
+            command.Parameters.AddWithValue("@Session", Guid.NewGuid().ToString());
+            command.Parameters.AddWithValue("@Now", DateTime.UtcNow.ToString("O"));
+            await command.ExecuteNonQueryAsync();
+        }
+
+        await context.InitializeDatabaseAsync();
+
+        using (var connection = await context.OpenConnectionAsync())
+        {
+            using (var count = connection.CreateCommand())
+            {
+                count.CommandText = "SELECT COUNT(*) FROM DeploymentTransactions";
+                Assert.Equal(0L, Convert.ToInt64(await count.ExecuteScalarAsync()));
+            }
+            using (var delete = connection.CreateCommand())
+            {
+                delete.CommandText = "DELETE FROM Mods WHERE Id = @Mod";
+                delete.Parameters.AddWithValue("@Mod", modId.ToString());
+                await delete.ExecuteNonQueryAsync();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 重复初始化不得改动 schema：子进程（任务/预览 Worker）每次启动都会执行初始化，
+    /// 若重复 DROP/CREATE FTS 触发器或旧索引，会与主进程删除模组并发并让 FTS 内部报 no such table: Mods。
+    /// </summary>
+    [Fact]
+    public async Task InitializeDatabase_SecondRun_DoesNotChangeSchemaVersion()
+    {
+        using var context = new HD2MimntDbContext(_dbPath);
+        await context.InitializeDatabaseAsync();
+        var firstVersion = ReadSchemaVersion(_dbPath);
+
+        await context.InitializeDatabaseAsync();
+        var secondVersion = ReadSchemaVersion(_dbPath);
+
+        Assert.Equal(firstVersion, secondVersion);
+        using var connection = new SqliteConnection($"Data Source={_dbPath}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name IN ('mods_fts_insert', 'mods_fts_update', 'mods_fts_delete')";
+        Assert.Equal(3L, Convert.ToInt64(command.ExecuteScalar()));
+    }
+
+    /// <summary>触发器缺失时必须补建并重建 FTS 索引，否则后续删除/更新模组不会同步全文索引。</summary>
+    [Fact]
+    public async Task InitializeDatabase_MissingFtsTrigger_IsRecreated()
+    {
+        using var context = new HD2MimntDbContext(_dbPath);
+        await context.InitializeDatabaseAsync();
+        var modId = Guid.NewGuid().ToString();
+        using (var connection = await context.OpenConnectionAsync())
+        {
+            using var insert = connection.CreateCommand();
+            insert.CommandText =
+                "INSERT INTO Mods (Id, Name, Version, Path, ImportedAt, ModifiedAt) VALUES (@Id, 'FtsProbeMod', '1', 'C:\\m', @Now, @Now)";
+            insert.Parameters.AddWithValue("@Id", modId);
+            insert.Parameters.AddWithValue("@Now", DateTime.UtcNow.ToString("O"));
+            await insert.ExecuteNonQueryAsync();
+            using var drop = connection.CreateCommand();
+            drop.CommandText = "DROP TRIGGER mods_fts_delete";
+            await drop.ExecuteNonQueryAsync();
+        }
+        var before = ReadSchemaVersion(_dbPath);
+
+        await context.InitializeDatabaseAsync();
+
+        Assert.True(ReadSchemaVersion(_dbPath) > before);
+        using var check = new SqliteConnection($"Data Source={_dbPath}");
+        check.Open();
+        using (var trigger = check.CreateCommand())
+        {
+            trigger.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'trigger' AND name = 'mods_fts_delete'";
+            Assert.Equal(1L, Convert.ToInt64(trigger.ExecuteScalar()));
+        }
+        using (var delete = check.CreateCommand())
+        {
+            delete.CommandText = "DELETE FROM Mods WHERE Id = @Id";
+            delete.Parameters.AddWithValue("@Id", modId);
+            await delete.ExecuteNonQueryAsync();
+        }
+        using (var match = check.CreateCommand())
+        {
+            match.CommandText = "SELECT COUNT(*) FROM ModsFTS WHERE ModsFTS MATCH 'FtsProbeMod'";
+            Assert.Equal(0L, Convert.ToInt64(match.ExecuteScalar()));
+        }
+    }
+
+    /// <summary>
+    /// 子进程启动初始化与主进程删除模组并发：初始化不得再改动 schema，
+    /// 否则删除触发器在 FTS5 内部准备时会报 no such table: Mods / vtable constructor failed。
+    /// </summary>
+    [Fact]
+    [Trait("Category", "Slow")]
+    public async Task ConcurrentInitializeAndModDelete_DoesNotFail()
+    {
+        using var db = new HD2MimntDbContext(_dbPath);
+        await db.InitializeDatabaseAsync();
+        var repository = new ModRepository(db);
+        var mod = new Mod
+        {
+            Id = Guid.NewGuid(), Name = "Concurrent Probe", Version = "1", Path = "C:\\m",
+            ImportedAt = DateTime.UtcNow, ModifiedAt = DateTime.UtcNow
+        };
+        await repository.AddAsync(mod);
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        var errors = new System.Collections.Concurrent.ConcurrentBag<Exception>();
+        var initialize = Task.Run(async () =>
+        {
+            using var second = new HD2MimntDbContext(_dbPath);
+            while (!cts.IsCancellationRequested)
+            {
+                try { await second.InitializeDatabaseAsync(); }
+                catch (Exception ex) when (!cts.IsCancellationRequested) { errors.Add(ex); break; }
+            }
+        });
+        var delete = Task.Run(async () =>
+        {
+            while (!cts.IsCancellationRequested)
+            {
+                try
+                {
+                    await repository.DeleteAsync(mod.Id);
+                    await repository.AddAsync(mod);
+                }
+                catch (Exception ex) when (!cts.IsCancellationRequested) { errors.Add(ex); break; }
+            }
+        });
+        await Task.WhenAll(initialize, delete);
+        Assert.Empty(errors);
+    }
+
+    private static long ReadSchemaVersion(string dbPath)
+    {
+        using var connection = new SqliteConnection($"Data Source={dbPath}");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA schema_version";
+        return Convert.ToInt64(command.ExecuteScalar());
     }
 
     private static string[] ReadSchema(string dbPath)

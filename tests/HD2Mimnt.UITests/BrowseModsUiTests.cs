@@ -38,7 +38,7 @@ public sealed partial class FluentAvaloniaUiTests
         }
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         // 从另一平台接收外部链接，既没有选中文件，也没有等待网页的任务。
         vm.SelectedPlatform = vm.Platforms[1];
@@ -60,6 +60,7 @@ public sealed partial class FluentAvaloniaUiTests
         Assert.Single(handler.DownloadQueries);
         Assert.Contains("key=secret&expires=4102444800", handler.DownloadQueries[0]);
         Assert.Null(handler.ArchiveApiKey);
+        Assert.Null(handler.ArchiveAuthorization);
         Assert.Empty(Directory.GetDirectories(scope.Root, "hd2mimnt_browse_*", SearchOption.AllDirectories));
         main.LibraryViewModel.Import.CloseCommand.Execute(null);
         await vm.CloseAsync();
@@ -83,7 +84,7 @@ public sealed partial class FluentAvaloniaUiTests
         main.ReceiveBrowserProtocolLink(link.Replace("helldivers2", "skyrim"));
         await vm.Completion;
         Assert.Empty(handler.Paths);
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         vm.ModLink = "123";
         await vm.OpenLinkCommand.ExecuteAsync(null);
         var pending = vm.DownloadAsync(Path.Combine(scope.Root, "cancelled.zip"));
@@ -135,6 +136,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Contains("5", vm.ScopeDescription);
             Assert.Single(handler.Paths);
             Assert.Null(handler.ApiKeys[0]);
+            Assert.Null(handler.Authorizations[0]);
             vm.SearchText = "builder";
             Assert.Equal(2, vm.Mods.Count); // 输入不再筛选热门清单，显式搜索才请求服务器。
             vm.SearchText = "";
@@ -145,7 +147,7 @@ public sealed partial class FluentAvaloniaUiTests
             await vm.OpenDetailsCommand.ExecutionTask!;
             Assert.False(vm.HasDetails);
             Assert.NotEmpty(vm.Message);
-            await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+            await scope.SignInNexusAsync();
             Click(view.GetVisualDescendants().OfType<Button>().Single(button => ReferenceEquals(button.CommandParameter, card)));
             await vm.OpenDetailsCommand.ExecutionTask!;
             Assert.Equal("123", vm.Details!.Id);
@@ -214,7 +216,7 @@ public sealed partial class FluentAvaloniaUiTests
         using var handler = new BrowseContractHandler();
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         vm.ModLink = "123";
         await vm.OpenLinkCommand.ExecuteAsync(null);
@@ -242,7 +244,7 @@ public sealed partial class FluentAvaloniaUiTests
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         await main.InitializeAsync();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         var window = new MainWindow { DataContext = main, Width = 960, Height = 600 };
         try
@@ -335,7 +337,7 @@ public sealed partial class FluentAvaloniaUiTests
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         await main.InitializeAsync();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         var preview = scope.Services.GetRequiredService<ImagePreviewService>();
         var app = Avalonia.Application.Current!;
@@ -448,7 +450,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.Equal("HD2Mimnt Test Author Result", Assert.Single(vm.Mods).Info.Name);
             Assert.True(vm.CanPreviousPage); Assert.False(vm.CanNextPage);
             Click("BrowsePreviousPageButton"); await vm.PreviousPageCommand.ExecutionTask!;
-            await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+            await scope.SignInNexusAsync();
             await vm.OpenDetailsCommand.ExecuteAsync(vm.Mods[0]);
             var localization = scope.Services.GetRequiredService<ILocalizationService>();
             UiLocalization.Current.Attach(localization);
@@ -497,7 +499,7 @@ public sealed partial class FluentAvaloniaUiTests
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         await main.InitializeAsync();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         var window = new MainWindow { DataContext = main, Width = 960, Height = 600 };
         try
@@ -557,7 +559,7 @@ public sealed partial class FluentAvaloniaUiTests
         await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         await main.InitializeAsync();
-        await scope.Services.GetRequiredService<NexusModsTestService>().ApplyApiKeyAsync("browse-test-key");
+        await scope.SignInNexusAsync();
         var vm = main.BrowseModsViewModel!;
         var window = new MainWindow { DataContext = main, Width = 960, Height = 600 };
         try
@@ -619,15 +621,19 @@ public sealed partial class FluentAvaloniaUiTests
         public bool CoverCancelled { get; private set; }
         public List<string> Paths { get; } = new();
         public List<string?> ApiKeys { get; } = new();
+        public List<string?> Authorizations { get; } = new();
         public string? ArchiveApiKey { get; private set; }
+        public string? ArchiveAuthorization { get; private set; }
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var path = request.RequestUri!.AbsolutePath;
             var key = request.Headers.TryGetValues("apikey", out var values) ? values.Single() : null;
+            var authorization = request.Headers.Authorization?.ToString();
             if (request.RequestUri.Host == "browse-images.test")
             {
                 Assert.Null(key);
+                Assert.Null(authorization);
                 if (DelayCover)
                 {
                     try { await Task.Delay(Timeout.Infinite, cancellationToken); }
@@ -638,6 +644,7 @@ public sealed partial class FluentAvaloniaUiTests
             }
             Paths.Add(path);
             ApiKeys.Add(key);
+            Authorizations.Add(authorization);
             if (path == "/v2/graphql")
             {
                 using var body = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
@@ -682,6 +689,7 @@ public sealed partial class FluentAvaloniaUiTests
             if (request.RequestUri.Host == "browse-download.test")
             {
                 ArchiveApiKey = key;
+                ArchiveAuthorization = authorization;
                 ArchiveStarted = true;
                 if (DelayArchive)
                 {

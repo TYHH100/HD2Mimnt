@@ -547,6 +547,26 @@ public class ProfileService
     public async Task RemoveModFromProfileAsync(Guid profileId, Guid modId, CancellationToken cancellationToken = default)
         => await RemoveModsFromProfileAsync(profileId, new[] { modId }, cancellationToken);
 
+    /// <summary>
+    /// 模组数据库行已删除后清理配置派生状态：外键级联已移除 ProfileMods 行，
+    /// 这里重新规范化配置以修正分隔符边界/成员数并通知界面刷新。
+    /// </summary>
+    public async Task PruneDeletedModReferencesAsync(Guid profileId, CancellationToken cancellationToken = default)
+    {
+        await _mutationGate.WaitAsync(cancellationToken);
+        try
+        {
+            var profile = await _profileRepository.GetByIdAsync(profileId, cancellationToken);
+            if (profile == null) return;
+            // 没有需要修正的成员或分隔符时不写库；界面刷新由 ModsChanged 兜底。
+            if (!await NormalizeBslAsync(profile, cancellationToken)) return;
+            profile.ModifiedAt = DateTime.UtcNow;
+            await _profileRepository.UpdateAsync(profile, cancellationToken);
+            RaiseProfilesChanged();
+        }
+        finally { _mutationGate.Release(); }
+    }
+
     public async Task RemoveModsFromProfileAsync(Guid profileId, IReadOnlyCollection<Guid> modIds,
         CancellationToken cancellationToken = default)
     {

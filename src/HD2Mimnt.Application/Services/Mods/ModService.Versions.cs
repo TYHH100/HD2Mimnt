@@ -1,5 +1,6 @@
 ﻿using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
+using HD2Mimnt.Core.IO;
 using HD2Mimnt.Core.Storage;
 using Microsoft.Extensions.Logging;
 
@@ -250,19 +251,25 @@ public partial class ModService
         finally { _mutationGate.Release(); }
     }
 
-    private async Task DeleteSavedVersionsCoreAsync(Guid id, CancellationToken token)
+    private async Task<string?> DeleteSavedVersionsCoreAsync(Guid id, CancellationToken token)
     {
         var store = new ModVersionStore(_storageDirectory);
-        var libraryRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_storageDirectory));
+        var errors = new List<string>();
         foreach (var version in await store.ReadAsync(id, token))
         {
             token.ThrowIfCancellationRequested();
-            var versionPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(version.Content.Path));
-            if (!versionPath.StartsWith(libraryRoot + Path.DirectorySeparatorChar,
-                    StringComparison.OrdinalIgnoreCase))
+            string versionPath;
+            try { versionPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(version.Content.Path)); }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                errors.Add($"本地版本路径无效：{version.Content.Path}（{ex.Message}）");
+                continue;
+            }
+            if (!PathGuard.IsInsideRoot(_storageDirectory, versionPath))
             {
                 // 版本索引损坏时路径可能逃逸库目录，绝不递归删除库外内容。
                 _logger?.LogWarning("拒绝删除模组库之外的本地版本: {Path}", versionPath);
+                errors.Add($"拒绝删除模组库之外的本地版本：{versionPath}");
                 continue;
             }
             if (Directory.Exists(versionPath))
@@ -271,10 +278,17 @@ public partial class ModService
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
                 {
                     _logger?.LogWarning(ex, "删除本地版本失败: {Path}", versionPath);
+                    errors.Add($"删除本地版本失败：{versionPath}（{ex.Message}）");
                 }
             }
-            await _thumbnailService.DeleteThumbnailFileAsync(version.Content.ThumbnailPath, CancellationToken.None);
+            try { await _thumbnailService.DeleteThumbnailFileAsync(version.Content.ThumbnailPath, CancellationToken.None); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                _logger?.LogWarning(ex, "删除本地版本缩略图失败: {Path}", version.Content.ThumbnailPath);
+                errors.Add($"删除本地版本缩略图失败：{version.Content.ThumbnailPath}（{ex.Message}）");
+            }
         }
         await store.WriteAsync(id, Array.Empty<LocalModVersion>(), CancellationToken.None);
+        return errors.Count > 0 ? string.Join("；", errors) : null;
     }
 }

@@ -1,6 +1,6 @@
 namespace HD2Mimnt.Core.Platforms;
 
-/// <summary>个人 API Key 的通用格式校验；密钥是否有效由各平台接口判定。</summary>
+/// <summary>平台 API Key 的通用格式校验；密钥是否有效由各平台接口判定。</summary>
 public static class ApiKeyFormat
 {
     /// <summary>拒绝空值和控制字符并去除首尾空白；不合法时抛出 <see cref="ArgumentException"/>。</summary>

@@ -68,7 +68,7 @@ internal sealed class AyakaModsApiClient(HttpClient client, ILogger? logger = nu
     }
     private static string Operation(Uri uri) => uri.AbsolutePath switch
     {
-        var path when path.EndsWith("/versions/", StringComparison.Ordinal) => "获取模组版本与文件列表",
+        var path when path.EndsWith("/versions/", StringComparison.Ordinal) => "获取模组版本列表",
         var path when path.StartsWith("/api/mod-games/", StringComparison.Ordinal) && path.EndsWith("/mods/", StringComparison.Ordinal) => "获取游戏模组列表",
         var path when path.StartsWith("/api/mods/", StringComparison.Ordinal) => "获取模组信息",
         _ => "获取游戏信息"

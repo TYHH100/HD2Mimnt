@@ -240,12 +240,8 @@ public class ModRepository : IModRepository
         return Convert.ToInt32(result);
     }
 
-    public async Task AddAsync(Mod mod, CancellationToken cancellationToken = default)
-    {
-        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
-
-        using var command = connection.CreateCommand();
-        command.CommandText = @"
+    public Task AddAsync(Mod mod, CancellationToken cancellationToken = default)
+        => ExecuteModsWriteWithFtsRecoveryAsync("""
             INSERT INTO Mods (Id, Name, Version, Author, Description, Path, Category, Tags, UserTags,
                             WorkflowType, ImportedAt, ModifiedAt, Size, Hash, ContentFingerprint, ThumbnailPath, Source, Status, Notice,
                             ManifestJson, ContainsScripts, NexusModId, ResourceTypeIds, BslRole, BslDetectionVersion,
@@ -253,18 +249,11 @@ public class ModRepository : IModRepository
             VALUES (@Id, @Name, @Version, @Author, @Description, @Path, @Category, @Tags, @UserTags,
                     @WorkflowType, @ImportedAt, @ModifiedAt, @Size, @Hash, @ContentFingerprint, @ThumbnailPath, @Source, @Status, @Notice,
                     @ManifestJson, @ContainsScripts, @NexusModId, @ResourceTypeIds, @BslRole, @BslDetectionVersion,
-                    @PlatformId, @PlatformModId, @PlatformVersion, @LastUpdateCheck, @PlatformLinkJson)";
+                    @PlatformId, @PlatformModId, @PlatformVersion, @LastUpdateCheck, @PlatformLinkJson)
+            """, command => AddModParameters(command, mod), cancellationToken);
 
-        AddModParameters(command, mod);
-        await command.ExecuteNonQueryAsync(cancellationToken);
-    }
-
-    public async Task UpdateAsync(Mod mod, CancellationToken cancellationToken = default)
-    {
-        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
-
-        using var command = connection.CreateCommand();
-        command.CommandText = @"
+    public Task UpdateAsync(Mod mod, CancellationToken cancellationToken = default)
+        => ExecuteModsWriteWithFtsRecoveryAsync("""
             UPDATE Mods
             SET Name = @Name, Version = @Version, Author = @Author, Description = @Description,
                 Path = @Path, Category = @Category, Tags = @Tags, UserTags = @UserTags, WorkflowType = @WorkflowType,
@@ -274,40 +263,73 @@ public class ModRepository : IModRepository
                 BslRole = @BslRole, BslDetectionVersion = @BslDetectionVersion,
                 PlatformId = @PlatformId, PlatformModId = @PlatformModId, PlatformVersion = @PlatformVersion,
                 LastUpdateCheck = @LastUpdateCheck, PlatformLinkJson = @PlatformLinkJson
-            WHERE Id = @Id";
+            WHERE Id = @Id
+            """, command => AddModParameters(command, mod), cancellationToken);
 
-        AddModParameters(command, mod);
-        await command.ExecuteNonQueryAsync(cancellationToken);
+    public Task SetNoticeAsync(Guid id, ModNoticeKind notice, CancellationToken cancellationToken = default)
+        => ExecuteModsWriteWithFtsRecoveryAsync("UPDATE Mods SET Notice = @Notice WHERE Id = @Id", command =>
+        {
+            command.Parameters.AddWithValue("@Notice", (int)notice);
+            command.Parameters.AddWithValue("@Id", id.ToString());
+        }, cancellationToken);
+
+    public Task SetContentFingerprintAsync(Guid id, string fingerprint, CancellationToken cancellationToken = default)
+        => ExecuteModsWriteWithFtsRecoveryAsync(
+            "UPDATE Mods SET ContentFingerprint = @ContentFingerprint WHERE Id = @Id", command =>
+            {
+                command.Parameters.AddWithValue("@ContentFingerprint", fingerprint);
+                command.Parameters.AddWithValue("@Id", id.ToString());
+            }, cancellationToken);
+
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+        => ExecuteModsWriteWithFtsRecoveryAsync("DELETE FROM Mods WHERE Id = @Id",
+            command => command.Parameters.AddWithValue("@Id", id.ToString()), cancellationToken);
+
+    /// <summary>
+    /// Mods 写入会触发 FTS5 同步触发器。历史遗留或异常写入可能让外部内容索引缺少词条，
+    /// 此时触发器里的 'delete' 命令会报 database disk image is malformed；先重建索引再重试一次。
+    /// 单条写入失败时语句本身已回滚，重试不会产生半完成状态。
+    /// </summary>
+    private async Task ExecuteModsWriteWithFtsRecoveryAsync(string commandText,
+        Action<SqliteCommand> bindParameters, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await ExecuteModsWriteOnceAsync(commandText, bindParameters, cancellationToken);
+        }
+        catch (SqliteException ex) when (IsFtsInconsistency(ex))
+        {
+            await RebuildModsFtsAsync(cancellationToken);
+            await ExecuteModsWriteOnceAsync(commandText, bindParameters, cancellationToken);
+        }
     }
 
-    public async Task SetNoticeAsync(Guid id, ModNoticeKind notice, CancellationToken cancellationToken = default)
+    private async Task ExecuteModsWriteOnceAsync(string commandText,
+        Action<SqliteCommand> bindParameters, CancellationToken cancellationToken)
     {
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE Mods SET Notice = @Notice WHERE Id = @Id";
-        command.Parameters.AddWithValue("@Notice", (int)notice);
-        command.Parameters.AddWithValue("@Id", id.ToString());
+        command.CommandText = commandText;
+        bindParameters(command);
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task SetContentFingerprintAsync(Guid id, string fingerprint, CancellationToken cancellationToken = default)
+    private async Task RebuildModsFtsAsync(CancellationToken cancellationToken)
     {
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE Mods SET ContentFingerprint = @ContentFingerprint WHERE Id = @Id";
-        command.Parameters.AddWithValue("@ContentFingerprint", fingerprint);
-        command.Parameters.AddWithValue("@Id", id.ToString());
+        command.CommandText = "INSERT INTO ModsFTS(ModsFTS) VALUES('rebuild')";
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    private static bool IsFtsInconsistency(SqliteException ex)
     {
-        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
-
-        using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM Mods WHERE Id = @Id";
-        command.Parameters.AddWithValue("@Id", id.ToString());
-        await command.ExecuteNonQueryAsync(cancellationToken);
+        if (ex.SqliteErrorCode is 11 or 26) return true; // SQLITE_CORRUPT / SQLITE_NOTADB
+        var message = ex.Message;
+        return message.Contains("malformed", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("vtable constructor failed", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("ModsFTS", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("no such table: Mods", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken = default)

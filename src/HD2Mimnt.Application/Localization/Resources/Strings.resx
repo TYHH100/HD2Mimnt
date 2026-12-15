@@ -411,6 +411,45 @@ This will delete the records, remove their profile references, and clean their t
   <data name="Library.CleanMissingModsFailed" xml:space="preserve">
     <value>Could not clean invalid mod records: {0}</value>
   </data>
+  <data name="UI.CleanOrphanMods" xml:space="preserve">
+    <value>Clean leftover folders</value>
+  </data>
+  <data name="UI.CleanOrphanModsHint" xml:space="preserve">
+    <value>Find and remove leftover folders in the mod library that are not registered</value>
+  </data>
+  <data name="Library.CleanOrphanModsTitle" xml:space="preserve">
+    <value>Clean leftover mod folders</value>
+  </data>
+  <data name="Library.CleanOrphanModsNone" xml:space="preserve">
+    <value>No unregistered leftover mod folders were found.</value>
+  </data>
+  <data name="Library.CleanOrphanModsMore" xml:space="preserve">
+    <value>…and {0} more</value>
+  </data>
+  <data name="Library.CleanOrphanModsConfirm" xml:space="preserve">
+    <value>Found {0} leftover folders not registered in the mod library:
+{1}
+
+This will recursively delete these folders and their files permanently. Make sure they are no longer needed. Continue?</value>
+  </data>
+  <data name="Library.CleanOrphanModsResult" xml:space="preserve">
+    <value>Cleaned {0} leftover folders, skipped {1}, and failed to clean {2}.</value>
+  </data>
+  <data name="Library.CleanOrphanModsScanFailed" xml:space="preserve">
+    <value>Could not check leftover mod folders: {0}</value>
+  </data>
+  <data name="Library.CleanOrphanModsFailed" xml:space="preserve">
+    <value>Could not clean leftover mod folders: {0}</value>
+  </data>
+  <data name="Library.ModCleanupFailedTitle" xml:space="preserve">
+    <value>Mod files not fully removed</value>
+  </data>
+  <data name="Library.ModCleanupFailedMessage" xml:space="preserve">
+    <value>Removed "{0}" from the mod library, but some files could not be cleaned up and may be in use by another program.
+Leftover path: {1}
+Reason: {2}
+Close the program using the folder and delete it manually, or use "Clean leftover folders".</value>
+  </data>
   <data name="UI.CurrentProfile" xml:space="preserve">
     <value>Current profile</value>
   </data>
@@ -514,7 +553,7 @@ This will delete the records, remove their profile references, and clean their t
     <value>Off</value>
   </data>
   <data name="UI.DownloadOrUpdateOpensTheSelectedFilePageConfirmTheDownloadThereAndOpen" xml:space="preserve">
-    <value>Download or update opens the selected file page. Confirm the download there and open the link with HD2Mimnt to continue automatically. Sign in with the account that owns your API key.</value>
+    <value>Download or update opens the selected file page. Confirm the download there and open the link with HD2Mimnt to continue automatically. Sign in with the Nexus Mods account that owns the download.</value>
   </data>
   <data name="UI.BrowserAuthorizationIsOffDirectAPIDownloadLinksRequireTheAppropriateAc" xml:space="preserve">
     <value>Browser authorization is off. Direct API download links require the appropriate account permissions.</value>
@@ -1224,13 +1263,10 @@ Deny: do not install this plugin</value>
     <value>Browser download authorization expired. Click “Mod manager download” on the Nexus Mods file page again and paste the new nxm:// link.</value>
   </data>
   <data name="UI.NexusModsReportsAnAccountOrFileMismatchSignInWithTheAccountThatOwnsThe" xml:space="preserve">
-    <value>Nexus Mods reports an account or file mismatch. Sign in with the account that owns the API key and copy the complete nxm:// link for the selected file.</value>
+    <value>Nexus Mods reports an account or file mismatch. Sign in with the same Nexus Mods account and copy the complete nxm:// link for the selected file.</value>
   </data>
   <data name="UI.NexusModsRejectedThisAuthorizationUseTheSameAccountToRequestANewModMan" xml:space="preserve">
     <value>Nexus Mods rejected this authorization. Use the same account to request a new “Mod manager download” link on the file page and try again.</value>
-  </data>
-  <data name="UI.TheServerRejectedAuthenticationReapplyAValidAPIKeyInToolsDeveloperTool" xml:space="preserve">
-    <value>The server rejected the current authentication. Reapply a valid API key in Settings → Accounts, and confirm the key is still active and not revoked.</value>
   </data>
   <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
     <value>The download server rejected this link's authorization. Check updates again to obtain a new link.</value>
@@ -1368,24 +1404,6 @@ The server did not provide a specific reason.</value>
   </data>
   <data name="UI.UnitVersion" xml:space="preserve">
     <value>Unit version {0}</value>
-  </data>
-  <data name="UI.NexusModsCredentialsConfiguredAndEncryptedKeyNotYetValidated" xml:space="preserve">
-    <value>Nexus Mods credentials configured and encrypted (key not yet validated).</value>
-  </data>
-  <data name="UI.NexusModsCredentialsConfiguredKeyNotYetValidated" xml:space="preserve">
-    <value>Nexus Mods credentials configured (key not yet validated).</value>
-  </data>
-  <data name="UI.NoNexusModsAPIKeyConfigured" xml:space="preserve">
-    <value>No Nexus Mods API key configured.</value>
-  </data>
-  <data name="UI.EnterAValidAPIKeyWithoutNewlinesOrControlCharacters" xml:space="preserve">
-    <value>Enter a valid API key without newlines or control characters.</value>
-  </data>
-  <data name="UI.FailedToSaveKeyThePreviousKeyIsUnchangedTryAgain" xml:space="preserve">
-    <value>Failed to save key. The previous key is unchanged; try again.</value>
-  </data>
-  <data name="UI.FailedToClearKeySavedDataIsRetainedTryAgain" xml:space="preserve">
-    <value>Failed to clear key. Saved data is retained; try again.</value>
   </data>
   <data name="UI.GeneratingTestData" xml:space="preserve">
     <value>Generating test data…</value>
@@ -1729,9 +1747,6 @@ Clean up the previous deployment and deploy in profile order?</value>
   </data>
   <data name="UI.TaskFailed" xml:space="preserve">
     <value>Task “{0}” failed: {1}</value>
-  </data>
-  <data name="UI.CouldNotReadTheSavedNexusModsKeyEnterAndSaveItAgainInDeveloperTools" xml:space="preserve">
-    <value>Could not read the saved Nexus Mods key. Enter and save it again in Settings → Accounts.</value>
   </data>
   <data name="UI.NexusModsAuthentication" xml:space="preserve">
     <value>Nexus Mods authentication</value>
@@ -3336,9 +3351,6 @@ Cache: {2}</value>
   <data name="Browse.DownloadFailed" xml:space="preserve">
     <value>Download failed: {0}</value>
   </data>
-  <data name="Browse.ApiAuthenticationRequired" xml:space="preserve">
-    <value>This Nexus Mods operation requires API Key or Bearer JWT authentication.</value>
-  </data>
   <data name="Browse.ApiMissingData" xml:space="preserve">
     <value>The Nexus Mods API response is missing the data field.</value>
   </data>
@@ -3356,9 +3368,6 @@ Cache: {2}</value>
   </data>
   <data name="Browse.NxmUrlInvalid" xml:space="preserve">
     <value>Nexus Mods did not return a valid HTTPS download URL. Request website authorization again.</value>
-  </data>
-  <data name="Browse.NxmAccountMismatch" xml:space="preserve">
-    <value>The website account differs from the API key account. Sign in with the same account and request a new link, or change the API key.</value>
   </data>
   <data name="Browse.FileUnavailable" xml:space="preserve">
     <value>The selected file was deleted, archived, or returned a different ID. Select another file.</value>
@@ -3557,53 +3566,20 @@ Cache: {2}</value>
   <data name="Nexus.ManageAuthorization" xml:space="preserve">
     <value>Manage authorization</value>
   </data>
-  <data name="Nexus.ApiKeySectionTitle" xml:space="preserve">
-    <value>Personal API key</value>
-  </data>
-  <data name="Nexus.ApiKeyHelp" xml:space="preserve">
-    <value>Get a personal API key on the Nexus Mods website and paste it here. The key is encrypted on this device only and never uploaded; the app does not bundle any key. Applying a key replaces the current Nexus account sign-in.</value>
-  </data>
-  <data name="Nexus.ApiKeyApplyLink" xml:space="preserve">
-    <value>Get a personal API key</value>
-  </data>
-  <data name="Nexus.ApiKeyPlaceholder" xml:space="preserve">
-    <value>Paste your Nexus Mods API key</value>
-  </data>
-  <data name="Nexus.ApiKeyApplied" xml:space="preserve">
-    <value>Personal API key saved and applied.</value>
-  </data>
-  <data name="Nexus.ApiKeyCleared" xml:space="preserve">
-    <value>Personal API key deleted from this device.</value>
-  </data>
-  <data name="Nexus.ApiKeyInvalid" xml:space="preserve">
-    <value>Enter a valid API key without line breaks or control characters.</value>
-  </data>
-  <data name="Nexus.ApiKeySaveFailed" xml:space="preserve">
-    <value>Could not save the key. The previous key is unchanged; please retry.</value>
-  </data>
-  <data name="Nexus.ApiKeyClearFailed" xml:space="preserve">
-    <value>Could not clear the key. The saved value remains; please retry.</value>
-  </data>
   <data name="Nexus.OAuthSectionTitle" xml:space="preserve">
     <value>Nexus Mods account sign-in (OAuth)</value>
   </data>
   <data name="Nexus.OAuthSectionHelp" xml:space="preserve">
-    <value>Optional. Requires an approved OAuth application Client ID; sign-in opens the system browser and stores tokens encrypted on this device.</value>
-  </data>
-  <data name="Nexus.AuthRequiredHint" xml:space="preserve">
-    <value>No Nexus Mods authentication is configured yet. Enter a personal API key above, or sign in with a Nexus Mods account below.</value>
+    <value>Requires an approved OAuth application Client ID; sign-in opens the system browser and stores tokens encrypted on this device.</value>
   </data>
   <data name="Nexus.SignedIn" xml:space="preserve">
     <value>Logged in to Nexus Mods: {0}</value>
-  </data>
-  <data name="Nexus.UsingKey" xml:space="preserve">
-    <value>Using a personal API key.</value>
   </data>
   <data name="Nexus.SignedOut" xml:space="preserve">
     <value>Not logged in to Nexus Mods.</value>
   </data>
   <data name="Nexus.PendingRegistration" xml:space="preserve">
-    <value>OAuth registration is pending. Configure the Client ID after approval to enable login.</value>
+    <value>OAuth application registration is pending. Login becomes available once the public Client ID is configured.</value>
   </data>
   <data name="Nexus.Waiting" xml:space="preserve">
     <value>Complete Nexus Mods authorization in your system browser.</value>
@@ -3666,13 +3642,13 @@ Cache: {2}</value>
     <value>Nexus Mods login has changed. Please retry the operation.</value>
   </data>
   <data name="Nexus.LoginRequired" xml:space="preserve">
-    <value>Sign in to Nexus Mods in Settings → Accounts, or enter a personal API key there first.</value>
+    <value>Sign in to Nexus Mods in Settings → Accounts first.</value>
   </data>
   <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>Could not read the saved Nexus Mods credentials. Sign in again on the Accounts page in Settings, or re-enter your personal API key there.</value>
+    <value>Could not read the saved Nexus Mods credentials. Sign in again on the Accounts page in Settings.</value>
   </data>
   <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>The server rejected the current authentication. Sign in to Nexus Mods again in Settings → Accounts, or reapply a valid personal API key there.</value>
+    <value>The server rejected the current authentication. Sign in to Nexus Mods again in Settings → Accounts.</value>
   </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>The temporary link belongs to a different Nexus Mods account. Use the current account in the browser and get a new link, or log in again.</value>
@@ -3681,31 +3657,16 @@ Cache: {2}</value>
     <value>Nexus Mods reports that the temporary authorization does not match the account or file. Use the current account in the browser and copy the complete nxm:// link for the selected file.</value>
   </data>
   <data name="Nexus.ClientIdTesting" xml:space="preserve">
-    <value>OAuth Client ID testing</value>
+    <value>OAuth configuration</value>
   </data>
   <data name="Nexus.ClientIdTestingHint" xml:space="preserve">
-    <value>Client ID is public configuration. Save to apply it immediately and keep it after restart, then log in from Settings → Accounts. Leave blank to restore the default configuration. Log out before changing a signed-in OAuth application; no Client Secret is needed.</value>
-  </data>
-  <data name="Nexus.ClientIdPlaceholder" xml:space="preserve">
-    <value>Enter the Client ID issued by Nexus Mods</value>
+    <value>Release builds use the public Client ID and registered callback URI compiled into the app. Debug builds may override them with the HD2MIMNT_NEXUS_CLIENT_ID and HD2MIMNT_NEXUS_REDIRECT_URI environment variables; no Client Secret is used. Sign in from Settings → Accounts.</value>
   </data>
   <data name="Nexus.CallbackUriLabel" xml:space="preserve">
     <value>Callback URI (must match the registered URI exactly)</value>
   </data>
   <data name="Nexus.ApplyClientId" xml:space="preserve">
     <value>Save and apply Client ID</value>
-  </data>
-  <data name="Nexus.ClientIdApplied" xml:space="preserve">
-    <value>Client ID configuration saved and applied. You can test login from Settings → Accounts.</value>
-  </data>
-  <data name="Nexus.ClientIdInvalid" xml:space="preserve">
-    <value>Client ID cannot contain line breaks or control characters.</value>
-  </data>
-  <data name="Nexus.ClientIdLogoutFirst" xml:space="preserve">
-    <value>Log out of OAuth in Settings → Accounts before changing the Client ID.</value>
-  </data>
-  <data name="Nexus.ClientIdSaveFailed" xml:space="preserve">
-    <value>Could not save the Client ID. The previous configuration is unchanged; please retry.</value>
   </data>
   <data name="Accounts.Title" xml:space="preserve">
     <value>Accounts</value>
@@ -3815,10 +3776,19 @@ Cache: {2}</value>
     <value>Unable to change the Ayaka Mods key. The previous key remains active.</value>
   </data>
   <data name="Ayaka.BrowseHelp" xml:space="preserve">
-    <value>AyakaMods · Helldivers 2. Download in your browser; download and import waits for the local file. Keyword search is not documented; use the feeds or a mod link.</value>
+    <value>AyakaMods · Helldivers 2. Files download in your browser after signing in on the Ayaka Mods website; when the API does not provide a file name or size, choose the downloaded file after it finishes. The Ayaka API has no keyword search: searching reads the full catalog locally and filters by mod name or author. The first search takes a while; the index is cached for 15 minutes.</value>
   </data>
   <data name="Ayaka.ListScope" xml:space="preserve">
     <value>Ayaka Mods · Helldivers 2: {0} mods, page {1}.</value>
+  </data>
+  <data name="Ayaka.Searching" xml:space="preserve">
+    <value>Searching Ayaka Mods…</value>
+  </data>
+  <data name="Ayaka.SearchIndexing" xml:space="preserve">
+    <value>Reading Ayaka catalog ({0}/{1} pages) and searching for "{2}"…</value>
+  </data>
+  <data name="Ayaka.SearchScope" xml:space="preserve">
+    <value>Ayaka search "{0}": {1} results, page {2}.</value>
   </data>
   <data name="Ayaka.LoadList" xml:space="preserve">
     <value>Ayaka Mods · Helldivers 2 · Click Load list.</value>
@@ -3867,7 +3837,7 @@ Latest version: {4}
 Latest version: {4}</value>
   </data>
   <data name="Ayaka.DownloadHint" xml:space="preserve">
-    <value>Download Ayaka files in your browser. Match the selected attachment automatically or choose it manually; the original file is kept.</value>
+    <value>Ayaka Mods files download in your browser after signing in on the Ayaka Mods website. When the API does not provide a file name or size, choose the downloaded file after it finishes. The original file is kept.</value>
   </data>
   <data name="Ayaka.OAuth.SignedIn" xml:space="preserve">
     <value>Signed in to Ayaka OAuth.</value>
@@ -3954,7 +3924,13 @@ Latest version: {4}</value>
     <value>Download the selected attachment in your browser: {0}.</value>
   </data>
   <data name="Ayaka.BrowserUpdateHint" xml:space="preserve">
-    <value>Ayaka files download in your browser. Download and update waits for the selected attachment and replaces the existing mod.</value>
+    <value>Ayaka Mods files download in your browser after signing in on the Ayaka Mods website. Click Download and update, then choose the downloaded file to replace the existing mod.</value>
+  </data>
+  <data name="Ayaka.BrowserManualImport" xml:space="preserve">
+    <value>Download started in your browser: {0}. Ayaka Mods did not provide a file name or size; when the download finishes, choose the downloaded file to import it.</value>
+  </data>
+  <data name="Ayaka.BrowserManualUpdate" xml:space="preserve">
+    <value>Download started in your browser: {0}. Ayaka Mods did not provide a file name or size; when the download finishes, choose the downloaded file to replace the existing mod.</value>
   </data>
   <data name="BrowserDownload.SelectOperation" xml:space="preserve">
     <value>Choose browser download</value>
@@ -3972,10 +3948,10 @@ Latest version: {4}</value>
     <value>Use the API for Ayaka downloads in Browse mods. Uncheck to restore browser downloads. Applies to this app session only.</value>
   </data>
   <data name="Ayaka.ApiBrowseHelp" xml:space="preserve">
-    <value>AyakaMods · Helldivers 2. Developer testing: API downloads enabled. Keyword search is not documented; use the feeds or a mod link.</value>
+    <value>AyakaMods · Helldivers 2. Developer testing: API downloads enabled (the live Ayaka API download currently returns HTTP 400; use browser downloads instead). The Ayaka API has no keyword search: searching reads the full catalog locally and filters by mod name or author. The first search takes a while; the index is cached for 15 minutes.</value>
   </data>
   <data name="Ayaka.ApiDownloadHint" xml:space="preserve">
-    <value>Developer testing: download the selected file via the Ayaka API and show any returned error.</value>
+    <value>Developer testing: download the selected file via the Ayaka API and show any returned error. The live API download currently returns HTTP 400; use the browser download instead.</value>
   </data>
   <data name="Metadata.OpenSource" xml:space="preserve">
     <value>Open source website</value>

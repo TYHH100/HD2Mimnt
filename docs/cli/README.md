@@ -134,7 +134,7 @@ HD2Mimnt.Cli schema --json
 
 - `browse platforms` / `browse select <平台>` / `browse search <关键字>` / `browse details <ID|链接>` / `browse download <ID|链接> [--file 序号]` ✱。
 - `download direct <URL> [--out 目录]` ✱。
-- `account nexus api-key [--key KEY] | logout | status` ✱、`account ayaka api-key | logout | status` ✱（OAuth 浏览器授权请用 GUI 账号页）。
+- `account nexus logout | status` ✱、`account ayaka api-key | logout | status` ✱（OAuth 浏览器授权请用 GUI 账号页）。
 
 ### HellForge
 

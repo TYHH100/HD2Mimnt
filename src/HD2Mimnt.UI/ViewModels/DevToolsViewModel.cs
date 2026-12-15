@@ -43,17 +43,7 @@ public partial class DevToolsViewModel : ObservableObject
     [ObservableProperty]
     private string _nexusStatusMessage = string.Empty;
 
-    [ObservableProperty]
-    private string _nexusOAuthClientId = string.Empty;
-
-    [ObservableProperty]
-    private string _nexusOAuthConfigurationMessage = string.Empty;
-
     public string NexusOAuthRedirectUri => _nexusModsTestService.OAuthRedirectUri;
-
-    [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ApplyNexusOAuthClientIdCommand))]
-    private bool _isSavingNexusOAuthClientId;
 
     public DevToolsViewModel(TestDataService testDataService, ProfileService profileService,
         NexusModsTestService nexusModsTestService)
@@ -61,33 +51,13 @@ public partial class DevToolsViewModel : ObservableObject
         _testDataService = testDataService;
         _profileService = profileService;
         _nexusModsTestService = nexusModsTestService;
-        NexusOAuthClientId = nexusModsTestService.OAuthClientId;
         RefreshNexusStatus();
     }
 
     private void RefreshNexusStatus() => NexusStatusMessage = _nexusModsTestService.IsOAuthSignedIn
         ? $"已登录 N 网：{_nexusModsTestService.UserName}"
         : _nexusModsTestService.IsOAuthConfigured ? "尚未登录 N 网。"
-        : "OAuth 应用申请中；个人 API 密钥请在“设置 → 账号”填写。";
-
-    private bool CanChangeNexusClientId() => !IsSavingNexusOAuthClientId;
-
-    [RelayCommand(CanExecute = nameof(CanChangeNexusClientId))]
-    private async Task ApplyNexusOAuthClientIdAsync()
-    {
-        IsSavingNexusOAuthClientId = true;
-        try
-        {
-            await _nexusModsTestService.ApplyOAuthClientIdAsync(NexusOAuthClientId);
-            NexusOAuthClientId = _nexusModsTestService.OAuthClientId;
-            NexusOAuthConfigurationMessage = UiLocalization.Current["Nexus.ClientIdApplied"];
-            RefreshNexusStatus();
-        }
-        catch (ArgumentException) { NexusOAuthConfigurationMessage = UiLocalization.Current["Nexus.ClientIdInvalid"]; }
-        catch (InvalidOperationException ex) { NexusOAuthConfigurationMessage = ex.Message; }
-        catch { NexusOAuthConfigurationMessage = UiLocalization.Current["Nexus.ClientIdSaveFailed"]; }
-        finally { IsSavingNexusOAuthClientId = false; }
-    }
+        : "OAuth 应用申请中；发行配置固定使用内置 Client ID 与登记回调地址，登录入口位于“设置 → 账号”。";
 
     partial void OnIsGeneratingChanged(bool value) => CanCancel = value;
 

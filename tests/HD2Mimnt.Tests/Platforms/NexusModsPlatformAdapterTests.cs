@@ -1,6 +1,7 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Enums;
+using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Platforms;
 using System.Net;
 using System.Net.Http.Headers;
@@ -21,7 +22,7 @@ public class NexusModsPlatformAdapterTests : IDisposable
     {
         _client = new HttpClient(_handler);
         _platform = new NexusModsPlatformAdapter(_client, applicationVersion: "0.1.0");
-        _platform.SetApiKey("test-key");
+        _platform.SetOAuthAuthentication(_ => Task.FromResult("test-key"));
     }
 
     public void Dispose() => _client.Dispose();
@@ -31,7 +32,7 @@ public class NexusModsPlatformAdapterTests : IDisposable
     {
         var logger = new ResponseLogger();
         var platform = new NexusModsPlatformAdapter(_client, applicationVersion: "0.1.0", logger: logger);
-        platform.SetApiKey("test-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("test-key"));
         _handler.Routes[(HttpMethod.Get, Api + "/games/helldivers2/mods/123")] = () =>
         {
             var response = new HttpResponseMessage(HttpStatusCode.Forbidden)
@@ -66,7 +67,7 @@ public class NexusModsPlatformAdapterTests : IDisposable
     {
         var logger = new ResponseLogger();
         var platform = new NexusModsPlatformAdapter(_client, applicationVersion: "0.1.0", logger: logger);
-        platform.SetApiKey("test-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("test-key"));
         _handler.Json(HttpMethod.Get, "/games/helldivers2/mods/123",
             "{\"code\":" + code + ",\"message\":\"Mod not available: 17373\",\"nested\":{\"code\":\"private-code\"}}",
             HttpStatusCode.Forbidden);
@@ -85,7 +86,7 @@ public class NexusModsPlatformAdapterTests : IDisposable
     {
         var logger = new ResponseLogger { Enabled = debugEnabled };
         var platform = new NexusModsPlatformAdapter(_client, applicationVersion: "0.1.0", logger: logger);
-        platform.SetApiKey("test-key");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("test-key"));
         SetupMod();
         Assert.Equal("Test Mod", (await platform.GetModInfoAsync("123")).Name);
         Assert.Equal(debugEnabled ? 1 : 0, logger.Messages.Count);
@@ -97,7 +98,7 @@ public class NexusModsPlatformAdapterTests : IDisposable
     {
         var logger = new ResponseLogger();
         var platform = new NexusModsPlatformAdapter(_client, applicationVersion: "0.1.0", logger: logger);
-        platform.SetBearerToken("bearer-secret");
+        platform.SetOAuthAuthentication(_ => Task.FromResult("bearer-secret"));
         _handler.Json(HttpMethod.Get, "/games/helldivers2/mods/123",
             "<html>Not published bearer-secret token=unknown-secret private@example.com https://cdn.example.com/path?key=url-secret</html>",
             HttpStatusCode.Forbidden, "text/html");
@@ -137,25 +138,38 @@ public class NexusModsPlatformAdapterTests : IDisposable
     }
 
     [Fact]
-    public async Task DeveloperCredentials_Should_ApplyToRegisteredPlatformAndRejectInvalidReplacement()
+    public async Task OAuthCredentials_ShouldApplyToRegisteredPlatformAndClearOnLogout()
     {
         _platform.ClearAuthentication();
         var registry = new PlatformRegistry();
         registry.RegisterPlatform(_platform);
-        var service = new NexusModsTestService(registry);
+        var service = new NexusModsTestService(registry, oauthClient: new TestOAuth(),
+            options: new() { ClientId = "registered-test-client" });
         Assert.False(service.IsAuthenticated);
-        await service.ApplyApiKeyAsync("  developer-test-key  ");
+        await service.LoginAsync(_ => { });
         Assert.True(service.IsAuthenticated);
-        await Assert.ThrowsAsync<ArgumentException>(() => service.ApplyApiKeyAsync(" "));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.ApplyApiKeyAsync("invalid\r\nkey"));
         SetupMod();
         await registry.GetPlatform("nexusmods")!.GetModInfoAsync("123");
-        Assert.Equal("developer-test-key", _handler.Requests.Single().ApiKey);
+        Assert.Equal("Bearer signed-jwt", _handler.Requests.Single().Authorization);
+        Assert.Null(_handler.Requests.Single().ApiKey);
         Assert.False(_client.DefaultRequestHeaders.Contains("apikey"));
-        await service.ClearApiKeyAsync();
+        Assert.Null(_client.DefaultRequestHeaders.Authorization);
+        await service.LogoutAsync();
         Assert.False(service.IsAuthenticated);
         await Assert.ThrowsAsync<InvalidOperationException>(() => _platform.GetModInfoAsync("123"));
         Assert.Single(_handler.Requests);
+    }
+
+    private sealed class TestOAuth : INexusModsOAuthClient
+    {
+        public Task<NexusModsOAuthTokens> LoginAsync(NexusModsOAuthOptions options, Action<Uri> openBrowser,
+            CancellationToken cancellationToken = default) => Task.FromResult(new NexusModsOAuthTokens
+            {
+                AccessToken = "signed-jwt", RefreshToken = "signed-refresh",
+                ExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30), UserName = "Tester", UserId = "123"
+            });
+        public Task<NexusModsOAuthTokens> RefreshAsync(NexusModsOAuthOptions options, NexusModsOAuthTokens tokens,
+            CancellationToken cancellationToken = default) => throw new InvalidOperationException("Refresh not expected");
     }
 
     [Fact]
@@ -168,24 +182,18 @@ public class NexusModsPlatformAdapterTests : IDisposable
     }
 
     [Fact]
-    public async Task Authentication_Should_Switch_Modes_Without_Changing_Shared_Headers()
+    public async Task Authentication_Should_ReplaceTokenProviderAndClear_WithoutChanging_Shared_Headers()
     {
         _client.DefaultRequestHeaders.Add("X-Custom", "preserved");
         SetupMod();
         await _platform.GetModInfoAsync("123");
-        Assert.Equal("test-key", _handler.Requests[^1].ApiKey);
-        Assert.Null(_handler.Requests[^1].Authorization);
-
-        _platform.SetBearerToken("signed-jwt");
-        await _platform.GetModInfoAsync("123");
+        Assert.Equal("Bearer test-key", _handler.Requests[^1].Authorization);
         Assert.Null(_handler.Requests[^1].ApiKey);
-        Assert.Equal("Bearer signed-jwt", _handler.Requests[^1].Authorization);
-        _platform.ClearApiKey();
-        Assert.True(_platform.IsAuthenticated);
-        _platform.SetApiKey("replacement-key");
+
+        _platform.SetOAuthAuthentication(_ => Task.FromResult("replacement-token"));
         await _platform.GetModInfoAsync("123");
-        Assert.Equal("replacement-key", _handler.Requests[^1].ApiKey);
-        Assert.Null(_handler.Requests[^1].Authorization);
+        Assert.Equal("Bearer replacement-token", _handler.Requests[^1].Authorization);
+        Assert.Null(_handler.Requests[^1].ApiKey);
         _platform.ClearAuthentication();
         Assert.False(_platform.IsAuthenticated);
         Assert.Equal("preserved", _client.DefaultRequestHeaders.GetValues("X-Custom").Single());
@@ -194,10 +202,9 @@ public class NexusModsPlatformAdapterTests : IDisposable
     }
 
     [Fact]
-    public void Authentication_Should_Reject_Empty_Credentials()
+    public void Authentication_Should_RejectNullTokenProvider()
     {
-        Assert.Throws<ArgumentException>(() => _platform.SetApiKey(" "));
-        Assert.Throws<ArgumentException>(() => _platform.SetBearerToken(" "));
+        Assert.Throws<ArgumentNullException>(() => _platform.SetOAuthAuthentication(null!));
     }
 
     [Fact]
@@ -342,7 +349,8 @@ public class NexusModsPlatformAdapterTests : IDisposable
         var link = _handler.Requests[^2];
         Assert.Equal(HttpMethod.Post, link.Method);
         Assert.Equal("HD2Mimnt", link.ApplicationName);
-        Assert.Equal("test-key", link.ApiKey);
+        Assert.Equal("Bearer test-key", link.Authorization);
+        Assert.Null(link.ApiKey);
         var archive = _handler.Requests[^1];
         Assert.Null(archive.ApiKey);
         Assert.Null(archive.Authorization);
