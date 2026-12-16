@@ -33,6 +33,20 @@ public partial class SettingsView : UserControl
         if (!string.IsNullOrWhiteSpace(path)) await viewModel.SetBackgroundImagePathAsync(path);
     }
 
+    private async void OnPickBackgroundFolderClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (DataContext is not SettingsViewModel viewModel || TopLevel.GetTopLevel(this) is not Window owner) return;
+
+        var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = UiLocalization.Current.Translate("选择背景图片文件夹"),
+            AllowMultiple = false
+        });
+
+        var path = folders.Count > 0 ? folders[0].Path.LocalPath : null;
+        if (!string.IsNullOrWhiteSpace(path)) await viewModel.SetBackgroundImageFolderAsync(path);
+    }
+
     private async void OnPickFontFileClicked(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
         if (DataContext is not SettingsViewModel viewModel || TopLevel.GetTopLevel(this) is not Window owner) return;

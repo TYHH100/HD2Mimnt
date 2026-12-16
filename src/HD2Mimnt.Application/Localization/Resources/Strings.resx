@@ -1139,6 +1139,18 @@ Deny: do not install this plugin</value>
   <data name="UI.BackgroundImage" xml:space="preserve">
     <value>Background image</value>
   </data>
+  <data name="UI.BackgroundImageFolder" xml:space="preserve">
+    <value>Background image folder</value>
+  </data>
+  <data name="UI.BackgroundFolderPlaceholder" xml:space="preserve">
+    <value>Folder path (random source, leave empty to disable)</value>
+  </data>
+  <data name="UI.BackgroundRandomOnStartup" xml:space="preserve">
+    <value>Randomize on each launch</value>
+  </data>
+  <data name="UI.BackgroundRandomOnStartupHelp" xml:space="preserve">
+    <value>When enabled, a random image from the background folder is picked each time the app starts. Falls back to the single image above when the folder is empty or invalid.</value>
+  </data>
   <data name="UI.ImagePathLeaveEmptyToDisable" xml:space="preserve">
     <value>Image path (leave empty to disable)</value>
   </data>

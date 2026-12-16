@@ -193,6 +193,47 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public async Task BackgroundFolder_FailedWrite_ShouldKeepOldFolderAndReportFailure()
+    {
+        await _settingsService.SetSettingAsync(SettingKeys.BackgroundImageFolder, "previous-folder");
+        using var vm = CreateViewModel("invalid-game-path");
+        await vm.LoadAsync();
+        Assert.Equal("previous-folder", vm.BackgroundImageFolder);
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        { DataSource = Path.Combine(_rootDirectory, "hd2mimnt.db"), Pooling = false }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "CREATE TRIGGER fail_background_folder BEFORE UPDATE ON Settings BEGIN SELECT RAISE(ABORT, 'test failure'); END";
+        command.ExecuteNonQuery();
+        var changed = 0;
+        vm.AppearanceChanged += (_, _) => changed++;
+        Assert.Null(await Record.ExceptionAsync(() => vm.SetBackgroundImageFolderAsync("new-folder")));
+        Assert.Equal("previous-folder", vm.BackgroundImageFolder);
+        Assert.Contains("失败", vm.StatusMessage);
+        Assert.Null(await Record.ExceptionAsync(() => vm.ClearBackgroundImageFolderCommand.ExecuteAsync(null)));
+        Assert.Equal("previous-folder", vm.BackgroundImageFolder);
+        Assert.Equal(0, changed);
+    }
+
+    [Fact]
+    public async Task BackgroundRandomToggle_ShouldPersistOnSaveAndResetWithAppearance()
+    {
+        using var vm = CreateViewModel("invalid-game-path");
+        await vm.LoadAsync();
+        vm.SelectedCategory = "外观";
+        vm.BackgroundImageFolder = "folder-a";
+        vm.BackgroundRandomOnStartup = true;
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Equal("folder-a", _settingsService.GetSetting(SettingKeys.BackgroundImageFolder, ""));
+        Assert.True(_settingsService.GetSetting(SettingKeys.BackgroundRandomOnStartup, false));
+        await vm.ResetCommand.ExecuteAsync(null);
+        Assert.Equal(string.Empty, vm.BackgroundImageFolder);
+        Assert.False(vm.BackgroundRandomOnStartup);
+        Assert.Equal(string.Empty, _settingsService.GetSetting(SettingKeys.BackgroundImageFolder, ""));
+        Assert.False(_settingsService.GetSetting(SettingKeys.BackgroundRandomOnStartup, true));
+    }
+
+    [Fact]
     public async Task MergedCategories_ShouldKeepSectionVisibilityAndLegacyEntryIds()
     {
         using var vm = CreateViewModel("invalid-game-path");

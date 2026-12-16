@@ -331,19 +331,24 @@ public sealed class StorageMigration(StorageLocationStore store) : IStorageMigra
         }
         if (await HasColumnAsync(connection, "Settings", "Value", token, transaction))
         {
-            using var read = connection.CreateCommand();
-            read.Transaction = transaction;
-            read.CommandText = "SELECT Value FROM Settings WHERE Key = 'UI.BackgroundImagePath'";
-            if (await read.ExecuteScalarAsync(token).ConfigureAwait(false) is string json)
+            foreach (var key in new[] { "UI.BackgroundImagePath", "UI.BackgroundImageFolder" })
             {
-                var value = JsonSerializer.Deserialize<JsonElement>(json);
-                if (value.ValueKind == JsonValueKind.String)
+                using var read = connection.CreateCommand();
+                read.Transaction = transaction;
+                read.CommandText = "SELECT Value FROM Settings WHERE Key = $key";
+                read.Parameters.AddWithValue("$key", key);
+                if (await read.ExecuteScalarAsync(token).ConfigureAwait(false) is string json)
                 {
-                    using var write = connection.CreateCommand();
-                    write.Transaction = transaction;
-                    write.CommandText = "UPDATE Settings SET Value = $value WHERE Key = 'UI.BackgroundImagePath'";
-                    write.Parameters.AddWithValue("$value", JsonSerializer.Serialize(Map(value.GetString()!, moves)));
-                    await write.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                    var value = JsonSerializer.Deserialize<JsonElement>(json);
+                    if (value.ValueKind == JsonValueKind.String)
+                    {
+                        using var write = connection.CreateCommand();
+                        write.Transaction = transaction;
+                        write.CommandText = "UPDATE Settings SET Value = $value WHERE Key = $key";
+                        write.Parameters.AddWithValue("$value", JsonSerializer.Serialize(Map(value.GetString()!, moves)));
+                        write.Parameters.AddWithValue("$key", key);
+                        await write.ExecuteNonQueryAsync(token).ConfigureAwait(false);
+                    }
                 }
             }
         }
@@ -356,7 +361,7 @@ public sealed class StorageMigration(StorageLocationStore store) : IStorageMigra
         if (!File.Exists(path)) return;
         var settings = JsonSerializer.Deserialize<Dictionary<string, JsonElement>>(await File.ReadAllTextAsync(path, token).ConfigureAwait(false));
         if (settings == null) throw new InvalidDataException("设置文件无效。");
-        foreach (var key in new[] { "UI.BackgroundImagePath" })
+        foreach (var key in new[] { "UI.BackgroundImagePath", "UI.BackgroundImageFolder" })
             if (settings.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String)
                 settings[key] = JsonSerializer.SerializeToElement(Map(value.GetString()!, moves));
         await File.WriteAllTextAsync(Path.Combine(scratch, "settings.json"), JsonSerializer.Serialize(settings, new JsonSerializerOptions { WriteIndented = true }), token).ConfigureAwait(false);

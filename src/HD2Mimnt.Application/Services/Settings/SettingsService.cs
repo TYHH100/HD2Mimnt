@@ -398,6 +398,10 @@ public static class SettingKeys
     public const string Theme = "UI.Theme";
     public const string ListDensity = "UI.ListDensity";
     public const string BackgroundImagePath = "UI.BackgroundImagePath";
+    // 背景图片文件夹：随机背景的来源目录；与单张图片可同时配置。
+    public const string BackgroundImageFolder = "UI.BackgroundImageFolder";
+    // 每次启动从背景文件夹随机选取一张图片。
+    public const string BackgroundRandomOnStartup = "UI.BackgroundRandomOnStartup";
     public const string BackgroundImageOpacity = "UI.BackgroundOpacity";
     public const string BackgroundBlur = "UI.BackgroundBlur";
     public const string CardOpacity = "UI.CardOpacity";

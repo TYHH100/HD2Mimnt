@@ -73,6 +73,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     private string _theme = AppThemeService.DefaultTheme;
     [ObservableProperty] private string _listDensity = "Comfortable";
     [ObservableProperty] private string _backgroundImagePath = string.Empty;
+    [ObservableProperty] private string _backgroundImageFolder = string.Empty;
+    [ObservableProperty] private bool _backgroundRandomOnStartup;
     [ObservableProperty] private double _backgroundImageOpacity = 25;
     [ObservableProperty] private double _backgroundBlur = 0;
     [ObservableProperty] private double _cardOpacity = 100;
@@ -413,6 +415,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             Theme = await _settingsService.GetSettingAsync(SettingKeys.Theme, AppThemeService.DefaultTheme);
             ListDensity = await _settingsService.GetSettingAsync(SettingKeys.ListDensity, "Comfortable");
             BackgroundImagePath = await _settingsService.GetSettingAsync(SettingKeys.BackgroundImagePath, string.Empty);
+            BackgroundImageFolder = await _settingsService.GetSettingAsync(SettingKeys.BackgroundImageFolder, string.Empty);
+            BackgroundRandomOnStartup = await _settingsService.GetSettingAsync(SettingKeys.BackgroundRandomOnStartup, false);
             BackgroundImageOpacity = await _settingsService.GetSettingAsync(SettingKeys.BackgroundImageOpacity, 25.0);
             BackgroundBlur = await _settingsService.GetSettingAsync(SettingKeys.BackgroundBlur, 0.0);
             CardOpacity = await _settingsService.GetSettingAsync(SettingKeys.CardOpacity, 100.0);
@@ -608,6 +612,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         [SettingKeys.Theme] = Theme,
         [SettingKeys.ListDensity] = ListDensity,
         [SettingKeys.BackgroundImagePath] = BackgroundImagePath,
+        [SettingKeys.BackgroundImageFolder] = BackgroundImageFolder,
+        [SettingKeys.BackgroundRandomOnStartup] = BackgroundRandomOnStartup,
         [SettingKeys.BackgroundImageOpacity] = BackgroundImageOpacity,
         [SettingKeys.BackgroundBlur] = BackgroundBlur,
         [SettingKeys.CardOpacity] = CardOpacity,
@@ -713,7 +719,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             var defaults = new Dictionary<string, object>
             {
                 [SettingKeys.Theme] = AppThemeService.DefaultTheme, [SettingKeys.ListDensity] = "Comfortable",
-                [SettingKeys.BackgroundImagePath] = string.Empty, [SettingKeys.BackgroundImageOpacity] = 25d,
+                [SettingKeys.BackgroundImagePath] = string.Empty, [SettingKeys.BackgroundImageFolder] = string.Empty,
+                [SettingKeys.BackgroundRandomOnStartup] = false, [SettingKeys.BackgroundImageOpacity] = 25d,
                 [SettingKeys.BackgroundBlur] = 0d, [SettingKeys.CardOpacity] = 100d,
                 [SettingKeys.GlassIntensity] = GlassMaterialService.DefaultIntensity,
                 [SettingKeys.GlassBlur] = LiveBackdropService.DefaultBlur,
@@ -773,6 +780,26 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private Task ClearBackgroundImageAsync() => SetBackgroundImagePathAsync(string.Empty);
+
+    /// <summary>选择或清空背景图片文件夹共用保存流程，失败保持已保存的文件夹并提示。</summary>
+    public async Task SetBackgroundImageFolderAsync(string path)
+    {
+        try
+        {
+            await _settingsService.SetSettingAsync(SettingKeys.BackgroundImageFolder, path);
+            BackgroundImageFolder = path;
+            AppearanceChanged?.Invoke(this, EventArgs.Empty);
+            StatusMessage = "背景文件夹已更新";
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = (_localization ?? UiLocalization.Current).Format("Settings.SaveFailed", ex.Message);
+            _notificationService.ShowError(StatusMessage, "设置");
+        }
+    }
+
+    [RelayCommand]
+    private Task ClearBackgroundImageFolderAsync() => SetBackgroundImageFolderAsync(string.Empty);
 
     /// <summary>选择字体文件后切到文件来源并刷新预览；保存设置后才应用到整个界面。</summary>
     public void SetFontFilePath(string? path)

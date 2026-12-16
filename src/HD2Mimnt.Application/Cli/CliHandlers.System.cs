@@ -41,7 +41,8 @@ internal static partial class CliHandlers
             ["DownloadRetryDelayMs"] = "int", ["DownloadEnableResume"] = "bool",
             ["Hd2ClExportDirectory"] = "path",
             ["Language"] = "string", ["Theme"] = "string", ["ListDensity"] = "string",
-            ["BackgroundImagePath"] = "string", ["BackgroundImageOpacity"] = "int",
+            ["BackgroundImagePath"] = "string", ["BackgroundImageFolder"] = "string",
+            ["BackgroundRandomOnStartup"] = "bool", ["BackgroundImageOpacity"] = "int",
             ["BackgroundBlur"] = "bool", ["CardOpacity"] = "int", ["GlassIntensity"] = "int",
             ["GlassBlur"] = "int", ["GlassLiveBackdrop"] = "bool", ["EnableAnimations"] = "bool",
             ["FontSource"] = "string", ["FontFamilyName"] = "string", ["FontFilePath"] = "string",
@@ -51,7 +52,7 @@ internal static partial class CliHandlers
 
         private static readonly HashSet<string> UiOnlyKeys = new(StringComparer.Ordinal)
         {
-            "Language", "Theme", "ListDensity", "BackgroundImagePath", "BackgroundImageOpacity", "BackgroundBlur",
+            "Language", "Theme", "ListDensity", "BackgroundImagePath", "BackgroundImageFolder", "BackgroundRandomOnStartup", "BackgroundImageOpacity", "BackgroundBlur",
             "CardOpacity", "GlassIntensity", "GlassBlur", "GlassLiveBackdrop", "EnableAnimations",
             "FontSource", "FontFamilyName", "FontFilePath", "WindowWidth", "WindowHeight", "WindowMaximized",
             "ShowModThumbnails", "ShowGpuUsage", "ModNoticeStyle", "ModNoticeDismiss", "VirtualizationThreshold",

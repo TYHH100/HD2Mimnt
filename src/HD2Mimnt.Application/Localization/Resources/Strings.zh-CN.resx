@@ -1139,6 +1139,18 @@
   <data name="UI.BackgroundImage" xml:space="preserve">
     <value>背景图片</value>
   </data>
+  <data name="UI.BackgroundImageFolder" xml:space="preserve">
+    <value>背景图片文件夹</value>
+  </data>
+  <data name="UI.BackgroundFolderPlaceholder" xml:space="preserve">
+    <value>文件夹路径（随机来源，留空禁用）</value>
+  </data>
+  <data name="UI.BackgroundRandomOnStartup" xml:space="preserve">
+    <value>每次启动随机</value>
+  </data>
+  <data name="UI.BackgroundRandomOnStartupHelp" xml:space="preserve">
+    <value>开启后每次打开软件都会从背景图片文件夹中随机选取一张图片；文件夹为空或无效时回退到上方的单张图片。</value>
+  </data>
   <data name="UI.ImagePathLeaveEmptyToDisable" xml:space="preserve">
     <value>图片路径（留空禁用）</value>
   </data>

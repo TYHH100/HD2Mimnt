@@ -31,6 +31,7 @@
 - `ApplicationSurface` 自身背景必须是 `Transparent`，着色层改成独立 `Rectangle`（`ShellFillBrush`）并排在玻璃图片**之后**。若仍用 Grid 的背景，着色会被画在玻璃图片下面，玻璃就原样显示未着色的桌面。
 - 强度换算与卡片透明度规则不变：`ShellSurfaceOpacity` 只由一层承担（内容区/顶栏/底栏同时置 0，否则同一块玻璃会叠成深浅三段）；卡片取 `min(用户设置, 强度上限)`，强度只能增加通透度；着色下限 0.62，再低会让深色壁纸前的正文难以看清。
 - 只对浅色变体生效，且与“自定义背景图”互斥。`IsGlassMaterialVisible` 控制三个设置项的显隐；`IsGlassBlurEnabled` 在强度为 0 或未开启「可调模糊玻璃」时把模糊滑块置灰（此时没有作用对象）。
+- 自定义背景图支持单张图片（`UI.BackgroundImagePath`）、图片文件夹（`UI.BackgroundImageFolder`，仅枚举顶层受支持图片）与「每次启动随机」（`UI.BackgroundRandomOnStartup`）。最终路径统一由 `BackgroundImageResolver.Resolve` 解析：随机开启且文件夹有图时从文件夹随机抽取；否则优先有效单图，再回退文件夹首图。启动期毛玻璃互斥判断与 `MainWindowViewModel.ApplyAppearanceAsync` 共用该解析器；主窗口按来源键缓存本次会话抽中的图片，保存透明度/模糊度等设置不会重新随机。
 - 历史结论：DWM 的丙烯酸/Mica 半径没有应用侧参数（`ACCENT_POLICY` 只有着色 alpha，`DWMWA_SYSTEMBACKDROP_TYPE` 只有材质类型），所以“半径可调”与“实时”只能靠自建取屏同时满足；早前试过的“自绘模糊壁纸”虽然半径可调，但壁纸是静态图、不反映身后窗口，已废弃。
 - 验收方式：自绘玻璃路径下 `WDA_EXCLUDEFROMCAPTURE` 会让窗口在截图里消失，无法用常规截屏验收（默认的丙烯酸路径不受影响，直接截屏即可）。要核对取屏对齐，先临时开启「可调模糊玻璃」让取屏真正跑起来，再临时在进程内把 `WDA_NONE` 设几十毫秒后立刻 `BitBlt` 整屏再恢复排除（时间短于一个取帧周期才不会被递归画面污染），或把取到的一帧与整屏做模板匹配：匹配偏移应为 0。核对版式时也可临时把模糊调 0。
 

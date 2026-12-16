@@ -276,7 +276,10 @@ public partial class App
                 ActualThemeVariant,
                 appearanceSettings.GetSetting(SettingKeys.GlassIntensity, GlassMaterialService.DefaultIntensity),
                 appearanceSettings.GetSetting(SettingKeys.GlassBlur, LiveBackdropService.DefaultBlur),
-                !string.IsNullOrWhiteSpace(appearanceSettings.GetSetting(SettingKeys.BackgroundImagePath, string.Empty)),
+                BackgroundImageResolver.Resolve(
+                    appearanceSettings.GetSetting(SettingKeys.BackgroundImagePath, string.Empty),
+                    appearanceSettings.GetSetting(SettingKeys.BackgroundImageFolder, string.Empty),
+                    appearanceSettings.GetSetting(SettingKeys.BackgroundRandomOnStartup, false)) != null,
                 appearanceSettings.GetSetting(SettingKeys.CardOpacity, 100d),
                 screenshotFriendly: !appearanceSettings.GetSetting(SettingKeys.GlassLiveBackdrop, false));
             desktop.MainWindow = mainWindow;

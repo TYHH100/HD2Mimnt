@@ -130,6 +130,10 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
 
     [ObservableProperty]
     private bool _hasBackgroundImage;
+    // 会话内稳定：启动随机只在本次进程首次解析（或切换文件夹/随机开关/单图路径）时抽取一次，
+    // 保存透明度、模糊度等外观设置重新应用时不会重新随机。
+    private string? _resolvedBackgroundKey;
+    private string? _resolvedBackgroundPath;
 
     [ObservableProperty]
     private double _backgroundImageOpacity = 0.25;
@@ -1312,7 +1316,18 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         BackgroundImageOpacity = Math.Clamp(_settingsViewModel.BackgroundImageOpacity, 0, 100) / 100.0;
         BackgroundBlurRadius = Math.Clamp(_settingsViewModel.BackgroundBlur, 0, 40);
 
-        var path = _settingsViewModel.BackgroundImagePath;
+        var imagePath = _settingsViewModel.BackgroundImagePath;
+        var folder = _settingsViewModel.BackgroundImageFolder;
+        var randomOnStartup = _settingsViewModel.BackgroundRandomOnStartup;
+        // 随机模式下只以文件夹作为键：清空单张图片不应导致本次会话重新抽图。
+        var sourceKey = randomOnStartup ? $"random|{folder}" : $"fixed|{folder}|{imagePath}";
+        if (!string.Equals(_resolvedBackgroundKey, sourceKey, StringComparison.Ordinal))
+        {
+            _resolvedBackgroundKey = sourceKey;
+            _resolvedBackgroundPath = BackgroundImageResolver.Resolve(imagePath, folder, randomOnStartup);
+        }
+
+        var path = _resolvedBackgroundPath;
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
             BackgroundImage = null;
