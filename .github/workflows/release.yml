@@ -2,6 +2,7 @@ name: Release
 
 # 推送 V主.次.补[-阶段] 形式的标签（如 V0.1.0-alpha、V1.0.0）时自动构建并创建 GitHub Release。
 # 同时接受小写 v 前缀，兼容已有脚本；版本号推导会去掉 v/V 前缀。
+# 手动触发（workflow_dispatch）按调试处理：照常构建与校验、上传 artifact，但不创建 Release。
 # 发布流程说明见 docs/RELEASE_PROCESS.md。
 on:
   push:
@@ -11,13 +12,34 @@ on:
       - 'v*.*.*'
       - 'v*.*.*-*'
 
+  # 手动触发视为调试；可指定版本字符串，留空则取 Directory.Build.props 的 Version
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '调试版本号（留空则使用 Directory.Build.props 中的 Version）'
+        required: false
+        type: string
+
 permissions:
   contents: write
 
 jobs:
-  release:
-    name: build-and-release
+  # 两种部署形态并行构建，各自独立 runner（bin/obj 不共享，避免并行发布互相污染）。
+  # framework-dependent 保留原包名，供一直使用依赖框架包的用户；
+  # self-contained 带后缀，供未安装 .NET 的用户。调试符号不再单独发包，.pdb 随各自主包分发。
+  build:
+    name: build-${{ matrix.name }}
     runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: framework-dependent
+            self-contained: 'false'
+            suffix: ''
+          - name: self-contained
+            self-contained: 'true'
+            suffix: '-self-contained'
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -28,34 +50,58 @@ jobs:
           dotnet-version: 10.0.x
 
       # 测试（单元/UI/性能/稳定性）在开发阶段本地执行，发布流水线不运行测试；
-      # dotnet publish 自带还原与依赖构建
+      # dotnet publish 自带还原与依赖构建。
+      # 手动触发没有标签（GITHUB_REF_NAME 是分支名），版本号取输入或 Directory.Build.props。
       - name: Compute version
         shell: pwsh
-        run: Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$($env:GITHUB_REF_NAME -replace '^[vV]', '')"
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+            $version = $env:INPUT_VERSION
+            if ([string]::IsNullOrWhiteSpace($version)) {
+              [xml]$props = Get-Content -Path 'Directory.Build.props' -Raw
+              $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } |
+                Where-Object { $_ } | Select-Object -First 1)
+            }
+            $version = $version -replace '^[vV]', ''
+            Write-Output "手动触发：按调试处理，使用版本号 $version（不创建 Release）"
+          } else {
+            $version = $env:GITHUB_REF_NAME -replace '^[vV]', ''
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
 
+      # 插件 SDK 只需产出一份，由 framework-dependent 分支负责上传
       - name: Package plugin SDK
+        if: matrix.name == 'framework-dependent'
         shell: pwsh
         run: dotnet pack src/HD2Mimnt.PluginSDK/HD2Mimnt.PluginSDK.csproj -c Release "-p:Version=$env:VERSION" --output dist/plugin-sdk
 
-      # 与 Release.pubxml 一致：win-x64、框架依赖、非单文件。
-      # 四个入口（UI/Cli/PluginHost/Worker）的 exe、入口 dll、runtimeconfig 由项目引用输出到根目录，
-      # 其余托管程序集由 UI csproj 的 MoveManagedAssembliesToLib 收进发布目录的 lib/；
-      # 四个宿主都关了 GenerateDependencyFile，发布产物不包含任何 deps.json。
+      # 非单文件；五个入口（UI/Agent/Cli/PluginHost/Worker）的 exe、入口 dll、runtimeconfig
+      # 由项目引用输出到根目录。五个宿主都关了 GenerateDependencyFile，产物不含 deps.json。
+      # 自包含：托管依赖（含 System.Private.CoreLib.dll）与运行时平铺根目录，无 lib/；
+      # 框架依赖：托管依赖由 UI csproj 的 MoveManagedAssembliesToLib 收进 lib/。
       - name: Publish app
         shell: pwsh
-        run: >
-          dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj
-          -c Release -r win-x64
-          --self-contained false
-          -p:Version=$env:VERSION
+        run: |
+          # 清空上一次发布残留（尤其框架依赖的 lib/ 会污染自包含布局），确保两种形态产物纯净
+          $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
+          if (Test-Path $publishDir) { Remove-Item -LiteralPath $publishDir -Recurse -Force }
+          dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj `
+            -c Release -r win-x64 `
+            --self-contained ${{ matrix.self-contained }} `
+            -p:Version=$env:VERSION
 
-      # 布局回归防护：五个入口文件必须齐全且不包含 deps.json；根目录只允许入口 dll 与原生库，
-      # 托管依赖必须已进 lib/，原生库不能被误收进 lib/（没有 deps.json 后 DllImport 只在应用目录查找）。
-      # 没有 deps 清单可查原生库，改用反射区分：能读出 AssemblyName 的是托管程序集。
+      # 布局回归防护：入口文件齐全、无 deps.json、原生库在根目录；
+      # 自包含须带 includedFrameworks 且 CoreLib 在根目录、无 lib/；
+      # 框架依赖须有 lib/ 且根目录无运行时文件。校验不通过直接失败。
       - name: Verify publish layout
         shell: pwsh
+        env:
+          MODE: ${{ matrix.name }}
         run: |
           $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
+          $selfContained = $env:MODE -eq 'self-contained'
           $entries = 'HD2Mimnt.UI', 'HD2Mimnt.Agent', 'HD2Mimnt.Cli', 'HD2Mimnt.PluginHost', 'HD2Mimnt.Worker'
           foreach ($name in $entries) {
             foreach ($ext in '.exe', '.dll', '.runtimeconfig.json') {
@@ -63,40 +109,80 @@ jobs:
                 throw "发布目录缺少入口文件：$name$ext"
               }
             }
+            $config = Get-Content (Join-Path $publishDir "$name.runtimeconfig.json") -Raw | ConvertFrom-Json
+            $propertyNames = @($config.runtimeOptions.PSObject.Properties.Name)
+            $hasIncluded = $propertyNames -contains 'includedFrameworks'
+            $hasFramework = $propertyNames -contains 'framework'
+            if ($selfContained -and -not $hasIncluded) {
+              throw "$name.runtimeconfig.json 缺少 includedFrameworks，发布不是自包含"
+            }
+            if (-not $selfContained -and -not $hasFramework) {
+              throw "$name.runtimeconfig.json 缺少 framework，发布不是框架依赖"
+            }
           }
           $depsFiles = @(Get-ChildItem -Path $publishDir -Filter *.deps.json -File -Recurse -ErrorAction SilentlyContinue)
           if ($depsFiles.Count -gt 0) { throw "发布目录不应包含 deps.json：$($depsFiles.Name -join ', ')" }
 
-          function Test-ManagedAssembly([string]$path) {
-            try { [void][System.Reflection.AssemblyName]::GetAssemblyName($path); return $true }
-            catch { return $false }
+          foreach ($native in 'e_sqlite3.dll', 'WebView2Loader.dll') {
+            if (-not (Test-Path (Join-Path $publishDir $native))) { throw "根目录缺少原生库：$native" }
           }
 
           $libDir = Join-Path $publishDir 'lib'
-          $libDlls = @(Get-ChildItem -Path $libDir -Filter *.dll -File -ErrorAction SilentlyContinue)
-          foreach ($required in 'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
-            if (@($libDlls | ForEach-Object Name) -notcontains $required) { throw "lib/ 下缺少托管程序集：$required" }
+          if ($selfContained) {
+            if (Test-Path $libDir) {
+              throw '自包含发布不应存在 lib/，托管程序集必须全部平铺在应用根目录'
+            }
+            foreach ($required in 'System.Private.CoreLib.dll', 'coreclr.dll', 'hostfxr.dll',
+                                   'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
+              if (-not (Test-Path (Join-Path $publishDir $required))) {
+                throw "发布根目录缺少文件：$required"
+              }
+            }
+          } else {
+            if (-not (Test-Path $libDir)) { throw '框架依赖发布应有 lib/，托管程序集收拢目标可能失效' }
+            foreach ($required in 'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
+              if (-not (Test-Path (Join-Path $libDir $required))) { throw "lib/ 下缺少托管程序集：$required" }
+            }
+            foreach ($runtimeOnly in 'System.Private.CoreLib.dll', 'coreclr.dll') {
+              if (Test-Path (Join-Path $publishDir $runtimeOnly)) {
+                throw "框架依赖发布根目录不应带运行时文件：$runtimeOnly"
+              }
+            }
           }
-          $misfiledNative = @($libDlls | Where-Object { -not (Test-ManagedAssembly $_.FullName) } | ForEach-Object Name)
-          if ($misfiledNative.Count -gt 0) { throw "原生库被误收进 lib/：$($misfiledNative -join ', ')" }
 
-          $entryDlls = $entries | ForEach-Object { "$_.dll" }
-          $unexpected = @(Get-ChildItem -Path $publishDir -Filter *.dll -File |
-            Where-Object { $entryDlls -notcontains $_.Name -and (Test-ManagedAssembly $_.FullName) } |
-            ForEach-Object Name)
-          if ($unexpected.Count -gt 0) { throw "发布根目录出现未收拢的托管 dll：$($unexpected -join ', ')" }
-
-      # 主包不含 .pdb；调试符号单独打包，便于事后排查本应用与子进程崩溃
-      - name: Package release and symbols
+      - name: Package release
         shell: pwsh
+        env:
+          SUFFIX: ${{ matrix.suffix }}
         run: |
           $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
-          $symbolsDir = 'dist/symbols'
-          New-Item -ItemType Directory -Force $symbolsDir | Out-Null
-          # pdb 随托管程序集收在 lib/ 内，需要递归收集
-          Get-ChildItem -Path $publishDir -Filter *.pdb -File -Recurse | Move-Item -Destination $symbolsDir
-          Compress-Archive -Path "$publishDir/*" -DestinationPath "dist/HD2Mimnt-$env:VERSION-win-x64.zip"
-          Compress-Archive -Path "$symbolsDir/*" -DestinationPath "dist/HD2Mimnt-$env:VERSION-win-x64-symbols.zip"
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "$publishDir/*" -DestinationPath "dist/HD2Mimnt-$env:VERSION-win-x64$env:SUFFIX.zip"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  # 两个构建分支的产物汇合后统一创建 Release。
+  # 手动触发按调试处理：build 照常构建/校验/上传 artifact，但跳过正式发布。
+  release:
+    name: create-release
+    needs: build
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
 
       # 发布说明取自标签注解正文：第一行可以是版本号标题（会被去掉），其后为更新内容。
       # 标签正文为空（例如老的轻量标签或只写了一行版本号）时保留自动生成。

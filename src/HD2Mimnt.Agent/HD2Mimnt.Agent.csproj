@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <!-- 应用以框架依赖方式部署，这里显式固定开关，避免发布参数把子项目误带成自包含 -->
+    <!-- 本地依赖框架发布保持默认；CI 用 SelfContained=true 全局属性覆盖，产出无需装 .NET 的发布包 -->
     <PublishSelfContained>false</PublishSelfContained>
     <!-- 发布不生成 *.deps.json，见 UI 工程同名属性说明。 -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
@@ -11,7 +11,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- 发布版托管依赖在应用目录的 lib/ 下，入口程序集自带模块初始化器完成解析 -->
+    <!-- 仅框架依赖的多文件发布会把托管依赖收进 lib/，入口自带模块初始化器兜底解析；自包含发布无 lib/ 时自动失效 -->
     <Compile Include="..\Shared\LibAssemblyResolver.cs" Link="LibAssemblyResolver.cs" />
   </ItemGroup>
 

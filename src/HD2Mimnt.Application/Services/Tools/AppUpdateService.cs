@@ -14,7 +14,11 @@ public static class AppUpdateConstants
     public const string Repository = "TYHH100/HD2Mimnt";
     // 发布产物按项目名输出为 HD2Mimnt.UI.exe（AssemblyName 未改写）。
     public const string MainExecutableName = "HD2Mimnt.UI.exe";
+    // CI 并行产出依赖框架与自包含两个包；更新必须选与当前安装形态一致的包，否则覆盖后会丢失运行时或混入旧依赖。
     public const string AssetNameTemplate = "HD2Mimnt-{0}-win-x64.zip";
+    public const string SelfContainedAssetNameTemplate = "HD2Mimnt-{0}-win-x64-self-contained.zip";
+    // 自包含安装根目录必有 CoreLib；框架依赖发布把托管 dll 收进 lib/，根目录绝不会有它。
+    public const string SelfContainedRuntimeMarker = "System.Private.CoreLib.dll";
     public const string ReleasePageUrl = "https://github.com/TYHH100/HD2Mimnt/releases/latest";
     public const string CodebergReleasePageUrl = "https://codeberg.org/TYHH10/HD2Mimnt/releases/latest";
 }
@@ -57,7 +61,7 @@ public sealed class AppUpdateService(
             : release.TagName.TrimStart('V', 'v');
         var currentVersion = AppInfo.Version;
 
-        var asset = FindInstallerAsset(release, candidateVersion);
+        var asset = FindInstallerAsset(release, candidateVersion, IsSelfContainedInstall());
         var info = new AppUpdateInfo(candidateVersion, release.Body, string.IsNullOrEmpty(release.HtmlUrl)
             ? ReleasePageUrlFor(channel) : release.HtmlUrl, asset?.DownloadUrl, asset?.Name, release.PublishedAt,
             asset?.Digest);
@@ -200,10 +204,26 @@ public sealed class AppUpdateService(
         });
     }
 
-    /// <summary>按发布约定匹配 win-x64 安装包；找不到返回 null（回退为仅提示手动下载）。</summary>
-    private static AppUpdateReleaseAsset? FindInstallerAsset(AppUpdateRelease release, string version)
+    /// <summary>
+    /// 判断当前安装是依赖框架还是自包含：自包含发布把 System.Private.CoreLib.dll 平铺在安装根目录，
+    /// 框架依赖发布由 MoveManagedAssembliesToLib 把托管 dll 收进 lib/，根目录不会有该文件。
+    /// 用它而不是读取 runtimeconfig 的 includedFrameworks，避免与解析 JSON 的额外耦合；
+    /// 安装目录可注入以便测试。
+    /// </summary>
+    private bool IsSelfContainedInstall()
     {
-        var expected = string.Format(AppUpdateConstants.AssetNameTemplate, version);
+        var installDirectory = _installDirectoryOverride ?? AppContext.BaseDirectory;
+        return File.Exists(Path.Combine(installDirectory, AppUpdateConstants.SelfContainedRuntimeMarker));
+    }
+
+    /// <summary>按当前安装形态匹配对应 win-x64 安装包；找不到返回 null（回退为仅提示手动下载）。</summary>
+    private static AppUpdateReleaseAsset? FindInstallerAsset(AppUpdateRelease release, string version,
+        bool selfContained)
+    {
+        var template = selfContained
+            ? AppUpdateConstants.SelfContainedAssetNameTemplate
+            : AppUpdateConstants.AssetNameTemplate;
+        var expected = string.Format(template, version);
         return release.Assets.FirstOrDefault(asset =>
             string.Equals(asset.Name, expected, StringComparison.OrdinalIgnoreCase));
     }

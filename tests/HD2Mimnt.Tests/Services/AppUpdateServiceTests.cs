@@ -56,6 +56,54 @@ public sealed class AppUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task CheckAsync_FrameworkDependentInstall_SelectsFrameworkAsset()
+    {
+        var frameworkAsset = CreateAsset("V99.0.0");
+        var selfContainedAsset = CreateAsset("V99.0.0", "HD2Mimnt-99.0.0-win-x64-self-contained.zip");
+        var release = CreateRelease("V99.0.0", selfContainedAsset, frameworkAsset);
+        // 安装目录无 CoreLib（默认测试目录即依赖框架布局）
+        var service = CreateService(release);
+
+        var result = await service.CheckAsync();
+
+        Assert.True(result.HasUpdate);
+        Assert.Equal(frameworkAsset.Name, result.Info!.AssetName);
+        Assert.Equal(frameworkAsset.DownloadUrl, result.Info.AssetUrl);
+    }
+
+    [Fact]
+    public async Task CheckAsync_SelfContainedInstall_SelectsSelfContainedAsset()
+    {
+        // 自包含安装根目录平铺 CoreLib
+        await File.WriteAllTextAsync(Path.Combine(_installDirectory, AppUpdateConstants.SelfContainedRuntimeMarker), "");
+        var frameworkAsset = CreateAsset("V99.0.0");
+        var selfContainedAsset = CreateAsset("V99.0.0", "HD2Mimnt-99.0.0-win-x64-self-contained.zip");
+        var release = CreateRelease("V99.0.0", frameworkAsset, selfContainedAsset);
+        var service = CreateService(release);
+
+        var result = await service.CheckAsync();
+
+        Assert.True(result.HasUpdate);
+        Assert.Equal(selfContainedAsset.Name, result.Info!.AssetName);
+        Assert.Equal(selfContainedAsset.DownloadUrl, result.Info.AssetUrl);
+    }
+
+    [Fact]
+    public async Task CheckAsync_SelfContainedInstall_OnlyFrameworkAsset_FallsBackToManualDownload()
+    {
+        // 自包含安装但发布只有依赖框架包：绝不误下不匹配的包（覆盖后会丢运行时），只提示手动下载
+        await File.WriteAllTextAsync(Path.Combine(_installDirectory, AppUpdateConstants.SelfContainedRuntimeMarker), "");
+        var release = CreateRelease("V99.0.0", CreateAsset("V99.0.0"));
+        var service = CreateService(release);
+
+        var result = await service.CheckAsync();
+
+        Assert.True(result.HasUpdate);
+        Assert.Null(result.Info!.AssetUrl);
+        Assert.Null(result.Info.AssetName);
+    }
+
+    [Fact]
     public async Task CheckAsync_NoMatchingAsset_FallsBackToManualDownload()
     {
         var release = CreateRelease("V99.0.0", CreateAsset("V99.0.0", "unexpected-name.zip"));

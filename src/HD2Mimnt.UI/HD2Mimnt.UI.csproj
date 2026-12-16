@@ -9,8 +9,9 @@
     <PlatformTarget>x64</PlatformTarget>
     <ProductName>HD2Mimnt</ProductName>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <!-- 不生成 *.deps.json：托管依赖在 lib/ 由 LibAssemblyResolver 解析，宿主缺 deps 时按应用目录探测；
-         实测 UI/Cli 在无 deps 下均可运行。runtimeconfig.json 仍由宿主按固定文件名读取，必须保留。 -->
+    <!-- 不生成 *.deps.json：自包含发布把所有托管依赖（含运行时程序集）平铺在应用目录，
+         宿主缺 deps 时按应用目录探测，实测 UI/Cli 均可运行。
+         runtimeconfig.json 仍由宿主按固定文件名读取，且必须带 includedFrameworks 标记自包含。 -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
   </PropertyGroup>
 
@@ -30,17 +31,17 @@
   </ItemGroup>
 
   <!-- 子进程入口（PluginHost/Worker/Cli）与主程序一样是普通多文件发布：项目引用已把各自的
-       exe/dll/deps/runtimeconfig 带进发布列表，入口 dll 留在根目录，其余托管依赖统一进 lib/。
-       四个入口程序集各自编译共享的 LibAssemblyResolver，从 lib/ 解析依赖。 -->
+       exe/dll/runtimeconfig 带进发布列表。自包含下所有托管依赖（含运行时）与原生库平铺在根目录，
+       框架依赖下由下方目标收进 lib/，入口 dll 始终留在根目录。 -->
   <ItemGroup>
     <Compile Include="..\Shared\LibAssemblyResolver.cs" Link="LibAssemblyResolver.cs" />
   </ItemGroup>
 
-  <!-- 不单文件发布：托管程序集与 pdb 统一收进 lib/，根目录只留入口 exe、各自 runtimeconfig、
-       原生库和内容目录（不生成 deps.json）；四个入口程序集的解析由共享 LibAssemblyResolver
-       在模块初始化阶段完成。原生库不能挪：没有 deps.json 后 DllImport 只在应用目录里找。
-       入口程序集（UI/Cli/PluginHost/Worker 的 dll）必须与各自 exe 同目录（宿主按 exe 名推导入口）。 -->
-  <Target Name="MoveManagedAssembliesToLib" AfterTargets="Publish" Condition="'$(PublishSingleFile)' != 'true'">
+  <!-- 仅框架依赖的多文件发布才收拢 lib/。自包含发布必须让 System.Private.CoreLib.dll 等运行时
+       程序集留在应用根目录，否则宿主启动即报 Failed to load System.Private.CoreLib.dll；
+       入口 dll 同样必须与各自 exe 同目录（宿主按 exe 名推导入口）。 -->
+  <Target Name="MoveManagedAssembliesToLib" AfterTargets="Publish"
+          Condition="'$(PublishSingleFile)' != 'true' and '$(SelfContained)' != 'true'">
     <ItemGroup>
       <!-- 只收拢根目录顶层的托管 dll；zh-CN/ 之类的卫星资源目录保持原位，
            卫星资源按文化探测，不需要额外的资源解析逻辑。 -->

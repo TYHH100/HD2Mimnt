@@ -29,7 +29,7 @@
    git push origin master V0.2.0-beta
    ```
    `release-notes.md` 是临时文件：首行写版本号（可省略），空一行后写更新内容（Markdown 可用）；打完标签即可删除，不要提交进仓库。注意 `git tag` 默认会丢掉以 `#` 开头的行，Markdown 标题需要配合 `--cleanup=verbatim` 才能保留（见[注意事项](#注意事项)）。
-3. 推送标签后 GitHub Actions 自动构建并创建 GitHub Release，产物为主包 `HD2Mimnt-<版本>-win-x64.zip`（不含 `.pdb`）与调试符号包 `HD2Mimnt-<版本>-win-x64-symbols.zip`，同时发布 `HD2Mimnt.PluginSDK.<版本>.nupkg`。
+3. 推送标签后 GitHub Actions 并行构建两种形态并创建 GitHub Release：`HD2Mimnt-<版本>-win-x64.zip`（依赖框架，需装 .NET Desktop Runtime）与 `HD2Mimnt-<版本>-win-x64-self-contained.zip`（自包含，免装 .NET），两者都含 `.pdb`；另有 `HD2Mimnt.PluginSDK.<版本>.nupkg`。不再单独发布调试符号包。管理器自更新按当前安装形态选包：安装根目录有 `System.Private.CoreLib.dll` 则下自包含包，否则下依赖框架包；形态不匹配时只提示手动下载，不误下另一个包。
 4. 回到 `dev` 继续下一轮开发：`git checkout dev`。
 
 ## CI 发布工作流
@@ -37,14 +37,15 @@
 工作流文件：[.github/workflows/release.yml](../.github/workflows/release.yml)。
 
 - 触发：推送 `V*.*.*` 或 `V*.*.*-*` 形式的标签。工作流同时接受小写 `v` 前缀以兼容旧脚本，版本号推导会去掉 `v`/`V`；仓库标签规范仍使用大写 `V`。
-- 步骤：发布 UI 主程序（自带还原与依赖构建）→ 校验发布布局（四个入口文件齐全、不包含 `deps.json`、托管依赖在 `lib/`、原生库在根目录）→ 主包与符号包分离打包 → 创建 Release。布局校验不通过时流水线直接失败，防止发布属性回退成单文件或把原生库误收进 `lib/`。
+- 手动触发（`workflow_dispatch`）按调试处理：照常构建、校验并上传两种形态的 artifact，但 `create-release` job 被跳过，不会创建 GitHub Release，避免调试污染发布历史。调试版本号可用 `version` 输入指定（去掉 `v`/`V` 前缀），留空则取 `Directory.Build.props` 的 `<Version>`；手动触发没有标签，`GITHUB_REF_NAME` 是分支名，不能当版本号用。
+- 步骤：`build` job 用 matrix 并行构建两种形态（各自独立 runner，bin/obj 不共享）→ 发布前清空发布目录防止上次残留污染 → 各自校验布局（五个入口齐全、无 `deps.json`、原生库在根目录；自包含须带 `includedFrameworks` 且 CoreLib 在根目录、无 `lib/`，框架依赖须带 `framework` 且有 `lib/`）→ 各自打包并上传 artifact → `create-release` job 汇合产物创建 Release。任一校验失败流水线即失败。
 - Release 更新说明取自标签注释：首行若只是版本号会被去掉，其余正文原样写入 Release；标签没有任何正文时回退到 `--generate-notes` 按提交自动生成。本地可用 `git tag -l -n99 <标签>` 核对。
 - 流水线是浅克隆，本地标签可能退化成轻量引用而读不到注解，因此这一步按 GitHub API 读取标签注解对象，取不到才退回本地 `git tag`；注解缺失时仍回退自动生成。
 - 更新说明写错时无需重打标签：`gh release edit <标签> --notes-file <文件>` 即可修正已发布的 Release。
 - 发布流水线不运行测试；测试（单元、UI、性能、稳定性）在开发阶段于本地执行。
-- 主包不含 `.pdb`；调试符号单独打包为 `HD2Mimnt-<版本>-win-x64-symbols.zip`。插件 SDK 以包含 `net10.0` / `net48` 的 NuGet 包发布；插件模板与示例维护在独立仓库，不在本仓库内嵌。
-- 发布配置与 `src/HD2Mimnt.UI/Properties/PublishProfiles/Release.pubxml` 一致：win-x64、框架依赖、非单文件。五个入口 exe（`HD2Mimnt.UI`、`HD2Mimnt.Agent`、`HD2Mimnt.Cli`、`HD2Mimnt.PluginHost`、`HD2Mimnt.Worker`）及其入口 dll、各自的 `runtimeconfig.json` 由项目引用输出到根目录，其余托管程序集由 UI 工程的 `MoveManagedAssembliesToLib` 目标收进 `lib/`；根目录只留入口文件、原生库与内容目录。五个入口项目的 csproj 都设置了 `GenerateDependencyFile=false`，发布产物不包含 `deps.json`——托管依赖由 `lib/` 的 `LibAssemblyResolver` 解析，宿主缺 deps 时按应用目录探测（2026-11 实测 UI/Cli 无 deps 均可运行）。`runtimeconfig.json` 不能省略：hostfxr 按 `<exe>.runtimeconfig.json` 固定文件名读取，缺失会直接报错。不要给发布命令加 `-p:PublishSingleFile=true`。
-- 产物为框架依赖发布，运行需安装 [.NET Desktop Runtime 10.0 x64](https://dotnet.microsoft.com/download/dotnet/10.0)。
+- 两个包都含 `.pdb`，不再单独发布符号包；自包含包还包含 .NET 运行时，解压即可运行，依赖框架包需先装 .NET Desktop Runtime。插件 SDK 以包含 `net10.0` / `net48` 的 NuGet 包发布；插件模板与示例维护在独立仓库，不在本仓库内嵌。
+- CI 两种发布均为 win-x64、非单文件，由工作流命令行直接指定 `--self-contained false` / `true`，不经过 `src/HD2Mimnt.UI/Properties/PublishProfiles/Release.pubxml`——本地 VS 发布配置保持框架依赖（开发机已装 .NET Desktop Runtime）。五种入口 exe（`HD2Mimnt.UI`、`HD2Mimnt.Agent`、`HD2Mimnt.Cli`、`HD2Mimnt.PluginHost`、`HD2Mimnt.Worker`）及其入口 dll、各自的 `runtimeconfig.json` 由项目引用输出到根目录。自包含发布下其余托管程序集（含 `System.Private.CoreLib.dll` 等运行时程序集）与原生库全部平铺在根目录；框架依赖发布下则由 `MoveManagedAssembliesToLib` 收进 `lib/`。五个入口项目的 csproj 都设置了 `GenerateDependencyFile=false`，发布产物不包含 `deps.json`——宿主缺 deps 时按应用目录探测（2026-12 实测两种形态 UI/Cli 均可运行）。`runtimeconfig.json` 不能省略：hostfxr 按 `<exe>.runtimeconfig.json` 固定文件名读取；自包含含 `includedFrameworks`、框架依赖含 `framework`，CI 按属性存在性区分（PowerShell 5.1 下 `@($null).Count` 为 1，不能用 `Count -gt 0` 判定）。`System.Private.CoreLib.dll` 一旦被 `MoveManagedAssembliesToLib` 误收进 `lib/`，启动即报 `Failed to load System.Private.CoreLib.dll`（2026-12 实测）。不要给发布命令加 `-p:PublishSingleFile=true`。
+- 自包含包无需安装 .NET Desktop Runtime；依赖框架包需装 [.NET Desktop Runtime 10.0 x64](https://dotnet.microsoft.com/download/dotnet/10.0)。两者运行 WebView2 页面都仍依赖系统 WebView2 Runtime。
 
 ## 注意事项
 
