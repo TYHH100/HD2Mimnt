@@ -34,10 +34,10 @@
 
 ## CI 发布工作流
 
-工作流文件：[.github/workflows/release.yml](../.github/workflows/release.yml)。
+工作流文件：[正式发布 release.yml](../.github/workflows/release.yml)、[开发分支发布 dev-release.yml](../.github/workflows/dev-release.yml)。
 
-- 触发：推送 `V*.*.*` 或 `V*.*.*-*` 形式的标签。工作流同时接受小写 `v` 前缀以兼容旧脚本，版本号推导会去掉 `v`/`V`；仓库标签规范仍使用大写 `V`。
-- 手动触发（`workflow_dispatch`）按调试处理：照常构建、校验并上传两种形态的 artifact，但 `create-release` job 被跳过，不会创建 GitHub Release，避免调试污染发布历史。调试版本号可用 `version` 输入指定（去掉 `v`/`V` 前缀），留空则取 `Directory.Build.props` 的 `<Version>`；手动触发没有标签，`GITHUB_REF_NAME` 是分支名，不能当版本号用。
+- **正式发布**触发：推送 `V*.*.*` 或 `V*.*.*-*` 形式的标签。工作流同时接受小写 `v` 前缀以兼容旧脚本，版本号推导会去掉 `v`/`V`；仓库标签规范仍使用大写 `V`。只创建正式 Release。
+- **开发分支发布**：`dev-release.yml` 由手动触发（`workflow_dispatch`），照常构建、校验、上传两种形态的 artifact，并创建 `dev-<版本>` 预发布 Release（`--prerelease`）。`version` 输入去掉 `v`/`V` 前缀，留空则取 `Directory.Build.props` 的 `<Version>`；手动触发没有标签，`GITHUB_REF_NAME` 是分支名，不能当版本号用。`dev-` 标签不匹配正式发布的触发模式，且预发布不会成为 latest，因此正式版自更新不会误取开发包。
 - 步骤：`build` job 用 matrix 并行构建两种形态（各自独立 runner，bin/obj 不共享）→ 发布前清空发布目录防止上次残留污染 → 各自校验布局（五个入口齐全、无 `deps.json`、原生库在根目录；自包含须带 `includedFrameworks` 且 CoreLib 在根目录、无 `lib/`，框架依赖须带 `framework` 且有 `lib/`）→ 各自打包并上传 artifact → `create-release` job 汇合产物创建 Release。任一校验失败流水线即失败。
 - Release 更新说明取自标签注释：首行若只是版本号会被去掉，其余正文原样写入 Release；标签没有任何正文时回退到 `--generate-notes` 按提交自动生成。本地可用 `git tag -l -n99 <标签>` 核对。
 - 流水线是浅克隆，本地标签可能退化成轻量引用而读不到注解，因此这一步按 GitHub API 读取标签注解对象，取不到才退回本地 `git tag`；注解缺失时仍回退自动生成。
@@ -53,4 +53,5 @@
 - 发布提交后 `master` 与 `dev` 内容一致；`dev` 保留完整历史，`master` 只有各次发布提交。不要把 `master` 反向合并回 `dev` 的开发线。
 - 发布提交的内容等于 `dev` 当前快照与 `master` 上一发布提交的差异；`dev` 上一次发布之后的新增工作就是下次发布的全部内容。
 - 建议在 GitHub 仓库设置中对 `master` 启用分支保护（禁止 force push），历史覆盖只允许在初始化时进行一次。
+- `release.yml` 与 `dev-release.yml` 的 `build` job（发布参数、布局校验、打包）是同一套逻辑的两份副本；改动其中一处须同步另一处，避免正式包与 dev 包布局约定漂移。
 - 标签注释默认按提交信息规则清理：以 `#` 开头的行会被整行丢弃。写发布说明时用 `git tag -a --cleanup=verbatim -F <文件>`；用 `-m "标题" -m "正文"` 时不要用 `#` 标题。

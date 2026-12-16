@@ -1,0 +1,188 @@
+name: Dev Release
+
+# 手动触发的开发分支发布：构建与 release.yml 相同的双包（依赖框架 + 自包含），
+# 但创建带 dev- 前缀的预发布 Release（--prerelease），不进入 latest，避免正式版自更新误取。
+# 版本号来自输入（去掉 v/V），留空则取 Directory.Build.props 的 Version。
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'dev 版本号（留空则使用 Directory.Build.props 中的 Version）'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  # 两种部署形态并行构建，各自独立 runner（bin/obj 不共享，避免并行发布互相污染）。
+  # 与 release.yml 保持同一套布局约定：自包含平铺根目录，框架依赖收进 lib/。
+  build:
+    name: build-${{ matrix.name }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: framework-dependent
+            self-contained: 'false'
+            suffix: ''
+          - name: self-contained
+            self-contained: 'true'
+            suffix: '-self-contained'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Compute version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:INPUT_VERSION
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            [xml]$props = Get-Content -Path 'Directory.Build.props' -Raw
+            $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } |
+              Where-Object { $_ } | Select-Object -First 1)
+          }
+          $version = $version -replace '^[vV]', ''
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
+          Write-Output "开发分支发布版本：$version"
+
+      # 插件 SDK 只需产出一份，由 framework-dependent 分支负责上传
+      - name: Package plugin SDK
+        if: matrix.name == 'framework-dependent'
+        shell: pwsh
+        run: dotnet pack src/HD2Mimnt.PluginSDK/HD2Mimnt.PluginSDK.csproj -c Release "-p:Version=$env:VERSION" --output dist/plugin-sdk
+
+      - name: Publish app
+        shell: pwsh
+        run: |
+          # 清空上一次发布残留（尤其框架依赖的 lib/ 会污染自包含布局），确保两种形态产物纯净
+          $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
+          if (Test-Path $publishDir) { Remove-Item -LiteralPath $publishDir -Recurse -Force }
+          dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj `
+            -c Release -r win-x64 `
+            --self-contained ${{ matrix.self-contained }} `
+            -p:Version=$env:VERSION
+
+      # 布局回归防护：与 release.yml 同款校验，防止形态属性回退或残留污染。
+      - name: Verify publish layout
+        shell: pwsh
+        env:
+          MODE: ${{ matrix.name }}
+        run: |
+          $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
+          $selfContained = $env:MODE -eq 'self-contained'
+          $entries = 'HD2Mimnt.UI', 'HD2Mimnt.Agent', 'HD2Mimnt.Cli', 'HD2Mimnt.PluginHost', 'HD2Mimnt.Worker'
+          foreach ($name in $entries) {
+            foreach ($ext in '.exe', '.dll', '.runtimeconfig.json') {
+              if (-not (Test-Path (Join-Path $publishDir "$name$ext"))) {
+                throw "发布目录缺少入口文件：$name$ext"
+              }
+            }
+            $config = Get-Content (Join-Path $publishDir "$name.runtimeconfig.json") -Raw | ConvertFrom-Json
+            $propertyNames = @($config.runtimeOptions.PSObject.Properties.Name)
+            $hasIncluded = $propertyNames -contains 'includedFrameworks'
+            $hasFramework = $propertyNames -contains 'framework'
+            if ($selfContained -and -not $hasIncluded) {
+              throw "$name.runtimeconfig.json 缺少 includedFrameworks，发布不是自包含"
+            }
+            if (-not $selfContained -and -not $hasFramework) {
+              throw "$name.runtimeconfig.json 缺少 framework，发布不是框架依赖"
+            }
+          }
+          $depsFiles = @(Get-ChildItem -Path $publishDir -Filter *.deps.json -File -Recurse -ErrorAction SilentlyContinue)
+          if ($depsFiles.Count -gt 0) { throw "发布目录不应包含 deps.json：$($depsFiles.Name -join ', ')" }
+
+          foreach ($native in 'e_sqlite3.dll', 'WebView2Loader.dll') {
+            if (-not (Test-Path (Join-Path $publishDir $native))) { throw "根目录缺少原生库：$native" }
+          }
+
+          $libDir = Join-Path $publishDir 'lib'
+          if ($selfContained) {
+            if (Test-Path $libDir) {
+              throw '自包含发布不应存在 lib/，托管程序集必须全部平铺在应用根目录'
+            }
+            foreach ($required in 'System.Private.CoreLib.dll', 'coreclr.dll', 'hostfxr.dll',
+                                   'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
+              if (-not (Test-Path (Join-Path $publishDir $required))) {
+                throw "发布根目录缺少文件：$required"
+              }
+            }
+          } else {
+            if (-not (Test-Path $libDir)) { throw '框架依赖发布应有 lib/，托管程序集收拢目标可能失效' }
+            foreach ($required in 'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
+              if (-not (Test-Path (Join-Path $libDir $required))) { throw "lib/ 下缺少托管程序集：$required" }
+            }
+            foreach ($runtimeOnly in 'System.Private.CoreLib.dll', 'coreclr.dll') {
+              if (Test-Path (Join-Path $publishDir $runtimeOnly)) {
+                throw "框架依赖发布根目录不应带运行时文件：$runtimeOnly"
+              }
+            }
+          }
+
+      - name: Package release
+        shell: pwsh
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path "$publishDir/*" -DestinationPath "dist/HD2Mimnt-$env:VERSION-win-x64$env:SUFFIX.zip"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
+  # 汇合产物创建 dev 预发布。tag 形如 dev-0.4.1-alpha，明确标记 prerelease，
+  # 避免被当成 latest 让正式版自更新误取开发包。
+  release:
+    name: create-dev-release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+
+      - name: Compute version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:INPUT_VERSION
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            [xml]$props = Get-Content -Path 'Directory.Build.props' -Raw
+            $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } |
+              Where-Object { $_ } | Select-Object -First 1)
+          }
+          $version = $version -replace '^[vV]', ''
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
+
+      - name: Create dev pre-release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="dev-$VERSION"
+          gh release create "$tag" \
+            --title "Dev Release $VERSION" \
+            --prerelease \
+            --generate-notes \
+            dist/*.zip dist/plugin-sdk/*.nupkg

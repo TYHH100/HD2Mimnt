@@ -1,8 +1,8 @@
 name: Release
 
-# 推送 V主.次.补[-阶段] 形式的标签（如 V0.1.0-alpha、V1.0.0）时自动构建并创建 GitHub Release。
+# 推送 V主.次.补[-阶段] 形式的标签（如 V0.1.0-alpha、V1.0.0）时自动构建并创建正式 GitHub Release。
 # 同时接受小写 v 前缀，兼容已有脚本；版本号推导会去掉 v/V 前缀。
-# 手动触发（workflow_dispatch）按调试处理：照常构建与校验、上传 artifact，但不创建 Release。
+# 开发分支的手动发布见 dev-release.yml（创建 dev 预发布，不进正式版 latest）。
 # 发布流程说明见 docs/RELEASE_PROCESS.md。
 on:
   push:
@@ -11,14 +11,6 @@ on:
       - 'V*.*.*-*'
       - 'v*.*.*'
       - 'v*.*.*-*'
-
-  # 手动触发视为调试；可指定版本字符串，留空则取 Directory.Build.props 的 Version
-  workflow_dispatch:
-    inputs:
-      version:
-        description: '调试版本号（留空则使用 Directory.Build.props 中的 Version）'
-        required: false
-        type: string
 
 permissions:
   contents: write
@@ -50,26 +42,10 @@ jobs:
           dotnet-version: 10.0.x
 
       # 测试（单元/UI/性能/稳定性）在开发阶段本地执行，发布流水线不运行测试；
-      # dotnet publish 自带还原与依赖构建。
-      # 手动触发没有标签（GITHUB_REF_NAME 是分支名），版本号取输入或 Directory.Build.props。
+      # dotnet publish 自带还原与依赖构建。版本号来自标签名（去掉 v/V 前缀）。
       - name: Compute version
         shell: pwsh
-        env:
-          INPUT_VERSION: ${{ inputs.version }}
-        run: |
-          if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
-            $version = $env:INPUT_VERSION
-            if ([string]::IsNullOrWhiteSpace($version)) {
-              [xml]$props = Get-Content -Path 'Directory.Build.props' -Raw
-              $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } |
-                Where-Object { $_ } | Select-Object -First 1)
-            }
-            $version = $version -replace '^[vV]', ''
-            Write-Output "手动触发：按调试处理，使用版本号 $version（不创建 Release）"
-          } else {
-            $version = $env:GITHUB_REF_NAME -replace '^[vV]', ''
-          }
-          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
+        run: Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$($env:GITHUB_REF_NAME -replace '^[vV]', '')"
 
       # 插件 SDK 只需产出一份，由 framework-dependent 分支负责上传
       - name: Package plugin SDK
@@ -166,12 +142,10 @@ jobs:
           path: dist/
           if-no-files-found: error
 
-  # 两个构建分支的产物汇合后统一创建 Release。
-  # 手动触发按调试处理：build 照常构建/校验/上传 artifact，但跳过正式发布。
+  # 两个构建分支的产物汇合后统一创建正式 Release。
   release:
     name: create-release
     needs: build
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
