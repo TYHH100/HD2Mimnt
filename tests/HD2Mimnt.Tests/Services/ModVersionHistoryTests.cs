@@ -66,6 +66,23 @@ public sealed class ModVersionHistoryTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_WithNewManifestDescription_ReplacesDescription()
+    {
+        var id = await _mods.ImportModAsync(CreateArchive("1", description: "旧描述"));
+        await _mods.UpdateFromLocalArchiveAsync(id, CreateArchive("2", description: "新描述"));
+        Assert.Equal("新描述", (await _mods.GetModByIdAsync(id))!.Description);
+    }
+
+    [Fact]
+    public async Task Update_KeepsManuallyEditedDescription()
+    {
+        var id = await _mods.ImportModAsync(CreateArchive("1", description: "旧描述"));
+        await _mods.UpdateModMetadataAsync(id, description: "我的自定义描述");
+        await _mods.UpdateFromLocalArchiveAsync(id, CreateArchive("2", description: "新描述"));
+        Assert.Equal("我的自定义描述", (await _mods.GetModByIdAsync(id))!.Description);
+    }
+
+    [Fact]
     public async Task Update_KeepsManuallyRenamedTitle()
     {
         var id = await _mods.ImportModAsync(CreateArchive("1"));
@@ -305,12 +322,13 @@ public sealed class ModVersionHistoryTests : IDisposable
         Assert.Single(await _repository.GetAllAsync());
     }
 
-    private string CreateArchive(string version, string name = "Same mod")
+    private string CreateArchive(string version, string name = "Same mod", string? description = null)
     {
         var path = Path.Combine(_root, "version-" + version + ".zip");
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var writer = new StreamWriter(zip.CreateEntry("manifest.json").Open()))
-            writer.Write("{\"Name\":\"" + name + "\",\"Version\":\"" + version + "\",\"Author\":\"Author\"}");
+            writer.Write("{\"Name\":\"" + name + "\",\"Version\":\"" + version + "\",\"Author\":\"Author\""
+                + (description == null ? "" : ",\"Description\":\"" + description + "\"") + "}");
         using (var writer = new StreamWriter(zip.CreateEntry(Patch).Open())) writer.Write("content-" + version);
         return path;
     }

@@ -1,4 +1,6 @@
-﻿using HD2Mimnt.Core.Hd2IAS;
+﻿using System.Text.Json;
+using System.Text.Json.Nodes;
+using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.IO;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
@@ -229,6 +231,12 @@ public partial class ModService
                     && (string.IsNullOrWhiteSpace(original.Manifest?.Name)
                         || string.Equals(original.Name, original.Manifest.Name, StringComparison.Ordinal)))
                     original.Name = prepared.Manifest.Name;
+                // 新包声明了描述时同步说明；手动改过描述的条目不覆盖。
+                if (!string.IsNullOrWhiteSpace(prepared.Manifest?.Description)
+                    && (string.IsNullOrWhiteSpace(original.Description)
+                        || (original.Manifest != null
+                            && string.Equals(original.Description, original.Manifest.Description, StringComparison.Ordinal))))
+                    original.Description = prepared.Manifest.Description;
                 // 本地模组的版本由管理器维护；平台下载更新仍使用网站文件版本；
                 // HD2IAS 等 self-managed 流程显式传入包版本，不参与递增。
                 original.Version = file?.Version ?? explicitVersion ?? (original.PlatformLink == null
@@ -515,6 +523,104 @@ public partial class ModService
     /// <summary>判断选项树是否含第三层嵌套子选项（当前已知最深 3 级：选项 → 子选项 → 叶子）。</summary>
     private static bool HasNestedSubOptions(ModManifest manifest)
         => manifest.Options?.Any(option => option.SubOptions?.Any(sub => sub.SubOptions is { Count: > 0 }) == true) == true;
+
+    /// <summary>
+    /// 手动刷新时重新读取普通模组目录内的清单，同步用户在管理器外编辑的 manifest.json。
+    /// 仅在显式刷新时调用，普通加载不额外读取清单文件，避免整个模组库的磁盘与解析开销。
+    /// </summary>
+    public async Task<int> SyncManifestsFromDiskAsync(CancellationToken cancellationToken = default)
+    {
+        await _mutationGate.WaitAsync(cancellationToken);
+        try
+        {
+            var synced = 0;
+            foreach (var mod in await _modRepository.GetAllAsync(cancellationToken))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (mod.Manifest == null
+                    || mod.WorkflowType == Hd2IrIntegrationService.Workflow
+                    || File.Exists(Path.Combine(mod.Path, Hd2IrIntegrationService.OptionsFile))) continue;
+                if (!await TrySyncManifestFromDiskAsync(mod, cancellationToken)) continue;
+                await _modRepository.UpdateAsync(mod, cancellationToken);
+                synced++;
+            }
+            if (synced > 0) RaiseModsChanged();
+            return synced;
+        }
+        finally { _mutationGate.Release(); }
+    }
+
+    /// <summary>
+    /// 普通模组的库内目录存在清单文件时，按导入相同规则重读并比较；
+    /// 内容有变化则同步清单，并只更新仍与旧清单一致的基础字段，保留用户手动改过的名称/描述/作者/版本。
+    /// </summary>
+    private async Task<bool> TrySyncManifestFromDiskAsync(Mod mod, CancellationToken cancellationToken)
+    {
+        if (mod.Manifest == null || string.IsNullOrEmpty(mod.Path)
+            || mod.WorkflowType == Hd2IrIntegrationService.Workflow
+            || !File.Exists(Path.Combine(mod.Path, "manifest.json"))) return false;
+        try
+        {
+            var fresh = await _importService.ReadManifestFromDirectoryAsync(mod.Path, cancellationToken);
+            if (fresh == null || ManifestEquals(mod.Manifest, fresh)) return false;
+            // 旧版“未编辑推断清单”由下方自愈分支统一修复，避免与自愈来回覆盖。
+            if (ModImportService.IsUntouchedInferredOptions(fresh, mod.Path)
+                && !ModImportService.IsUntouchedInferredOptions(mod.Manifest, mod.Path)) return false;
+            ApplyManifestEdit(mod, mod.Manifest, fresh);
+            _logger?.LogInformation("已同步模组目录中手动修改的清单: {ModName}", mod.Name);
+            return true;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(ex, "读取模组目录清单失败: {ModPath}", mod.Path);
+            return false;
+        }
+    }
+
+    private static bool ManifestEquals(ModManifest left, ModManifest right)
+        => JsonNode.DeepEquals(NormalizeForComparison(JsonSerializer.SerializeToNode(left)),
+            NormalizeForComparison(JsonSerializer.SerializeToNode(right)));
+
+    /// <summary>清单序列化不写空集合，读回后 null 与空集合语义相同；比较时统一剔除空集合与空属性。</summary>
+    private static JsonNode? NormalizeForComparison(JsonNode? node)
+    {
+        switch (node)
+        {
+            case JsonObject obj:
+            {
+                var result = new JsonObject();
+                foreach (var pair in obj)
+                    if (NormalizeForComparison(pair.Value) is { } value) result[pair.Key] = value;
+                return result.Count == 0 ? null : result;
+            }
+            case JsonArray array:
+            {
+                var result = new JsonArray();
+                foreach (var item in array)
+                    if (NormalizeForComparison(item) is { } value) result.Add(value);
+                return result.Count == 0 ? null : result;
+            }
+            default:
+                return node?.DeepClone();
+        }
+    }
+
+    private static void ApplyManifestEdit(Mod mod, ModManifest oldManifest, ModManifest fresh)
+    {
+        if (!string.IsNullOrWhiteSpace(fresh.Name)
+            && (string.IsNullOrWhiteSpace(oldManifest.Name) || string.Equals(mod.Name, oldManifest.Name, StringComparison.Ordinal)))
+            mod.Name = fresh.Name;
+        if (!string.IsNullOrWhiteSpace(fresh.Description)
+            && (string.IsNullOrWhiteSpace(mod.Description) || string.Equals(mod.Description, oldManifest.Description, StringComparison.Ordinal)))
+            mod.Description = fresh.Description;
+        if (!string.IsNullOrWhiteSpace(fresh.Author)
+            && (string.IsNullOrWhiteSpace(mod.Author) || string.Equals(mod.Author, oldManifest.Author, StringComparison.Ordinal)))
+            mod.Author = fresh.Author;
+        if (!string.IsNullOrWhiteSpace(fresh.Version)
+            && (string.IsNullOrWhiteSpace(mod.Version) || string.Equals(mod.Version, oldManifest.Version, StringComparison.Ordinal)))
+            mod.Version = fresh.Version;
+        mod.Manifest = fresh;
+    }
 
     public async Task<IReadOnlyList<Mod>> GetMissingModsAsync(CancellationToken cancellationToken = default)
     {

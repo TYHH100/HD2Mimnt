@@ -1785,6 +1785,8 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     {
         // 手动刷新可能涉及绕过管理器改写的文件；导入、更新、修复会改写模组元数据，缓存键自动失效。
         _gpuUsageService?.InvalidateScans();
+        // 只有手动刷新才回读库内清单，同步用户在管理器外对 manifest.json 的修改；普通加载不增加磁盘读取。
+        await _modService.SyncManifestsFromDiskAsync();
         await LoadModsAsync();
     }
 

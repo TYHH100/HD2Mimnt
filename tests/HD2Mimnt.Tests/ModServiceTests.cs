@@ -294,6 +294,53 @@ public class ModServiceTests : IDisposable
         Assert.Contains("ui", tags);
     }
 
+    [Fact]
+    public async Task SyncManifestsFromDisk_EditedManifest_UpdatesManifestAndMetadata()
+    {
+        var source = Path.Combine(_testStoragePath, "manifest-edit-source");
+        Directory.CreateDirectory(Path.Combine(source, "A"));
+        await File.WriteAllTextAsync(Path.Combine(source, "manifest.json"),
+            """{"Version":1,"Guid":"6f1c0d3e-1c2b-4a5d-9e8f-0a1b2c3d4e5f","Name":"Original","Description":"旧描述","Options":[{"Name":"A","Include":["A"]}]}""");
+        await File.WriteAllTextAsync(Path.Combine(source, "A", "0123456789abcdef.patch_0"), "content");
+        var id = await _modService.ImportModAsync(source);
+        var imported = (await _modRepository.GetByIdAsync(id))!;
+
+        await File.WriteAllTextAsync(Path.Combine(imported.Path, "manifest.json"),
+            """{"Version":1,"Guid":"6f1c0d3e-1c2b-4a5d-9e8f-0a1b2c3d4e5f","Name":"Edited","Description":"新描述","Options":[{"Name":"B","Include":["B"]}]}""");
+
+        Assert.Equal(1, await _modService.SyncManifestsFromDiskAsync());
+        var loaded = Assert.Single(await _modService.GetAllModsAsync());
+        Assert.Equal("Edited", loaded.Name);
+        Assert.Equal("新描述", loaded.Description);
+        Assert.Equal("B", Assert.Single(loaded.Manifest!.Options!).Name);
+        var persisted = (await _modRepository.GetByIdAsync(id))!;
+        Assert.Equal("Edited", persisted.Name);
+        Assert.Equal("新描述", persisted.Description);
+        Assert.Equal("B", Assert.Single(persisted.Manifest!.Options!).Name);
+    }
+
+    [Fact]
+    public async Task SyncManifestsFromDisk_EditedManifest_KeepsUserOverriddenMetadata()
+    {
+        var source = Path.Combine(_testStoragePath, "manifest-edit-override-source");
+        Directory.CreateDirectory(Path.Combine(source, "A"));
+        await File.WriteAllTextAsync(Path.Combine(source, "manifest.json"),
+            """{"Version":1,"Guid":"6f1c0d3e-1c2b-4a5d-9e8f-0a1b2c3d4e5f","Name":"Original","Description":"旧描述","Options":[{"Name":"A","Include":["A"]}]}""");
+        await File.WriteAllTextAsync(Path.Combine(source, "A", "0123456789abcdef.patch_0"), "content");
+        var id = await _modService.ImportModAsync(source);
+        await _modService.UpdateModMetadataAsync(id, name: "自定义名称", description: "自定义描述");
+        var imported = (await _modRepository.GetByIdAsync(id))!;
+
+        await File.WriteAllTextAsync(Path.Combine(imported.Path, "manifest.json"),
+            """{"Version":1,"Guid":"6f1c0d3e-1c2b-4a5d-9e8f-0a1b2c3d4e5f","Name":"Edited","Description":"新描述","Options":[{"Name":"B","Include":["B"]}]}""");
+
+        Assert.Equal(1, await _modService.SyncManifestsFromDiskAsync());
+        var loaded = (await _modService.GetModByIdAsync(id))!;
+        Assert.Equal("自定义名称", loaded.Name);
+        Assert.Equal("自定义描述", loaded.Description);
+        Assert.Equal("B", Assert.Single(loaded.Manifest!.Options!).Name);
+    }
+
     public void Dispose()
     {
         _dbContext.Dispose();
