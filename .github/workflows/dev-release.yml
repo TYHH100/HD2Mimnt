@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   # 两种部署形态并行构建，各自独立 runner（bin/obj 不共享，避免并行发布互相污染）。
-  # 与 release.yml 保持同一套布局约定：自包含平铺根目录，框架依赖收进 lib/。
+  # 与 release.yml 保持同一套布局约定：两种形态都把托管程序集收进 lib/，根目录整洁。
   build:
     name: build-${{ matrix.name }}
     runs-on: windows-latest
@@ -66,14 +66,24 @@ jobs:
 
       - name: Publish app
         shell: pwsh
+        env:
+          SELF_CONTAINED: ${{ matrix.self-contained }}
         run: |
           # 清空上一次发布残留（尤其框架依赖的 lib/ 会污染自包含布局），确保两种形态产物纯净
           $publishDir = 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
           if (Test-Path $publishDir) { Remove-Item -LiteralPath $publishDir -Recurse -Force }
+          $generateDeps = if ($env:SELF_CONTAINED -eq 'true') { '-p:GenerateDependencyFile=true' } else { '' }
           dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj `
             -c Release -r win-x64 `
-            --self-contained ${{ matrix.self-contained }} `
-            -p:Version=$env:VERSION
+            --self-contained $env:SELF_CONTAINED `
+            -p:Version=$env:VERSION $generateDeps
+
+      # 自包含专属布局整理：把托管程序集收进 lib/，保留启动引导链与原生库在根目录，
+      # 并改写各入口 deps.json 的 runtime 路径指向 lib/。框架依赖分支跳过（已由 csproj 收拢）。
+      - name: Organize self-contained layout
+        if: matrix.name == 'self-contained'
+        shell: pwsh
+        run: pwsh -File scripts/organize-selfcontained-publish.ps1 -PublishDir 'src/HD2Mimnt.UI/bin/Release/net10.0/win-x64/publish'
 
       # 布局回归防护：与 release.yml 同款校验，防止形态属性回退或残留污染。
       - name: Verify publish layout
@@ -101,29 +111,47 @@ jobs:
               throw "$name.runtimeconfig.json 缺少 framework，发布不是框架依赖"
             }
           }
+
           $depsFiles = @(Get-ChildItem -Path $publishDir -Filter *.deps.json -File -Recurse -ErrorAction SilentlyContinue)
-          if ($depsFiles.Count -gt 0) { throw "发布目录不应包含 deps.json：$($depsFiles.Name -join ', ')" }
+          if ($selfContained) {
+            # 五个入口各需一份 deps.json，且 runtime 段须有 lib/ 前缀，否则宿主会在根目录找托管程序集而失败
+            foreach ($name in $entries) {
+              if (@($depsFiles | Where-Object Name -eq "$name.deps.json").Count -ne 1) {
+                throw "自包含发布缺少入口 deps.json：$name.deps.json"
+              }
+              $deps = Get-Content (Join-Path $publishDir "$name.deps.json") -Raw | ConvertFrom-Json
+              $hasLibPath = $false
+              foreach ($targetProp in $deps.targets.PSObject.Properties) {
+                if ($null -eq $targetProp.Value) { continue }
+                foreach ($libProp in $targetProp.Value.PSObject.Properties) {
+                  if ($null -eq $libProp.Value -or $null -eq $libProp.Value.runtime) { continue }
+                  if (@($libProp.Value.runtime.PSObject.Properties.Name | Where-Object { $_ -like 'lib/*' }).Count -gt 0) {
+                    $hasLibPath = $true
+                  }
+                }
+              }
+              if (-not $hasLibPath) { throw "$name.deps.json 的 runtime 路径未指向 lib/，布局整理可能未执行" }
+            }
+          } else {
+            if ($depsFiles.Count -gt 0) { throw "框架依赖发布不应包含 deps.json：$($depsFiles.Name -join ', ')" }
+          }
 
           foreach ($native in 'e_sqlite3.dll', 'WebView2Loader.dll') {
             if (-not (Test-Path (Join-Path $publishDir $native))) { throw "根目录缺少原生库：$native" }
           }
 
           $libDir = Join-Path $publishDir 'lib'
+          if (-not (Test-Path $libDir)) { throw '两种发布形态都应有 lib/，托管程序集收拢目标可能失效' }
+          foreach ($required in 'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
+            if (-not (Test-Path (Join-Path $libDir $required))) { throw "lib/ 下缺少托管程序集：$required" }
+          }
           if ($selfContained) {
-            if (Test-Path $libDir) {
-              throw '自包含发布不应存在 lib/，托管程序集必须全部平铺在应用根目录'
-            }
-            foreach ($required in 'System.Private.CoreLib.dll', 'coreclr.dll', 'hostfxr.dll',
-                                   'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
+            foreach ($required in 'System.Private.CoreLib.dll', 'coreclr.dll', 'hostfxr.dll') {
               if (-not (Test-Path (Join-Path $publishDir $required))) {
-                throw "发布根目录缺少文件：$required"
+                throw "自包含发布根目录缺少启动引导文件：$required"
               }
             }
           } else {
-            if (-not (Test-Path $libDir)) { throw '框架依赖发布应有 lib/，托管程序集收拢目标可能失效' }
-            foreach ($required in 'HD2Mimnt.Core.dll', 'HD2Mimnt.Application.dll', 'Avalonia.Base.dll') {
-              if (-not (Test-Path (Join-Path $libDir $required))) { throw "lib/ 下缺少托管程序集：$required" }
-            }
             foreach ($runtimeOnly in 'System.Private.CoreLib.dll', 'coreclr.dll') {
               if (Test-Path (Join-Path $publishDir $runtimeOnly)) {
                 throw "框架依赖发布根目录不应带运行时文件：$runtimeOnly"
