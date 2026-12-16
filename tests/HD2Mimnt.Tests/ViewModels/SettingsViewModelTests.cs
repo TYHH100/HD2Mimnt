@@ -417,9 +417,11 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.False(vm.AutoAddImportedMods);
         Assert.False(vm.ChooseGroupWhenAdding);
         Assert.False(vm.PinExpandedGroups);
+        Assert.False(vm.ModOptionsCardLayout);
         vm.AutoAddImportedMods = true;
         vm.ChooseGroupWhenAdding = true;
         vm.PinExpandedGroups = true;
+        vm.ModOptionsCardLayout = true;
         vm.FreeLoaderOrder = true;
         vm.GamePath = "invalid-game-path";
         vm.SelectedCategory = "配置文件";
@@ -435,6 +437,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(await reopened.GetSettingAsync(SettingKeys.ProfilesAutoAddImportedMods, false));
         Assert.True(await reopened.GetSettingAsync(SettingKeys.ProfilesChooseGroupWhenAdding, false));
         Assert.True(await reopened.GetSettingAsync(SettingKeys.ProfilesPinExpandedGroups, false));
+        Assert.True(await reopened.GetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, false));
         Assert.False(await reopened.GetSettingAsync(SettingKeys.ProfilesLockLoaders, true));
         Assert.False(await reopened.GetSettingAsync(SettingKeys.ProfilesFreeLoaderOrder, true));
         await vm.LoadAsync();
@@ -446,6 +449,7 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.False(vm.AutoAddImportedMods);
         Assert.False(vm.ChooseGroupWhenAdding);
         Assert.False(vm.PinExpandedGroups);
+        Assert.False(vm.ModOptionsCardLayout);
         Assert.False(vm.FreeLoaderOrder);
         Assert.True(vm.LockLoaders);
     }

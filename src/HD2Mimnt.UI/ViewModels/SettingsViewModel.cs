@@ -109,6 +109,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _autoAddImportedMods;
     [ObservableProperty] private bool _chooseGroupWhenAdding;
     [ObservableProperty] private bool _pinExpandedGroups;
+    [ObservableProperty] private bool _modOptionsCardLayout;
     [ObservableProperty] private bool _importAutoClose;
     [ObservableProperty] private bool _keepModVersions;
     [ObservableProperty] private bool _allowDuplicateImports;
@@ -382,6 +383,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             AutoAddImportedMods = await _settingsService.GetSettingAsync(SettingKeys.ProfilesAutoAddImportedMods, false);
             ChooseGroupWhenAdding = await _settingsService.GetSettingAsync(SettingKeys.ProfilesChooseGroupWhenAdding, false);
             PinExpandedGroups = await _settingsService.GetSettingAsync(SettingKeys.ProfilesPinExpandedGroups, false);
+            ModOptionsCardLayout = await _settingsService.GetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, false);
             ImportAutoClose = await _settingsService.GetSettingAsync(SettingKeys.ImportAutoClose, false);
             KeepModVersions = await _settingsService.GetSettingAsync(SettingKeys.KeepModVersions, false);
             AllowDuplicateImports = await _settingsService.GetSettingAsync(SettingKeys.AllowDuplicateImports, false);
@@ -566,6 +568,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         [SettingKeys.ProfilesAutoAddImportedMods] = AutoAddImportedMods,
         [SettingKeys.ProfilesChooseGroupWhenAdding] = ChooseGroupWhenAdding,
         [SettingKeys.ProfilesPinExpandedGroups] = PinExpandedGroups,
+        [SettingKeys.ProfilesModOptionsCardLayout] = ModOptionsCardLayout,
         [SettingKeys.ProfilesLockLoaders] = LockLoaders,
         [SettingKeys.ProfilesFreeLoaderOrder] = FreeLoaderOrder,
         [SettingKeys.ProfilesAutoSwitchOnSelect] = AutoSwitchProfileOnSelect,

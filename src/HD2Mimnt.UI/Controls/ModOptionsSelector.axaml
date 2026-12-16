@@ -1,5 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:loc="using:HD2Mimnt.UI.Localization"
+             xmlns:controls="using:HD2Mimnt.UI.Controls"
              x:Class="HD2Mimnt.UI.Controls.ModOptionsSelector" x:DataType="vm:IModOptionsSelection">
   <UserControl.Resources>
     <DataTemplate x:Key="ModOptionHeaderTemplate" x:DataType="vm:ProfileModOptionCardViewModel">
@@ -77,6 +78,44 @@
     <Setter Property="Padding" Value="0"/>
     <Setter Property="Margin" Value="0,4"/>
   </Style>
+  <!-- 卡片网格布局（设置开启时）：与浏览模组卡片一致，封面在上、名称与说明在下，选中项用强调色描边和角标。 -->
+  <Style Selector="Border.sub-option-card">
+    <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
+    <Setter Property="BorderThickness" Value="{DynamicResource CardBorderThickness}"/>
+    <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+    <Setter Property="Padding" Value="8"/>
+  </Style>
+  <Style Selector="Border.sub-option-card:pointerover">
+    <Setter Property="Background" Value="{DynamicResource Surface3Brush}"/>
+  </Style>
+  <Style Selector="Border.sub-option-card.selected">
+    <Setter Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
+  <Style Selector="Border.sub-option-check">
+    <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+    <Setter Property="CornerRadius" Value="10"/>
+    <Setter Property="Width" Value="20"/>
+    <Setter Property="Height" Value="20"/>
+    <Setter Property="HorizontalAlignment" Value="Right"/>
+    <Setter Property="VerticalAlignment" Value="Top"/>
+    <Setter Property="Margin" Value="6"/>
+  </Style>
+  <Style Selector="Border.nested-choice">
+    <Setter Property="Background" Value="{DynamicResource Surface3Brush}"/>
+    <Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="BorderThickness" Value="1"/>
+    <Setter Property="CornerRadius" Value="4"/>
+    <Setter Property="Padding" Value="6,4"/>
+  </Style>
+  <Style Selector="Border.nested-choice:pointerover">
+    <Setter Property="Background" Value="{DynamicResource HoverSurfaceBrush}"/>
+  </Style>
+  <Style Selector="Border.nested-choice.selected">
+    <Setter Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
+    <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+  </Style>
 </UserControl.Styles>
             <StackPanel>
               <!-- 一级：HD2IAS 组件列表（进入二级页配置组件内选项） -->
@@ -104,70 +143,143 @@
                         <Expander Classes="mod-option" Header="{Binding}" HeaderTemplate="{StaticResource ModOptionHeaderTemplate}"
                                   IsExpanded="False" Padding="0,8,0,0" Background="Transparent" BorderThickness="0"
                                   HorizontalAlignment="Stretch" IsVisible="{Binding HasSubOptions}">
-                          <ItemsControl ItemsSource="{Binding SubOptions}">
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:ProfileModSubOptionChoiceViewModel">
-                              <ListBoxItem Theme="{StaticResource ViewModelSelectableListBoxItemTheme}" Classes="option-choice-item"
-                                           Tapped="SubChoice_Tapped">
-                                <Border Classes="sub-choice">
-                                  <StackPanel Spacing="0">
-                                    <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="10">
-                                      <Border Width="40" Height="40" CornerRadius="4" Background="{DynamicResource Surface3Brush}"
-                                              Tapped="PreviewImage_Tapped" Cursor="Hand" ToolTip.Tip="{loc:Loc UI.PreviewOriginalImage}">
-                                        <Image Source="{Binding Image}" Width="40" Height="40" Stretch="Uniform"/>
+                          <Panel>
+                            <!-- 默认纵向列表 -->
+                            <ItemsControl ItemsSource="{Binding SubOptions}"
+                                          IsVisible="{Binding $parent[UserControl].((vm:IModOptionsSelection)DataContext).UseListLayout}">
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:ProfileModSubOptionChoiceViewModel">
+                                <ListBoxItem Theme="{StaticResource ViewModelSelectableListBoxItemTheme}" Classes="option-choice-item"
+                                             Tapped="SubChoice_Tapped">
+                                  <Border Classes="sub-choice">
+                                    <StackPanel Spacing="0">
+                                      <Grid ColumnDefinitions="40,*,Auto,Auto" ColumnSpacing="10">
+                                        <Border Width="40" Height="40" CornerRadius="4" Background="{DynamicResource Surface3Brush}"
+                                                Tapped="PreviewImage_Tapped" Cursor="Hand" ToolTip.Tip="{loc:Loc UI.PreviewOriginalImage}">
+                                          <Image Source="{Binding Image}" Width="40" Height="40" Stretch="Uniform"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                          <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                                     ToolTip.Tip="{Binding Name}"/>
+                                          <TextBlock Text="{Binding DisplayDescription}" Classes="caption-text"
+                                                     TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
+                                        </StackPanel>
+                                        <!-- 行尾展开箭头：与二级箭头共用主题，只切换第三层可见性，不影响分支选择。 -->
+                                        <ToggleButton Grid.Column="2" Classes="expand-chevron"
+                                                      Theme="{StaticResource ExpandChevronToggleTheme}"
+                                                      IsChecked="{Binding IsExpanded}" IsVisible="{Binding HasSubOptions}"
+                                                      Tapped="NestedExpand_Tapped"
+                                                      ToolTip.Tip="{loc:Loc UI.CollapseExpandGroup}"/>
+                                        <CheckBox Grid.Column="3" Width="32" VerticalAlignment="Center"
+                                                  IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                  Command="{Binding $parent[UserControl].((vm:IModOptionsSelection)DataContext).ToggleSubOptionCommand}"
+                                                  CommandParameter="{Binding}" IsVisible="{Binding HasSubOptions}"
+                                                  Tapped="SubToggle_Tapped"
+                                                  ToolTip.Tip="{loc:Loc UI.EnableDisableOptionDisabledFilesAreExcludedFromDeployment}"/>
+                                      </Grid>
+                                      <!-- 第三层：嵌套变体（叶子 Include 才决定部署文件），默认折叠，行尾箭头展开。 -->
+                                      <ItemsControl ItemsSource="{Binding SubOptions}" IsVisible="{Binding IsExpanded}" Margin="8,4,0,4">
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate x:DataType="vm:ProfileModSubOptionChoiceViewModel">
+                                            <ListBoxItem Theme="{StaticResource ViewModelSelectableListBoxItemTheme}"
+                                                         Classes="option-choice-item nested-choice"
+                                                         Tapped="SubChoice_Tapped" Margin="0,2">
+                                              <Border Classes="sub-choice">
+                                                <Grid ColumnDefinitions="32,*,Auto" ColumnSpacing="8">
+                                                  <Border Width="32" Height="32" CornerRadius="4"
+                                                          Background="{DynamicResource Surface3Brush}"
+                                                          Tapped="PreviewImage_Tapped" Cursor="Hand"
+                                                          ToolTip.Tip="{loc:Loc UI.PreviewOriginalImage}">
+                                                    <Image Source="{Binding Image}" Width="32" Height="32" Stretch="Uniform"/>
+                                                  </Border>
+                                                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                                                    <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Name}"/>
+                                                    <TextBlock Text="{Binding DisplayDescription}" Classes="caption-text"
+                                                               TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
+                                                  </StackPanel>
+                                                </Grid>
+                                              </Border>
+                                            </ListBoxItem>
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </StackPanel>
+                                  </Border>
+                                </ListBoxItem>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 卡片网格：设置开启时显示，列数随控件宽度自适应（见代码隐藏 UpdateCardColumns）。 -->
+                            <ItemsControl ItemsSource="{Binding SubOptions}"
+                                          IsVisible="{Binding $parent[UserControl].((vm:IModOptionsSelection)DataContext).UseCardLayout}">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <UniformGrid Classes="sub-option-grid" Columns="3" VerticalAlignment="Top"
+                                               Loaded="SubOptionCardsPanel_Loaded"/>
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:ProfileModSubOptionChoiceViewModel">
+                                  <Border Classes="sub-option-card" Classes.selected="{Binding IsSelected}" Margin="4"
+                                          Tapped="SubChoice_Tapped" Cursor="Hand">
+                                    <Grid RowDefinitions="Auto,Auto,Auto">
+                                      <Border Height="104" CornerRadius="6" Background="{DynamicResource Surface3Brush}"
+                                              ClipToBounds="True" Tapped="PreviewImage_Tapped" Cursor="Hand"
+                                              ToolTip.Tip="{loc:Loc UI.PreviewOriginalImage}">
+                                        <Panel>
+                                          <TextBlock Text="{loc:Loc UI.NoPreview}" Classes="caption-text"
+                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                     IsVisible="{Binding !HasImage}"/>
+                                          <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                                          <Border Classes="sub-option-check" IsVisible="{Binding IsSelected}">
+                                            <controls:UtilityIcon Kind="Check" Width="12" Height="12" Foreground="White"
+                                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                          </Border>
+                                        </Panel>
                                       </Border>
-                                      <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                        <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
-                                                   ToolTip.Tip="{Binding Name}"/>
+                                      <StackPanel Grid.Row="1" Margin="2,8,2,0" Spacing="2">
+                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
                                         <TextBlock Text="{Binding DisplayDescription}" Classes="caption-text"
-                                                   TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
+                                                   TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                                   IsVisible="{Binding HasDescription}" ToolTip.Tip="{Binding DisplayDescription}"/>
                                       </StackPanel>
-                                      <!-- 行尾展开箭头：与二级箭头共用主题，只切换第三层可见性，不影响分支选择。 -->
-                                      <ToggleButton Grid.Column="2" Classes="expand-chevron"
-                                                    Theme="{StaticResource ExpandChevronToggleTheme}"
-                                                    IsChecked="{Binding IsExpanded}" IsVisible="{Binding HasSubOptions}"
-                                                    Tapped="NestedExpand_Tapped"
-                                                    ToolTip.Tip="{loc:Loc UI.CollapseExpandGroup}"/>
-                                      <CheckBox Grid.Column="3" Width="32" VerticalAlignment="Center"
-                                                IsChecked="{Binding IsEnabled, Mode=OneWay}"
-                                                Command="{Binding $parent[UserControl].((vm:IModOptionsSelection)DataContext).ToggleSubOptionCommand}"
-                                                CommandParameter="{Binding}" IsVisible="{Binding HasSubOptions}"
-                                                Tapped="SubToggle_Tapped"
-                                                ToolTip.Tip="{loc:Loc UI.EnableDisableOptionDisabledFilesAreExcludedFromDeployment}"/>
-                                    </Grid>
-                                    <!-- 第三层：嵌套变体（叶子 Include 才决定部署文件），默认折叠，行尾箭头展开。 -->
-                                    <ItemsControl ItemsSource="{Binding SubOptions}" IsVisible="{Binding IsExpanded}" Margin="8,4,0,4">
-                                      <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="vm:ProfileModSubOptionChoiceViewModel">
-                                          <ListBoxItem Theme="{StaticResource ViewModelSelectableListBoxItemTheme}"
-                                                       Classes="option-choice-item nested-choice"
-                                                       Tapped="SubChoice_Tapped" Margin="0,2">
-                                            <Border Classes="sub-choice">
-                                              <Grid ColumnDefinitions="32,*,Auto" ColumnSpacing="8">
-                                                <Border Width="32" Height="32" CornerRadius="4"
-                                                        Background="{DynamicResource Surface3Brush}"
-                                                        Tapped="PreviewImage_Tapped" Cursor="Hand"
-                                                        ToolTip.Tip="{loc:Loc UI.PreviewOriginalImage}">
-                                                  <Image Source="{Binding Image}" Width="32" Height="32" Stretch="Uniform"/>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
-                                                  <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                      <!-- 多选分类子选项：卡片内保留独立开关与第三层变体。 -->
+                                      <StackPanel Grid.Row="2" Margin="2,8,2,0" Spacing="4" IsVisible="{Binding HasSubOptions}">
+                                        <CheckBox Content="{loc:Loc UI.Enable}"
+                                                  IsChecked="{Binding IsEnabled, Mode=OneWay}"
+                                                  Command="{Binding $parent[UserControl].((vm:IModOptionsSelection)DataContext).ToggleSubOptionCommand}"
+                                                  CommandParameter="{Binding}" Tapped="SubToggle_Tapped"
+                                                  ToolTip.Tip="{loc:Loc UI.EnableDisableOptionDisabledFilesAreExcludedFromDeployment}"/>
+                                        <ItemsControl ItemsSource="{Binding SubOptions}">
+                                          <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ProfileModSubOptionChoiceViewModel">
+                                              <Border Classes="nested-choice" Classes.selected="{Binding IsSelected}"
+                                                      Margin="0,2" Tapped="SubChoice_Tapped" Cursor="Hand">
+                                                <Grid ColumnDefinitions="24,*" ColumnSpacing="6">
+                                                  <Border Width="24" Height="24" CornerRadius="3"
+                                                          Background="{DynamicResource Surface1Brush}" ClipToBounds="True"
+                                                          Tapped="PreviewImage_Tapped" Cursor="Hand"
+                                                          ToolTip.Tip="{loc:Loc UI.PreviewOriginalImage}">
+                                                    <Image Source="{Binding Image}" Stretch="UniformToFill"/>
+                                                  </Border>
+                                                  <TextBlock Grid.Column="1" Text="{Binding DisplayName}"
+                                                             VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                                              ToolTip.Tip="{Binding Name}"/>
-                                                  <TextBlock Text="{Binding DisplayDescription}" Classes="caption-text"
-                                                             TextWrapping="Wrap" IsVisible="{Binding HasDescription}"/>
-                                                </StackPanel>
-                                              </Grid>
-                                            </Border>
-                                          </ListBoxItem>
-                                        </DataTemplate>
-                                      </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                  </StackPanel>
-                                </Border>
-                              </ListBoxItem>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                          </ItemsControl>
+                                                </Grid>
+                                              </Border>
+                                            </DataTemplate>
+                                          </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                      </StackPanel>
+                                    </Grid>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </Panel>
                         </Expander>
                       </StackPanel>
                     </Border>

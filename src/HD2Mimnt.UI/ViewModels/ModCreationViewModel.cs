@@ -316,6 +316,19 @@ public partial class ModCreationViewModel : ObservableObject
     /// <summary>设置页改动后立即生效；属性在点击与同步时实时读取，这里只负责通知与重排展开状态。</summary>
     private void SettingsChanged(object? sender, SettingChangedEventArgs args)
     {
+        if (args.Key == SettingKeys.ProfilesModOptionsCardLayout)
+        {
+            var useCardLayout = args.NewValue is bool enabled && enabled;
+            void ApplyLayout()
+            {
+                if (ManagerPreview is { } preview) preview.UseCardLayout = useCardLayout;
+                // 重新生成预览以按新布局的解码宽度加载图片；忙碌时保留当前预览，下次刷新生效。
+                if (!IsBusy) _ = RefreshManagerPreviewAsync();
+            }
+            if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess()) ApplyLayout();
+            else Avalonia.Threading.Dispatcher.UIThread.Post(ApplyLayout);
+            return;
+        }
         if (args.Key is not (SettingKeys.CreatorEnableOptionTree or SettingKeys.CreatorAutoExpandOptionTree
             or SettingKeys.CreatorJumpToSubOption or SettingKeys.CreatorDoubleClickScrollTop)) return;
         void Apply()
@@ -479,7 +492,8 @@ public partial class ModCreationViewModel : ObservableObject
 
     private async Task<ModCreationPreviewViewModel> CreateManagerPreviewAsync(CancellationToken token)
     {
-        var preview = new ModCreationPreviewViewModel(Snapshot().Manifest, _imagePreview);
+        var preview = new ModCreationPreviewViewModel(Snapshot().Manifest, _imagePreview,
+            _settings?.GetSetting(SettingKeys.ProfilesModOptionsCardLayout, false) ?? false);
         try { await preview.LoadImagesAsync(_service, SourceDirectory, token); return preview; }
         catch { preview.Dispose(); throw; }
     }

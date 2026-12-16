@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
@@ -7,6 +8,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using HD2Mimnt.Application.Services;
 using HD2Mimnt.UI;
 using HD2Mimnt.UI.Controls;
 using HD2Mimnt.UI.ViewModels;
@@ -197,5 +199,70 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.False(vm.IsDirty);
         }
         finally { await vm.StopAsync(); window.DataContext = null; window.Close(); app.RequestedThemeVariant = originalTheme; }
+    }
+
+    [AvaloniaFact]
+    public async Task ModCreationPreview_ShouldFollowModOptionsCardLayoutSetting()
+    {
+        await using var scope = await UiScope.CreateAsync();
+        var settings = scope.Services.GetRequiredService<SettingsService>();
+        await settings.SetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, true);
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync(); main.NavigateToModCreationCommand.Execute(null);
+        var vm = main.ModCreationViewModel!;
+        var source = Path.Combine(scope.Root, "card-layout"); Directory.CreateDirectory(source);
+        var imagePath = Path.Combine(source, "variant.png");
+        using (var image = new System.Drawing.Bitmap(512, 512))
+        {
+            using var graphics = System.Drawing.Graphics.FromImage(image); graphics.Clear(System.Drawing.Color.SteelBlue);
+            image.Save(imagePath, System.Drawing.Imaging.ImageFormat.Png);
+        }
+        vm.SourceDirectory = source; await vm.InitializeSourceAsync();
+        vm.ModName = "卡片预览"; vm.IconPath = "variant.png";
+        vm.AddOptionCommand.Execute(null);
+        var option = vm.SelectedOption!; option.Name = "材质球"; option.ImagePath = "variant.png";
+        for (var i = 0; i < 3; i++)
+        {
+            option.AddSubOptionCommand.Execute(null);
+            var sub = option.SubOptions.Last(); sub.Name = "变体" + i; sub.ImagePath = "variant.png";
+        }
+        var window = new MainWindow { DataContext = main, Width = 1100, Height = 800 };
+        try
+        {
+            window.Show();
+            void Layout() { Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); using var frame = window.CaptureRenderedFrame(); }
+            Layout(); main.NotificationPanelViewModel.DismissAllToasts();
+            var view = window.GetVisualDescendants().OfType<ModCreationView>().Single();
+            view.FindControl<TabControl>("CreationTabs")!.SelectedIndex = 3;
+            for (var i = 0; i < 200 && (vm.IsBusy || vm.ManagerPreview == null); i++) { await Task.Delay(20); Layout(); }
+            Assert.False(vm.IsBusy, vm.StatusMessage); Layout();
+            var preview = vm.ManagerPreview!;
+            Assert.True(preview.UseCardLayout);
+            Assert.False(preview.UseListLayout);
+            var content = view.FindControl<ModCreationPreview>("CreationManagerPreview")!;
+            var expander = content.GetVisualDescendants().OfType<Expander>()
+                .Single(item => ReferenceEquals(item.DataContext, preview.OptionCards[0]));
+            expander.IsExpanded = true;
+            Layout();
+            var grid = content.GetVisualDescendants().OfType<UniformGrid>()
+                .Single(item => item.Classes.Contains("sub-option-grid") && item.IsEffectivelyVisible);
+            Assert.Equal(3, grid.GetVisualDescendants().OfType<Border>()
+                .Count(item => item.Classes.Contains("sub-option-card")));
+            Assert.NotNull(preview.OptionCards[0].SubOptions[0].Image);
+            Assert.Equal(256, preview.OptionCards[0].SubOptions[0].Image!.PixelSize.Width);
+
+            // 切换设置后重建预览：恢复纵向列表并按 128 像素宽解码。
+            await settings.SetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, false);
+            for (var i = 0; i < 200 && (vm.IsBusy || ReferenceEquals(vm.ManagerPreview, preview)); i++) { await Task.Delay(20); Layout(); }
+            Assert.False(vm.IsBusy, vm.StatusMessage); Layout();
+            var listPreview = vm.ManagerPreview!;
+            Assert.NotSame(preview, listPreview);
+            Assert.False(listPreview.UseCardLayout);
+            Assert.DoesNotContain(content.GetVisualDescendants().OfType<UniformGrid>(),
+                item => item.Classes.Contains("sub-option-grid") && item.IsEffectivelyVisible);
+            Assert.NotNull(listPreview.OptionCards[0].SubOptions[0].Image);
+            Assert.Equal(128, listPreview.OptionCards[0].SubOptions[0].Image!.PixelSize.Width);
+        }
+        finally { await vm.StopAsync(); window.DataContext = null; window.Close(); }
     }
 }

@@ -262,6 +262,9 @@
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Profiles.PinExpandedGroups}" Description="{loc:Loc Settings.Profiles.PinExpandedGroupsHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="PinExpandedGroupsToggle" IsChecked="{Binding PinExpandedGroups}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Profiles.ModOptionsCardLayout}" Description="{loc:Loc Settings.Profiles.ModOptionsCardLayoutHelp}">
+            <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="ModOptionsCardLayoutToggle" IsChecked="{Binding ModOptionsCardLayout}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Profiles.LockLoaders}" Description="{loc:Loc Settings.Profiles.LockLoadersHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="LockLoadersToggle" IsChecked="{Binding LockLoaders}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>

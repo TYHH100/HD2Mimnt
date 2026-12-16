@@ -19,6 +19,12 @@ public abstract partial class ProfileModImageHolderViewModel : ObservableObject,
     /// </summary>
     internal const int CardImageDecodeWidth = 128;
 
+    /// <summary>卡片网格模式下封面显示更大，按 256 像素宽解码保证清晰度；默认列表仍用 128。</summary>
+    internal const int CardGridImageDecodeWidth = 256;
+
+    /// <summary>解码宽度在弹窗打开时确定，之后不再变化，避免已加载的共享位图失效。</summary>
+    internal int ImageDecodeWidth { get; set; } = CardImageDecodeWidth;
+
     private bool _disposed;
 
     public bool IsDisposed => _disposed;
@@ -34,7 +40,7 @@ public abstract partial class ProfileModImageHolderViewModel : ObservableObject,
         try
         {
             // 同一路径或内容哈希相同的副本复用同一张解码位图，避免反复解码同一张图。
-            bitmap = await ModImageCache.DecodeSharedAsync(ImagePath, CardImageDecodeWidth, cancellationToken);
+            bitmap = await ModImageCache.DecodeSharedAsync(ImagePath, ImageDecodeWidth, cancellationToken);
         }
         catch (OperationCanceledException)
         {

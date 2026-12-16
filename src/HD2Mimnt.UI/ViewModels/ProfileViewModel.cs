@@ -587,6 +587,17 @@ public partial class ProfileViewModel : ObservableObject
             else Dispatcher.UIThread.Post(Reload);
             return;
         }
+        if (e.Key == SettingKeys.ProfilesModOptionsCardLayout)
+        {
+            var useCardLayout = e.NewValue is bool enabled && enabled;
+            void ApplyModOptionsLayout()
+            {
+                if (ModOptionsDialog != null) ModOptionsDialog.UseCardLayout = useCardLayout;
+            }
+            if (Avalonia.Application.Current == null || Dispatcher.UIThread.CheckAccess()) ApplyModOptionsLayout();
+            else Dispatcher.UIThread.Post(ApplyModOptionsLayout);
+            return;
+        }
         if (e.Key != SettingKeys.DefaultDeploymentOrder) return;
         void Apply()
         {
@@ -2047,7 +2058,8 @@ public partial class ProfileViewModel : ObservableObject
 
         // 重新打开前先释放上一个弹窗解码的位图，避免连续开关累积原生内存。
         ReleaseModOptionsDialog();
-        ModOptionsDialog = new ProfileModOptionsDialogViewModel(this, profileMod, _optionTranslation);
+        ModOptionsDialog = new ProfileModOptionsDialogViewModel(this, profileMod, _optionTranslation,
+            _settingsService.GetSetting(SettingKeys.ProfilesModOptionsCardLayout, false));
         IsModOptionsDialogOpen = true;
         _ = ModOptionsDialog.LoadImagesAsync();
         _ = ModOptionsDialog.LoadCachedTranslationsAsync();

@@ -26,7 +26,7 @@ internal static partial class CliHandlers
             ["ProfilesAutoSwitchOnSelect"] = "bool", ["ProfilesAutoCheckConflicts"] = "bool",
             ["ProfilesLockLoaders"] = "bool", ["ProfilesFreeLoaderOrder"] = "bool",
             ["ProfilesAutoAddImportedMods"] = "bool", ["ProfilesChooseGroupWhenAdding"] = "bool",
-            ["ProfilesPinExpandedGroups"] = "bool",
+            ["ProfilesPinExpandedGroups"] = "bool", ["ProfilesModOptionsCardLayout"] = "bool",
             ["DefaultDeploymentMethod"] = "enum:Copy,Symlink,Hardlink", ["DefaultDeploymentOrder"] = "enum:TopToBottom,BottomToTop",
             ["DeploymentCheckBeforeDeploy"] = "bool", ["DeploymentAutoBackup"] = "bool",
             ["DeploymentOverwriteConflicts"] = "bool", ["DeploymentDeleteUnmanagedPatches"] = "bool",
@@ -54,7 +54,8 @@ internal static partial class CliHandlers
             "Language", "Theme", "ListDensity", "BackgroundImagePath", "BackgroundImageOpacity", "BackgroundBlur",
             "CardOpacity", "GlassIntensity", "GlassBlur", "GlassLiveBackdrop", "EnableAnimations",
             "FontSource", "FontFamilyName", "FontFilePath", "WindowWidth", "WindowHeight", "WindowMaximized",
-            "ShowModThumbnails", "ShowGpuUsage", "ModNoticeStyle", "ModNoticeDismiss", "VirtualizationThreshold"
+            "ShowModThumbnails", "ShowGpuUsage", "ModNoticeStyle", "ModNoticeDismiss", "VirtualizationThreshold",
+            "ProfilesModOptionsCardLayout"
         };
 
         public static async Task<CliCommandResponse> ListAllAsync(CliCommandContext context, CancellationToken ct)

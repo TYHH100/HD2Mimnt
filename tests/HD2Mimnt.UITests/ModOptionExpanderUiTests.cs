@@ -807,4 +807,114 @@ public sealed partial class FluentAvaloniaUiTests
             vm.CloseModOptions();
         }
     }
+
+    [AvaloniaFact]
+    public async Task ModOptionsCardLayout_ShouldRenderAdaptiveCardsAndSelectOnClick()
+    {
+        await using var scope = await UiScope.CreateAsync(seedMods: true);
+        var settings = scope.Services.GetRequiredService<SettingsService>();
+        await settings.SetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, true);
+        var repository = scope.Services.GetRequiredService<IModRepository>();
+        var mod = (await repository.GetAllAsync()).First();
+        var imageDir = Path.Combine(mod.Path, "images");
+        Directory.CreateDirectory(imageDir);
+        var imagePath = Path.Combine(imageDir, "variant.png");
+        using (var image = new System.Drawing.Bitmap(512, 512))
+        {
+            using var graphics = System.Drawing.Graphics.FromImage(image);
+            graphics.Clear(System.Drawing.Color.SteelBlue);
+            image.Save(imagePath, System.Drawing.Imaging.ImageFormat.Png);
+        }
+        mod.Manifest = new ModManifest
+        {
+            Name = mod.Name,
+            ManifestVersion = ManifestVersion.V1,
+            Options = new List<ModOption>
+            {
+                new()
+                {
+                    Name = "材质球",
+                    SubOptions = new List<ModSubOption>
+                    {
+                        new() { Name = "白黑", Image = "images/variant.png" },
+                        new() { Name = "白粉", Image = "images/variant.png" },
+                        new() { Name = "白紫", Image = "images/variant.png" },
+                        new() { Name = "白蓝", Image = "images/variant.png" }
+                    }
+                }
+            }
+        };
+        await repository.UpdateAsync(mod);
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync();
+        var vm = main.ProfileViewModel;
+        vm.OpenModOptionsCommand.Execute(vm.ProfileMods.Single(item => item.ModId == mod.Id));
+        var dialog = vm.ModOptionsDialog!;
+        Assert.True(dialog.UseCardLayout);
+        Assert.False(dialog.UseListLayout);
+        var window = new MainWindow { DataContext = main, Width = 1000, Height = 760 };
+        try
+        {
+            window.Show();
+            main.NotificationPanelViewModel.DismissAllToasts();
+            void Layout()
+            {
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                using var frame = window.CaptureRenderedFrame();
+            }
+            Layout();
+            var surface = window.GetVisualDescendants().OfType<ProfileView>().Single()
+                .FindControl<Border>("ModOptionsDialogSurface")!;
+            var card = Assert.Single(dialog.OptionCards);
+            var expander = surface.GetVisualDescendants().OfType<Expander>()
+                .Single(item => ReferenceEquals(item.DataContext, card));
+            expander.IsExpanded = true;
+            Layout();
+
+            // 卡片网格可见、纵向列表隐藏；列数随弹窗宽度自适应（680 宽弹窗内容约 648 → 3 列）。
+            var grid = surface.GetVisualDescendants().OfType<UniformGrid>()
+                .Single(item => item.Classes.Contains("sub-option-grid") && item.IsEffectivelyVisible);
+            Assert.Equal(3, grid.Columns);
+            var cardBorders = grid.GetVisualDescendants().OfType<Border>()
+                .Where(item => item.Classes.Contains("sub-option-card")).ToArray();
+            Assert.Equal(card.SubOptions.Count, cardBorders.Length);
+            Assert.DoesNotContain(surface.GetVisualDescendants().OfType<ListBoxItem>(),
+                item => item.IsEffectivelyVisible && item.Classes.Contains("option-choice-item"));
+
+            // 点击卡片标题区域选中该子选项，不触发图片预览。
+            var second = card.SubOptions[1];
+            var secondBorder = cardBorders.Single(item => ReferenceEquals(item.DataContext, second));
+            var title = secondBorder.GetVisualDescendants().OfType<TextBlock>()
+                .First(item => item.Text == second.DisplayName);
+            var point = title.TranslatePoint(new Point(title.Bounds.Width / 2, title.Bounds.Height / 2), window)!.Value;
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+            Layout();
+            Assert.True(second.IsSelected);
+            Assert.False(card.SubOptions[0].IsSelected);
+            Assert.True(secondBorder.Classes.Contains("selected"));
+            Assert.False(main.ImagePreview.IsOpen);
+
+            // 设置保存后立即切换显示方式，无需重新打开弹窗。
+            await settings.SetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, false);
+            Layout();
+            Assert.False(dialog.UseCardLayout);
+            Assert.True(dialog.UseListLayout);
+            Assert.DoesNotContain(surface.GetVisualDescendants().OfType<UniformGrid>(),
+                item => item.Classes.Contains("sub-option-grid") && item.IsEffectivelyVisible);
+
+            // 卡片网格封面更大，图片按 256 像素宽解码。
+            await dialog.LoadImagesAsync();
+            Assert.NotNull(second.Image);
+            Assert.Equal(256, second.Image!.PixelSize.Width);
+        }
+        finally
+        {
+            main.ImagePreview.Close();
+            vm.CloseModOptions();
+            window.DataContext = null;
+            window.Close();
+        }
+    }
 }

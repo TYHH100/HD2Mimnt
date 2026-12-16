@@ -50,6 +50,14 @@ public partial class ProfileModOptionsDialogViewModel : ObservableObject, IModOp
     [ObservableProperty]
     private ProfileModOptionGroupViewModel? _activeGroup;
 
+    /// <summary>子选项显示方式：设置开启时改用多列卡片网格，默认保持纵向列表。</summary>
+    [ObservableProperty]
+    private bool _useCardLayout;
+
+    public bool UseListLayout => !UseCardLayout;
+
+    partial void OnUseCardLayoutChanged(bool value) => OnPropertyChanged(nameof(UseListLayout));
+
     [ObservableProperty]
     private bool _isTranslating;
 
@@ -83,11 +91,13 @@ public partial class ProfileModOptionsDialogViewModel : ObservableObject, IModOp
     public ProfileModOptionsDialogViewModel(
         ProfileViewModel owner,
         ProfileModViewModel targetMod,
-        OptionTranslationService? translation = null)
+        OptionTranslationService? translation = null,
+        bool useCardLayout = false)
     {
         _owner = owner;
         TargetMod = targetMod;
         _translation = translation;
+        UseCardLayout = useCardLayout;
 
         var manifest = targetMod.ManifestRef;
         var state = targetMod.StoredOptions;
@@ -184,6 +194,23 @@ public partial class ProfileModOptionsDialogViewModel : ObservableObject, IModOp
             IsLegacyMode = false;
             OptionCards = Array.Empty<ProfileModOptionCardViewModel>();
             LegacyChoices = Array.Empty<ProfileModLegacyChoiceViewModel>();
+        }
+
+        // 卡片网格的封面比列表缩略图大，解码宽度在加载图片前一次性确定。
+        if (UseCardLayout) ApplyImageDecodeWidth(ProfileModImageHolderViewModel.CardGridImageDecodeWidth);
+    }
+
+    private void ApplyImageDecodeWidth(int decodeWidth)
+    {
+        foreach (var group in GroupCards) group.ImageDecodeWidth = decodeWidth;
+        foreach (var card in OptionCards)
+        {
+            card.ImageDecodeWidth = decodeWidth;
+            foreach (var sub in card.SubOptions)
+            {
+                sub.ImageDecodeWidth = decodeWidth;
+                foreach (var nested in sub.SubOptions) nested.ImageDecodeWidth = decodeWidth;
+            }
         }
     }
 

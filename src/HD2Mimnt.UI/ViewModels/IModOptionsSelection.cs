@@ -9,6 +9,12 @@ namespace HD2Mimnt.UI.ViewModels;
 public interface IModOptionsSelection
 {
     bool IsLegacyMode { get; }
+
+    /// <summary>子选项是否使用多列卡片网格（类似浏览模组页）；关闭时保持纵向列表。</summary>
+    bool UseCardLayout { get; }
+
+    /// <summary>与 <see cref="UseCardLayout"/> 互斥的列表显示标记，供 XAML 直接绑定可见性。</summary>
+    bool UseListLayout { get; }
     IReadOnlyList<ProfileModOptionCardViewModel> OptionCards { get; }
     IReadOnlyList<ProfileModLegacyChoiceViewModel> LegacyChoices { get; }
     ICommand ToggleOptionCommand { get; }

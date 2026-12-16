@@ -338,6 +338,8 @@ public static class SettingKeys
     public const string ProfilesAutoAddImportedMods = "Profiles.AutoAddImportedMods";
     public const string ProfilesChooseGroupWhenAdding = "Profiles.ChooseGroupWhenAdding";
     public const string ProfilesPinExpandedGroups = "Profiles.PinExpandedGroups";
+    /// <summary>模组选项弹窗的子选项改用多列卡片网格（类似浏览模组页）；默认关闭保持纵向列表。</summary>
+    public const string ProfilesModOptionsCardLayout = "Profiles.ModOptionsCardLayout";
 
     // 部署相关
     public const string DefaultDeploymentMethod = "Deployment.DefaultMethod";

@@ -18,6 +18,9 @@ public sealed class ModCreationPreviewViewModel : IModOptionsSelection, IDisposa
     public string Description { get; }
     public Bitmap? Cover { get; private set; }
     public bool IsLegacyMode { get; }
+    /// <summary>与模组选项弹窗共用“卡片网格”设置，预览和导出截图都会跟随；设置变化时由创建页重建实例。</summary>
+    public bool UseCardLayout { get; set; }
+    public bool UseListLayout => !UseCardLayout;
     public IReadOnlyList<ProfileModOptionCardViewModel> OptionCards { get; }
     public IReadOnlyList<ProfileModLegacyChoiceViewModel> LegacyChoices { get; }
     public ICommand ToggleOptionCommand { get; }
@@ -34,9 +37,10 @@ public sealed class ModCreationPreviewViewModel : IModOptionsSelection, IDisposa
     public ICommand ToggleGroupCommand { get; }
     public ICommand ReturnCommand { get; }
 
-    public ModCreationPreviewViewModel(ModManifest manifest, ImagePreviewService? imagePreview)
+    public ModCreationPreviewViewModel(ModManifest manifest, ImagePreviewService? imagePreview, bool useCardLayout = false)
     {
         _imagePreview = imagePreview;
+        UseCardLayout = useCardLayout;
         Name = manifest.Name; Author = manifest.Author; Description = manifest.Description;
         IsLegacyMode = manifest.ManifestVersion == ManifestVersion.Legacy;
         ToggleOptionCommand = new RelayCommand<ProfileModOptionCardViewModel>(card => { if (card != null) card.IsEnabled = !card.IsEnabled; });
@@ -105,8 +109,11 @@ public sealed class ModCreationPreviewViewModel : IModOptionsSelection, IDisposa
             }
 
             Bitmap bitmap;
-            // 创建预览卡片同样只显示 40～64 像素，按 128 像素宽解码，避免大预览图整张进内存。
-            try { bitmap = await Task.Run(() => { using var stream = new MemoryStream(bytes); return Bitmap.DecodeToWidth(stream, ProfileModImageHolderViewModel.CardImageDecodeWidth); }, token); }
+            // 创建预览卡片默认按 128 像素宽解码；卡片网格封面更大时与选项弹窗一致按 256 解码。
+            var decodeWidth = UseCardLayout
+                ? ProfileModImageHolderViewModel.CardGridImageDecodeWidth
+                : ProfileModImageHolderViewModel.CardImageDecodeWidth;
+            try { bitmap = await Task.Run(() => { using var stream = new MemoryStream(bytes); return Bitmap.DecodeToWidth(stream, decodeWidth); }, token); }
             catch (Exception error) when (error is not OperationCanceledException) { byPath[path] = null; continue; }
             byPath[path] = bitmap;
             byHash[hash] = bitmap;
