@@ -6,6 +6,18 @@
              xmlns:controls="using:HD2Mimnt.UI.Controls"
              xmlns:avConverters="using:Avalonia.Data.Converters"
              x:Class="HD2Mimnt.UI.Views.BrowseModsView" x:DataType="vm:BrowseModsViewModel">
+  <UserControl.Styles>
+    <Style Selector="ListBox#BrowseModList ListBoxItem">
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Margin" Value="5"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
+    </Style>
+    <Style Selector="ListBox#BrowseModList ListBoxItem:selected Border.browse-mod-card">
+      <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+  </UserControl.Styles>
   <Grid Margin="24,16,24,20" RowDefinitions="Auto,Auto,*" RowSpacing="12">
     <Border Classes="card" Padding="16,12">
       <Grid RowDefinitions="Auto,Auto,Auto" RowSpacing="10">
@@ -63,25 +75,75 @@
     </StackPanel>
     <Grid Grid.Row="2" ColumnDefinitions="*,360" ColumnSpacing="12">
       <Grid>
-        <ListBox x:Name="BrowseModList" ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}">
+        <ListBox x:Name="BrowseModList" ItemsSource="{Binding Mods}" SelectedItem="{Binding SelectedMod}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+          <ListBox.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="2" VerticalAlignment="Top" Loaded="BrowseCardsPanel_Loaded"/>
+            </ItemsPanelTemplate>
+          </ListBox.ItemsPanel>
           <ListBox.ItemTemplate>
             <DataTemplate x:DataType="vm:BrowseModCardViewModel">
-              <Border Classes="card" Padding="12" Margin="0,4">
-                <Grid ColumnDefinitions="88,*" ColumnSpacing="12">
-                  <Border Width="88" Height="68" CornerRadius="6" Background="{DynamicResource Surface3Brush}" ClipToBounds="True"
-                          Tapped="Cover_Tapped" Cursor="Hand" ToolTip.Tip="{loc:Loc Browse.PreviewCover}">
+              <Border Classes="card browse-mod-card" ClipToBounds="True">
+                <Grid RowDefinitions="Auto,*,Auto">
+                  <Border x:Name="BrowseCardCover" Height="152" Background="{DynamicResource Surface3Brush}"
+                          BorderThickness="0,0,0,1" BorderBrush="{DynamicResource BorderBrush}"
+                          ClipToBounds="True" Tapped="Cover_Tapped" Cursor="Hand"
+                          ToolTip.Tip="{loc:Loc Browse.PreviewCover}">
                     <Panel>
-                      <controls:UtilityIcon Kind="Package" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center"
+                      <controls:UtilityIcon Kind="Package" Width="28" Height="28" Opacity="0.45"
+                                            HorizontalAlignment="Center" VerticalAlignment="Center"
                                             IsVisible="{Binding Image, Converter={x:Static avConverters:ObjectConverters.IsNull}}"/>
                       <Image Source="{Binding Image}" Stretch="UniformToFill"/>
                     </Panel>
                   </Border>
-                  <StackPanel Grid.Column="1" Spacing="4">
-                    <TextBlock Text="{Binding Info.Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Info.Name}"/>
-                    <TextBlock Text="{Binding Info.Author}" Classes="caption-text" TextTrimming="CharacterEllipsis"/>
-                    <Button Command="{Binding $parent[UserControl].((vm:BrowseModsViewModel)DataContext).OpenDetailsCommand}"
-                            CommandParameter="{Binding}" Content="{loc:Loc Browse.Details}" HorizontalAlignment="Left"/>
-                  </StackPanel>
+                  <Grid Grid.Row="1" RowDefinitions="*,Auto" Margin="14,12" RowSpacing="10">
+                    <StackPanel Spacing="6">
+                      <TextBlock Text="{Binding Info.Name}" FontSize="15" FontWeight="SemiBold"
+                                 TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding Info.Name}"/>
+                      <TextBlock Text="{Binding SummaryText}" IsVisible="{Binding HasSummary}"
+                                 Classes="secondary-text" FontSize="12" TextWrapping="Wrap"
+                                 MaxLines="2" TextTrimming="CharacterEllipsis"
+                                 ToolTip.Tip="{Binding SummaryText}"/>
+                    </StackPanel>
+                    <Button Grid.Row="1"
+                            Command="{Binding $parent[UserControl].((vm:BrowseModsViewModel)DataContext).OpenDetailsCommand}"
+                            CommandParameter="{Binding}" Content="{loc:Loc Browse.Details}"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"/>
+                  </Grid>
+                  <Border Grid.Row="2" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource BorderBrush}"
+                          Padding="14,10">
+                    <StackPanel Spacing="6">
+                      <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                        <Grid Grid.Column="0" ColumnDefinitions="Auto,*" ColumnSpacing="6" VerticalAlignment="Center">
+                          <controls:UtilityIcon Grid.Column="0" Kind="User" Width="13" Height="13"
+                                                Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="1" Text="{Binding AuthorDisplay}" FontSize="12" FontWeight="SemiBold"
+                                     Foreground="{DynamicResource TextSecondaryBrush}"
+                                     TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                     ToolTip.Tip="{Binding AuthorDisplay}"/>
+                        </Grid>
+                        <Border Grid.Column="1" Classes="chip" IsVisible="{Binding HasVersion}" VerticalAlignment="Center">
+                          <TextBlock Text="{Binding VersionDisplay}" FontSize="11" Classes="muted"/>
+                        </Border>
+                      </Grid>
+                      <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasStats}">
+                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasDownloadCount}"
+                                    ToolTip.Tip="{loc:Loc Browse.DownloadsTip}">
+                          <controls:UtilityIcon Kind="Download" Width="12" Height="12"
+                                                Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding DownloadCountText}" Classes="caption-text" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding HasUpdatedAt}"
+                                    ToolTip.Tip="{loc:Loc Browse.UpdatedAtTip}">
+                          <controls:UtilityIcon Kind="Clock" Width="12" Height="12"
+                                                Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                          <TextBlock Text="{Binding UpdatedAtText}" Classes="caption-text" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </StackPanel>
+                    </StackPanel>
+                  </Border>
                 </Grid>
               </Border>
             </DataTemplate>

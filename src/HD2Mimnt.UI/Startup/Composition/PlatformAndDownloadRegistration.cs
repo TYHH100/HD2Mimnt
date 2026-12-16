@@ -111,9 +111,25 @@ internal static class PlatformAndDownloadRegistration
         services.AddSingleton<ModLinkService>();
         services.AddSingleton<ModOnlineService>();
         services.AddSingleton(_ => new BrowserDownloadHandoffService(HD2Mimnt.Infrastructure.BrowserDownloadsDirectory.GetPath()));
-        services.AddKeyedSingleton<System.Net.Http.HttpClient>("browse-images", (_, _) => new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) });
+        services.AddKeyedSingleton<System.Net.Http.HttpClient>("browse-images", (_, _) =>
+        {
+            var handler = new System.Net.Http.SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(10),
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                MaxConnectionsPerServer = 8
+            };
+            var client = new System.Net.Http.HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("HD2Mimnt-ModManager");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Application-Name", "HD2Mimnt");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Application-Version", typeof(App).Assembly.GetName().Version!.ToString(3));
+            return client;
+        });
+        var browseImageCachePath = Path.Combine(imageCachePath, "browse");
         services.AddSingleton(sp => new ModBrowseService(sp.GetRequiredService<IPlatformRegistry>(),
-            sp.GetRequiredService<DownloadManagerService>(), sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("browse-images"), storageLocations.TempPath));
+            sp.GetRequiredService<DownloadManagerService>(), sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("browse-images"),
+            storageLocations.TempPath, browseImageCachePath));
         services.AddTransient<BrowseModsViewModel>();
         services.AddSingleton<ModCreationService>();
         services.AddTransient<ModCreationViewModel>();

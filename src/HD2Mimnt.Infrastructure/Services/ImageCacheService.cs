@@ -92,11 +92,23 @@ public class ImageCacheService : IImageCacheService
         {
             if (Directory.Exists(_diskCachePath))
             {
-                foreach (var file in Directory.GetFiles(_diskCachePath))
+                // 浏览页预览图等按业务分的子目录也在图片缓存根下，一并清理。
+                foreach (var file in Directory.EnumerateFiles(_diskCachePath, "*", SearchOption.AllDirectories))
                 {
                     try
                     {
                         File.Delete(file);
+                    }
+                    catch
+                    {
+                        // 忽略删除失败
+                    }
+                }
+                foreach (var directory in Directory.EnumerateDirectories(_diskCachePath))
+                {
+                    try
+                    {
+                        Directory.Delete(directory, recursive: true);
                     }
                     catch
                     {
@@ -124,7 +136,7 @@ public class ImageCacheService : IImageCacheService
 
         if (Directory.Exists(_diskCachePath))
         {
-            var files = Directory.GetFiles(_diskCachePath);
+            var files = Directory.GetFiles(_diskCachePath, "*", SearchOption.AllDirectories);
             diskCacheCount = files.Length;
             diskCacheSize = files.Sum(f => new FileInfo(f).Length);
         }

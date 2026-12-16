@@ -13,6 +13,7 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using FluentAvalonia.UI.Controls;
 using HD2Mimnt.Application.Services;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.UI;
 using HD2Mimnt.UI.Localization;
@@ -168,6 +169,13 @@ public sealed partial class FluentAvaloniaUiTests
                     Assert.InRange(edge.Y, 0, window.Bounds.Height);
                 }
                 Assert.True(view.FindControl<ListBox>("BrowseModList")!.Bounds.Width > 250);
+                var cards = view.GetVisualDescendants().OfType<Border>().Where(b => b.Classes.Contains("browse-mod-card")).ToList();
+                Assert.Equal(2, cards.Count);
+                var firstPos = cards[0].TranslatePoint(default, view)!.Value;
+                var secondPos = cards[1].TranslatePoint(default, view)!.Value;
+                Assert.InRange(Math.Abs(firstPos.Y - secondPos.Y), 0, 1);
+                Assert.True(secondPos.X >= firstPos.X + cards[0].Bounds.Width);
+                Assert.Equal(cards[0].Bounds.Height, cards[1].Bounds.Height, 1);
                 Capture(window, theme.ToString(), $"browse-mods-{size.Width}");
             }
             vm.SelectedFeed = vm.Feeds[1];
@@ -329,6 +337,37 @@ public sealed partial class FluentAvaloniaUiTests
     }
 
     [AvaloniaFact]
+    public async Task BrowsePreviews_ShouldFetchConcurrentlyAndReuseCacheOnRefresh()
+    {
+        using var sample = new MemoryStream();
+        using (var bitmap = new RenderTargetBitmap(new PixelSize(64, 64))) bitmap.Save(sample);
+        using var handler = new PreviewConcurrencyHandler(sample.ToArray());
+        await using var scope = await UiScope.CreateAsync(nexusHandler: handler);
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        await main.InitializeAsync();
+        var vm = scope.Services.GetRequiredService<BrowseModsViewModel>();
+        try
+        {
+            await vm.EnsureLoadedAsync();
+            for (var attempt = 0; attempt < 300 && (vm.Mods.Count != 4 || vm.Mods.Any(mod => mod.Image == null)); attempt++)
+                await Task.Delay(10);
+            Assert.Equal(4, vm.Mods.Count);
+            Assert.All(vm.Mods, mod => Assert.NotNull(mod.Image));
+            Assert.True(handler.MaxConcurrent >= 2, $"并发预览数应大于 1，实际最大 {handler.MaxConcurrent}。");
+            Assert.Equal(4, handler.ImageRequests);
+
+            // 再次刷新同一列表时命中缓存，不应重新从网络拉取图片。
+            await vm.RefreshCommand.ExecuteAsync(null);
+            for (var attempt = 0; attempt < 300 && (vm.Mods.Count != 4 || vm.Mods.Any(mod => mod.Image == null)); attempt++)
+                await Task.Delay(10);
+            Assert.Equal(4, vm.Mods.Count);
+            Assert.All(vm.Mods, mod => Assert.NotNull(mod.Image));
+            Assert.Equal(4, handler.ImageRequests);
+        }
+        finally { await vm.CloseAsync(); }
+    }
+
+    [AvaloniaFact]
     public async Task BrowseCover_ShouldPreviewSourceResolutionAndHandleFailureCancellationAndLeaving()
     {
         using var png = new MemoryStream();
@@ -347,9 +386,9 @@ public sealed partial class FluentAvaloniaUiTests
         {
             window.Show();
             await main.NavigateToBrowseCommand.ExecuteAsync(null);
-            // 等待缩略图，确认点击后不拿 240px 缩略图充当源图。
+            // 等待缩略图，确认点击后不拿 480px 缩略图充当源图。
             for (var attempt = 0; attempt < 100 && vm.Mods[0].Image == null; attempt++) await Task.Delay(10);
-            Assert.Equal(240, vm.Mods[0].Image!.PixelSize.Width);
+            Assert.Equal(480, vm.Mods[0].Image!.PixelSize.Width);
             var view = window.GetVisualDescendants().OfType<BrowseModsView>().Single();
             void Click(Control control)
             {
@@ -357,12 +396,13 @@ public sealed partial class FluentAvaloniaUiTests
                 using (var frame = window.CaptureRenderedFrame()) { }
                 var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
                 var hit = window.InputHitTest(point);
+                var hitChain = hit is Visual visual ? string.Join(",", visual.GetVisualAncestors().Select(item => item.GetType().Name + ":" + (item as Control)?.Name)) : "";
                 Assert.True(ReferenceEquals(hit, control) || (hit as Visual)?.GetVisualAncestors().Contains(control) == true,
-                    $"Click {control.Name} at {point} hit {hit}; visible={control.IsEffectivelyVisible}, bounds={control.Bounds}");
+                    $"Click {control.Name} at {point} hit {hit}; ancestors={hitChain}; visible={control.IsEffectivelyVisible}, bounds={control.Bounds}");
                 window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
             }
             var cover = view.GetVisualDescendants().OfType<Border>().Single(border =>
-                border.Width == 88 && border.Height == 68 && ReferenceEquals(border.DataContext, vm.Mods[0]));
+                border.Name == "BrowseCardCover" && ReferenceEquals(border.DataContext, vm.Mods[0]));
             Click(cover);
             await vm.PreviewCoverCommand.ExecutionTask!;
             Assert.True(preview.IsOpen);
@@ -376,6 +416,9 @@ public sealed partial class FluentAvaloniaUiTests
                 Assert.True(window.GetVisualDescendants().OfType<HD2Mimnt.UI.Controls.ImagePreviewOverlay>().Single().IsEffectivelyVisible);
                 Capture(window, theme.ToString(), "browse-cover-preview");
             }
+            // 预览尺寸循环会把窗口停在 960x600；恢复初始尺寸，确保详情面板底部按钮可见可点。
+            window.Width = 1100; window.Height = 760;
+            Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             Assert.False(preview.IsOpen);
             Assert.Null(preview.Image);
@@ -387,11 +430,14 @@ public sealed partial class FluentAvaloniaUiTests
             Click(view.FindControl<Button>("BrowseImagesWebsiteButton")!);
             Assert.Equal("https://www.nexusmods.com/helldivers2/mods/123?tab=images", scope.WebsiteLauncher.Urls.Last());
             handler.Cover = null;
-            await vm.PreviewCoverCommand.ExecuteAsync(vm.Details);
+            // 已加载过的封面命中缓存，验证失败/取消分支时使用新的 URL，避免直接复用缓存结果。
+            var missing = new PlatformModInfo { Id = vm.Details!.Id, Name = vm.Details.Name, ThumbnailUrl = "https://browse-images.test/missing.png" };
+            await vm.PreviewCoverCommand.ExecuteAsync(missing);
             Assert.False(preview.IsOpen);
             Assert.NotEmpty(vm.Message);
             handler.DelayCover = true;
-            var loading = vm.PreviewCoverCommand.ExecuteAsync(vm.Details);
+            var delayed = new PlatformModInfo { Id = vm.Details.Id, Name = vm.Details.Name, ThumbnailUrl = "https://browse-images.test/delayed.png" };
+            var loading = vm.PreviewCoverCommand.ExecuteAsync(delayed);
             Assert.True(vm.IsLoadingImage);
             window.KeyPress(Key.Escape, RawInputModifiers.None, PhysicalKey.Escape, null);
             await loading;
@@ -598,6 +644,45 @@ public sealed partial class FluentAvaloniaUiTests
     {
         for (var attempt = 0; attempt < 200 && vm.IsBusy && !vm.IsWaitingForWebsite; attempt++) await Task.Delay(10);
         Assert.True(vm.IsWaitingForWebsite, vm.Message);
+    }
+
+    private sealed class PreviewConcurrencyHandler(byte[] image) : HttpMessageHandler
+    {
+        private int _current;
+        private int _maxConcurrent;
+        private int _imageRequests;
+        public int MaxConcurrent => Volatile.Read(ref _maxConcurrent);
+        public int ImageRequests => Volatile.Read(ref _imageRequests);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri!.Host == "preview-concurrency.test")
+            {
+                Interlocked.Increment(ref _imageRequests);
+                var current = Interlocked.Increment(ref _current);
+                int seen;
+                while (current > (seen = Volatile.Read(ref _maxConcurrent)))
+                    Interlocked.CompareExchange(ref _maxConcurrent, current, seen);
+                try
+                {
+                    await Task.Delay(200, cancellationToken);
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(image) };
+                }
+                finally { Interlocked.Decrement(ref _current); }
+            }
+            var path = request.RequestUri.AbsolutePath;
+            if (path == "/v3/games/helldivers2/trending-mods")
+            {
+                var mods = string.Join(",", Enumerable.Range(1, 4).Select(index =>
+                    $$"""{"name":"Preview {{index}}","author":"Builder","summary":"并发预览","picture_url":"https://preview-concurrency.test/img{{index}}.png","mod_page_url":"https://www.nexusmods.com/helldivers2/mods/{{index}}"}"""));
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = new StringContent($"{{\"data\":{{\"mods\":[{mods}]}}}}", Encoding.UTF8, "application/json") };
+            }
+            if (path == "/v1/users/validate.json")
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                    { Content = new StringContent("""{"user_id":1,"is_premium":false,"is_supporter":false}""", Encoding.UTF8, "application/json") };
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
     }
 
     private sealed class BrowseContractHandler : HttpMessageHandler

@@ -57,7 +57,7 @@
   <Style Selector="TextBlock.caption-text, TextBlock.page-subtitle">
     <Setter Property="FontSize" Value="{DynamicResource CaptionFontSize}"/><Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
   </Style>
-  <Style Selector="Border.card, Border.mod-card, Border.option-card, Border.sub-choice">
+  <Style Selector="Border.card, Border.mod-card, Border.browse-mod-card, Border.option-card, Border.sub-choice">
     <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/><Setter Property="BorderThickness" Value="{DynamicResource CardBorderThickness}"/>
     <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/><Setter Property="Padding" Value="16"/>
@@ -65,9 +65,10 @@
   </Style>
   <Style Selector="Border.mod-card"><Setter Property="Margin" Value="0,4"/><Setter Property="Padding" Value="14,10"/></Style>
   <Style Selector="Border.mod-card.compact"><Setter Property="Padding" Value="14,6"/></Style>
-  <Style Selector="Border.mod-card:pointerover, Border.sub-choice:pointerover"><Setter Property="Background" Value="{DynamicResource Surface3Brush}"/></Style>
+  <Style Selector="Border.browse-mod-card"><Setter Property="Padding" Value="0"/></Style>
+  <Style Selector="Border.mod-card:pointerover, Border.browse-mod-card:pointerover, Border.sub-choice:pointerover"><Setter Property="Background" Value="{DynamicResource Surface3Brush}"/></Style>
   <!-- 动效开关开启时：可交互卡片只让底色变化有过渡，不再上浮，避免密集列表里卡片抖动。 -->
-  <Style Selector="Grid.motion Border.mod-card, Grid.motion Border.option-card, Grid.motion Border.sub-choice">
+  <Style Selector="Grid.motion Border.mod-card, Grid.motion Border.browse-mod-card, Grid.motion Border.option-card, Grid.motion Border.sub-choice">
     <Setter Property="Transitions">
       <Transitions>
         <BrushTransition Property="Background" Duration="0:0:0.12" Easing="CubicEaseOut"/>

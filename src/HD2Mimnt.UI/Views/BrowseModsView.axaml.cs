@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Input;
 using Avalonia.Platform.Storage;
@@ -10,14 +11,32 @@ namespace HD2Mimnt.UI.Views;
 
 public partial class BrowseModsView : UserControl
 {
+    private UniformGrid? _cardsPanel;
+
     public BrowseModsView()
     {
         InitializeComponent();
+        BrowseModList.SizeChanged += (_, _) => UpdateCardColumns();
         DetachedFromVisualTree += (_, _) =>
         {
             if (DataContext is BrowseModsViewModel vm)
                 SafeAsync.FireAndForget(vm.LeavePageAsync(), "离开浏览页");
         };
+    }
+
+    private void BrowseCardsPanel_Loaded(object? sender, RoutedEventArgs e)
+    {
+        _cardsPanel = sender as UniformGrid;
+        UpdateCardColumns();
+    }
+
+    private void UpdateCardColumns()
+    {
+        if (_cardsPanel == null) return;
+        var width = BrowseModList.Bounds.Width;
+        if (width <= 0) return;
+        var columns = width >= 1320 ? 4 : width >= 920 ? 3 : width >= 440 ? 2 : 1;
+        if (_cardsPanel.Columns != columns) _cardsPanel.Columns = columns;
     }
 
     private async void Cover_Tapped(object? sender, TappedEventArgs e)

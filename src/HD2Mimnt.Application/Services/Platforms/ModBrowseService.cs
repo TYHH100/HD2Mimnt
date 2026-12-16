@@ -1,3 +1,4 @@
+using HD2Mimnt.Core;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Platforms;
@@ -8,8 +9,11 @@ public sealed record BrowsedModDetails(PlatformModInfo Mod, IReadOnlyList<Platfo
 
 /// <summary>浏览与首次下载共用已注册的平台和下载管理器，不依赖本地已安装模组。</summary>
 public sealed class ModBrowseService(IPlatformRegistry platforms, DownloadManagerService downloads, HttpClient? images = null,
-    string? tempDirectory = null)
+    string? tempDirectory = null, string? imageCacheDirectory = null)
 {
+    private readonly ModPreviewImageCache _previewCache = new(images,
+        imageCacheDirectory ?? Path.Combine(RuntimeDataPaths.GetDefaultApplicationDataPath(), "ImageCache", "browse"));
+
     public string PlatformId { get; private set; } = "nexusmods";
     public void SelectPlatform(string id)
     {
@@ -69,23 +73,8 @@ public sealed class ModBrowseService(IPlatformRegistry platforms, DownloadManage
             InstalledVersion: string.IsNullOrWhiteSpace(file.Version) ? null : file.Version,
             Author: string.IsNullOrWhiteSpace(mod.Author) ? null : mod.Author, AuthorUrl: mod.AuthorUrl);
 
-    public async Task<byte[]?> GetPreviewAsync(string url, CancellationToken token)
-    {
-        if (images == null || !Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != "https") return null;
-        using var response = await images.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, token);
-        response.EnsureSuccessStatusCode();
-        if (response.Content.Headers.ContentLength is > 4194304) return null;
-        await using var stream = await response.Content.ReadAsStreamAsync(token);
-        using var data = new MemoryStream();
-        var buffer = new byte[16384];
-        int read;
-        while ((read = await stream.ReadAsync(buffer, token)) > 0)
-        {
-            if (data.Length + read > 4194304) return null;
-            data.Write(buffer, 0, read);
-        }
-        return data.ToArray();
-    }
+    public Task<byte[]?> GetPreviewAsync(string url, CancellationToken token)
+        => _previewCache.GetAsync(url, token);
 
     public string GetWebsiteDownloadUrl(string modId, PlatformModFile file) => PlatformId == "ayakamods"
         ? GetModPageUrl(modId).TrimEnd('/') + "/download" : Protocol.GetWebsiteDownloadUrl(modId, file);

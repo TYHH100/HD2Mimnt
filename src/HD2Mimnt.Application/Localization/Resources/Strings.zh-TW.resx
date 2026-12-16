@@ -3168,6 +3168,12 @@
   <data name="Browse.Details" xml:space="preserve">
     <value>查看詳情</value>
   </data>
+  <data name="Browse.DownloadsTip" xml:space="preserve">
+    <value>下載次數</value>
+  </data>
+  <data name="Browse.UpdatedAtTip" xml:space="preserve">
+    <value>最近更新</value>
+  </data>
   <data name="Browse.NoResults" xml:space="preserve">
     <value>沒有符合的模組。</value>
   </data>

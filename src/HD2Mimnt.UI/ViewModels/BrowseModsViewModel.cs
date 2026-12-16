@@ -228,25 +228,61 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
         _previews = LoadPreviewsAsync(_loaded);
     });
 
+    private const int PreviewConcurrency = 4;
+
     private async Task LoadPreviewsAsync(IReadOnlyList<BrowseModCardViewModel> cards)
     {
         using var cts = new CancellationTokenSource();
         _previewOperation = cts;
         var token = cts.Token;
-        foreach (var card in cards)
+        using var gate = new SemaphoreSlim(PreviewConcurrency, PreviewConcurrency);
+        try
         {
-            try
-            {
-                var bytes = await service.GetPreviewAsync(card.Info.ThumbnailUrl, token);
-                if (bytes == null) continue;
-                token.ThrowIfCancellationRequested();
-                using var data = new MemoryStream(bytes);
-                card.Image = await Task.Run(() => Bitmap.DecodeToWidth(data, 240), token);
-            }
-            catch (OperationCanceledException) when (token.IsCancellationRequested) { break; }
-            catch (Exception) { /* 预览失败保留占位，不影响模组列表。 */ }
+            // 并发拉取并解码预览图（上限 PreviewConcurrency）；命中本地缓存时几乎立即返回。
+            await Task.WhenAll(cards.Select(card => LoadPreviewAsync(card, gate, token)));
         }
-        _previewOperation = null;
+        finally
+        {
+            _previewOperation = null;
+        }
+    }
+
+    private async Task LoadPreviewAsync(BrowseModCardViewModel card, SemaphoreSlim gate, CancellationToken token)
+    {
+        var entered = false;
+        try
+        {
+            await gate.WaitAsync(token);
+            entered = true;
+            var url = card.Info.ThumbnailUrl;
+            if (string.IsNullOrWhiteSpace(url)) return;
+            var bytes = await service.GetPreviewAsync(url, token);
+            if (bytes == null) return;
+            token.ThrowIfCancellationRequested();
+            var bitmap = await Task.Run(() =>
+            {
+                using var data = new MemoryStream(bytes);
+                return Bitmap.DecodeToWidth(data, 480);
+            }, token);
+            if (token.IsCancellationRequested)
+            {
+                bitmap.Dispose();
+                return;
+            }
+            void Apply()
+            {
+                if (token.IsCancellationRequested) bitmap.Dispose();
+                else card.Image = bitmap;
+            }
+            if (Dispatcher.UIThread.CheckAccess()) Apply();
+            else await Dispatcher.UIThread.InvokeAsync(Apply);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception) { /* 预览失败保留占位，不影响模组列表。 */ }
+        finally
+        {
+            if (entered) gate.Release();
+        }
     }
 
     [RelayCommand(CanExecute = nameof(CanStart))]
@@ -607,8 +643,54 @@ public partial class BrowseModsViewModel(ModBrowseService service, IWebsiteDownl
     private sealed class InlineProgress<T>(Action<T> report) : IProgress<T> { public void Report(T value) => report(value); }
 }
 
-public partial class BrowseModCardViewModel(PlatformModInfo info) : ObservableObject
+public partial class BrowseModCardViewModel : ObservableObject
 {
-    public PlatformModInfo Info { get; } = info;
+    public BrowseModCardViewModel(PlatformModInfo info)
+    {
+        Info = info;
+        SummaryText = NormalizeSummary(info.Description);
+        AuthorDisplay = string.IsNullOrWhiteSpace(info.Author) ? "—" : info.Author.Trim();
+        VersionDisplay = FormatVersion(info.Version);
+        HasDownloadCount = info.DownloadCount > 0;
+        DownloadCountText = FormatCount(info.DownloadCount);
+        HasUpdatedAt = info.UpdatedAt.HasValue;
+        UpdatedAtText = info.UpdatedAt is { } updated
+            ? updated.ToLocalTime().ToString("yyyy-MM-dd HH:mm", System.Globalization.CultureInfo.InvariantCulture)
+            : "";
+    }
+
+    public PlatformModInfo Info { get; }
     [ObservableProperty] private Bitmap? _image;
+
+    public string SummaryText { get; }
+    public bool HasSummary => SummaryText.Length > 0;
+    public string AuthorDisplay { get; }
+    public string VersionDisplay { get; }
+    public bool HasVersion => VersionDisplay.Length > 0;
+    public bool HasDownloadCount { get; }
+    public string DownloadCountText { get; }
+    public bool HasUpdatedAt { get; }
+    public string UpdatedAtText { get; }
+    public bool HasStats => HasDownloadCount || HasUpdatedAt;
+
+    private static string NormalizeSummary(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return "";
+        return string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    }
+
+    private static string FormatVersion(string? version)
+    {
+        if (string.IsNullOrWhiteSpace(version)) return "";
+        var trimmed = version.Trim();
+        return trimmed.StartsWith('v') || trimmed.StartsWith('V') ? trimmed : $"v{trimmed}";
+    }
+
+    private static string FormatCount(long count)
+    {
+        if (count <= 0) return "";
+        if (count >= 1_000_000) return $"{count / 1_000_000d:0.#}M";
+        if (count >= 1_000) return $"{count / 1_000d:0.#}K";
+        return count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    }
 }

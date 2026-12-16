@@ -105,9 +105,9 @@ Token endpoint 采用 form-urlencoded，校验官方公钥的 RS256 签名、签
 
 Rate Limiting 从最近一次认证 API 响应解析 `X-RL-Hourly-Limit/Remaining/Reset` 和 `X-RL-Daily-Limit/Remaining/Reset`，显示小时/每日剩余次数、上限、重置时间及最近更新时间。未提供或无效的字段显示“未获取”；不以文档默认值制造实时额度。额度只驻内存，更换认证/退出后清空，旧请求返回不能恢复上一账号额度。429 响应也先更新额度，展示 `Retry-After` 时间并继续遵守服务器退避。
 
-打开账号页不发 API 请求、不后台轮询。“刷新请求额度”由用户点击后调用 `/v1/users/validate.json`，该路径在 v1 官方文档列为不计小时额度的例外；服务端是否返回额度仍以实际响应为准。限额基于用户账户，退出或重新登录不会改变服务器按账户计算的额度，只是本机显示清空/更新；其他软件也可能消耗同一账户额度。官方 v1 说明为 24 小时 2500 次，超过后限制每小时 100 次，另有每秒 30 次的 nginx 限流；UI 展示服务器返回值而非硬编码这些规则。离开账号分类/设置页或关闭程序取消并等待正在进行的登录、额度刷新。
+打开账号页不发 API 请求、不后台轮询。“刷新请求额度”由用户点击后调用 `/v1/users/validate.json`，该路径在 v1 官方文档列为不计小时额度的例外；服务端是否返回额度仍以实际响应为准。限额基于用户账户，退出或重新登录不会改变服务器按账户计算的额度，只是本机显示清空/更新；其他软件也可能消耗同一账户额度。官方帮助中心 2026-06-03 更新说明为 24 小时 20,000 次，达到后限制每小时 500 次；v1 旧文档曾写 24 小时 2,500 次/每小时 100 次，另有每秒 30 次的 nginx 限流。UI 展示服务器返回值而非硬编码这些规则。离开账号分类/设置页或关闭程序取消并等待正在进行的登录、额度刷新。
 
-来源：[v1 Rate Limiting](https://app.swaggerhub.com/apis-docs/NexusMods/nexus-mods_public_api_params_in_form_data/1.0#rate-limiting)、[v1 原始契约](https://api.swaggerhub.com/apis/NexusMods/nexus-mods_public_api_params_in_form_data/1.0)、[Ayaka Mods](https://ayakamods.com)。
+来源：[v1 Rate Limiting](https://app.swaggerhub.com/apis-docs/NexusMods/nexus-mods_public_api_params_in_form_data/1.0#rate-limiting)、[v1 原始契约](https://api.swaggerhub.com/apis/NexusMods/nexus-mods_public_api_params_in_form_data/1.0)、[API 限流帮助页](https://help.nexusmods.com/article/105-i-have-reached-a-daily-or-hourly-limit-api-requests-have-been-consumed-rate-limit-exceeded-what-does-this-mean)、[Ayaka Mods](https://ayakamods.com)。
 
 来源：[Nexus OAuth 指南](https://modding.wiki/en/api/oauth2-guide)、[Discovery](https://users.nexusmods.com/.well-known/openid-configuration)、[RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)、[RFC 8252 原生应用](https://www.rfc-editor.org/rfc/rfc8252)。
 

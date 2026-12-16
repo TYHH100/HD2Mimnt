@@ -3168,6 +3168,12 @@
   <data name="Browse.Details" xml:space="preserve">
     <value>查看详情</value>
   </data>
+  <data name="Browse.DownloadsTip" xml:space="preserve">
+    <value>下载次数</value>
+  </data>
+  <data name="Browse.UpdatedAtTip" xml:space="preserve">
+    <value>最近更新</value>
+  </data>
   <data name="Browse.NoResults" xml:space="preserve">
     <value>没有匹配的模组。</value>
   </data>

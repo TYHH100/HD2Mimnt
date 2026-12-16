@@ -237,9 +237,25 @@ internal static class AgentHost
         services.AddSingleton<ModLinkService>();
         services.AddSingleton<ModOnlineService>();
         services.AddSingleton(_ => new BrowserDownloadHandoffService(HD2Mimnt.Infrastructure.BrowserDownloadsDirectory.GetPath()));
-        services.AddKeyedSingleton<HttpClient>("browse-images", (_, _) => new HttpClient { Timeout = TimeSpan.FromSeconds(10) });
+        services.AddKeyedSingleton<HttpClient>("browse-images", (_, _) =>
+        {
+            var handler = new System.Net.Http.SocketsHttpHandler
+            {
+                ConnectTimeout = TimeSpan.FromSeconds(10),
+                PooledConnectionLifetime = TimeSpan.FromMinutes(5),
+                AutomaticDecompression = System.Net.DecompressionMethods.All,
+                MaxConnectionsPerServer = 8
+            };
+            var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(30) };
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("HD2Mimnt-ModManager");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Application-Name", "HD2Mimnt");
+            client.DefaultRequestHeaders.TryAddWithoutValidation("Application-Version", typeof(AgentHost).Assembly.GetName().Version!.ToString(3));
+            return client;
+        });
+        var browseImageCachePath = Path.Combine(locations.ImageCachePath, "browse");
         services.AddSingleton(sp => new ModBrowseService(sp.GetRequiredService<IPlatformRegistry>(),
-            sp.GetRequiredService<DownloadManagerService>(), sp.GetRequiredKeyedService<HttpClient>("browse-images"), locations.TempPath));
+            sp.GetRequiredService<DownloadManagerService>(), sp.GetRequiredKeyedService<HttpClient>("browse-images"),
+            locations.TempPath, browseImageCachePath));
         services.AddSingleton<ModCreationService>();
 
         // 应用层业务服务
