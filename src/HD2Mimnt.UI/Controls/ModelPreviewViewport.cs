@@ -23,6 +23,19 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         AvaloniaProperty.Register<ModelPreviewViewport, bool>(nameof(UseAlpha));
     public static readonly StyledProperty<bool> ShowGridProperty =
         AvaloniaProperty.Register<ModelPreviewViewport, bool>(nameof(ShowGrid), true);
+    public static readonly StyledProperty<bool> ShowBonesProperty =
+        AvaloniaProperty.Register<ModelPreviewViewport, bool>(nameof(ShowBones));
+    public static readonly StyledProperty<ModelPreviewBoneRow?> SelectedBoneProperty =
+        AvaloniaProperty.Register<ModelPreviewViewport, ModelPreviewBoneRow?>(nameof(SelectedBone));
+
+    private static readonly Vector3[] BoneColors =
+    [
+        new(0.15f, 0.85f, 1.0f),
+        new(1.0f, 0.62f, 0.12f),
+        new(1.0f, 0.3f, 0.85f),
+        new(0.55f, 1.0f, 0.25f),
+        new(1.0f, 0.9f, 0.25f)
+    ];
 
     private const float FieldOfView = MathF.PI / 4;
     private const int PackedLayoutNormalAoRough = 1;
@@ -30,8 +43,12 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
     private const float DefaultYaw = MathF.PI + 0.45f;
     private const float DefaultPitch = 0.22f;
     private readonly List<GpuMesh> _meshes = [];
+    private readonly List<BoneOverlay> _boneOverlays = [];
     private readonly Dictionary<ModelPreviewMesh, GpuMesh> _meshCache = [];
     private readonly Dictionary<ulong, GpuTexture> _textures = [];
+    private GpuMesh? _boneMarker;
+    private ModelPreviewBoneRow? _boneMarkerSource;
+    private bool _boneMarkerDirty;
     private IReadOnlyDictionary<ulong, TexturePreviewData>? _uploadedTextures;
     private GlApi? _api;
     private GpuMesh? _grid;
@@ -78,6 +95,8 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
     public bool UseTextures { get => GetValue(UseTexturesProperty); set => SetValue(UseTexturesProperty, value); }
     public bool UseAlpha { get => GetValue(UseAlphaProperty); set => SetValue(UseAlphaProperty, value); }
     public bool ShowGrid { get => GetValue(ShowGridProperty); set => SetValue(ShowGridProperty, value); }
+    public bool ShowBones { get => GetValue(ShowBonesProperty); set => SetValue(ShowBonesProperty, value); }
+    public ModelPreviewBoneRow? SelectedBone { get => GetValue(SelectedBoneProperty); set => SetValue(SelectedBoneProperty, value); }
 
     public event Action<string>? RenderFailed;
 
@@ -131,8 +150,13 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         }
         else if (change.Property == WireframeProperty || change.Property == UseTexturesProperty ||
                  change.Property == UseAlphaProperty || change.Property == ShowGridProperty ||
-                 change.Property == BoundsProperty)
+                 change.Property == ShowBonesProperty || change.Property == BoundsProperty)
         {
+            RequestNextFrameRendering();
+        }
+        else if (change.Property == SelectedBoneProperty)
+        {
+            _boneMarkerDirty = true;
             RequestNextFrameRendering();
         }
     }
@@ -270,6 +294,34 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                     foreach (var mesh in emissive)
                         DrawMesh(gl, mesh, 3);
                 }
+            }
+
+            if (ShowBones && _boneOverlays.Count > 0)
+            {
+                // 骨骼是检查挂接/定位点用的覆盖层：关闭深度测试，被网格遮住的内部骨骼也全部可见。
+                gl.Disable(Gl.DepthTest);
+                gl.Disable(Gl.Blend);
+                gl.Uniform1i(_texturedLocation, 0);
+                gl.Uniform1i(_emissiveTexturedLocation, 0);
+                gl.Uniform1i(_normalPackedLayoutLocation, 0);
+                gl.Uniform1i(_metalRoughAoTexturedLocation, 0);
+                gl.Uniform1i(_colorAlphaMetalLocation, 0);
+                gl.Uniform1i(_alphaPassLocation, 0);
+                gl.Uniform1i(_opaqueOverrideLocation, 0);
+                gl.Uniform1i(_unlitLocation, 1);
+                foreach (var overlay in _boneOverlays)
+                {
+                    var color = BoneColors[overlay.ColorSlot];
+                    api.Uniform3f(_colorLocation, color.X, color.Y, color.Z);
+                    DrawGeometry(gl, overlay.Geometry, false, Gl.Lines);
+                }
+                EnsureBoneMarker(gl);
+                if (_boneMarker is not null)
+                {
+                    api.Uniform3f(_colorLocation, 1.0f, 0.2f, 0.2f);
+                    DrawGeometry(gl, _boneMarker, false, Gl.Lines);
+                }
+                gl.Enable(Gl.DepthTest);
             }
             api.ThrowIfError();
         }
@@ -474,6 +526,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             FitCamera();
         _cameraFitted = true;
         _resetPending = false;
+        RebuildBoneOverlays(gl, scene);
         if (scene.Textures.Count > 0)
         {
             _pixelsReleased = true;
@@ -836,6 +889,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         _meshCache.Clear();
         _uploadedTextures = null;
         _meshes.Clear();
+        DeleteBoneOverlays(gl);
         if (_grid is not null)
             DeleteGeometry(gl, _grid);
         _grid = null;
@@ -843,6 +897,98 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             gl.DeleteTexture(texture.Id);
         _textures.Clear();
     }
+
+    /// <summary>把当前场景里参与渲染的骨架（按名称/状态机身份去重）上传为连线 + 关节十字。</summary>
+    private void RebuildBoneOverlays(GlInterface gl, ModelPreviewScene scene)
+    {
+        DeleteBoneOverlays(gl);
+        var skeletons = new List<ModelPreviewSkeleton>();
+        var seen = new HashSet<(ulong BonesId, ulong StateMachineId, int BoneCount)>();
+        foreach (var mesh in scene.Meshes)
+        {
+            if (mesh.Skinning?.Skeleton is not { } skeleton || skeleton.Bones.Count == 0) continue;
+            if (seen.Add((skeleton.BonesId, skeleton.StateMachineId, skeleton.Bones.Count)))
+                skeletons.Add(skeleton);
+        }
+        if (skeletons.Count == 0) return;
+
+        var cross = MathF.Max(_boundsRadius * 0.012f, 1e-4f);
+        for (var skeletonIndex = 0; skeletonIndex < skeletons.Count; skeletonIndex++)
+        {
+            var bones = skeletons[skeletonIndex].Bones;
+            var vertices = new List<float>(bones.Count * 6 * 8);
+            var indices = new List<int>(bones.Count * 9);
+            var positions = new Vector3[bones.Count];
+            for (var i = 0; i < bones.Count; i++)
+            {
+                var position = bones[i].BindTransform.Translation;
+                positions[i] = IsFinite(position) ? position : new Vector3(float.NaN);
+            }
+            for (var i = 0; i < bones.Count; i++)
+            {
+                var position = positions[i];
+                if (!IsFinite(position)) continue;
+                AddLine(vertices, indices, position - new Vector3(cross, 0, 0), position + new Vector3(cross, 0, 0));
+                AddLine(vertices, indices, position - new Vector3(0, cross, 0), position + new Vector3(0, cross, 0));
+                AddLine(vertices, indices, position - new Vector3(0, 0, cross), position + new Vector3(0, 0, cross));
+                var parentIndex = bones[i].ParentIndex;
+                if (parentIndex >= 0 && parentIndex < bones.Count && IsFinite(positions[parentIndex]))
+                    AddLine(vertices, indices, position, positions[parentIndex]);
+            }
+            if (indices.Count == 0) continue;
+            var geometry = UploadGeometry(gl, vertices.ToArray(), indices.ToArray(), edges: false);
+            _boneOverlays.Add(new BoneOverlay(geometry, skeletonIndex % BoneColors.Length));
+        }
+    }
+
+    private static void AddLine(List<float> vertices, List<int> indices, Vector3 from, Vector3 to)
+    {
+        var start = vertices.Count / 8;
+        AddBoneVertex(vertices, from);
+        AddBoneVertex(vertices, to);
+        indices.Add(start);
+        indices.Add(start + 1);
+    }
+
+    private static void AddBoneVertex(List<float> vertices, Vector3 position)
+    {
+        vertices.Add(position.X); vertices.Add(position.Y); vertices.Add(position.Z);
+        vertices.Add(0); vertices.Add(1); vertices.Add(0);
+        vertices.Add(0); vertices.Add(0);
+    }
+
+    private void DeleteBoneOverlays(GlInterface gl)
+    {
+        foreach (var overlay in _boneOverlays)
+            DeleteGeometry(gl, overlay.Geometry);
+        _boneOverlays.Clear();
+        if (_boneMarker is not null)
+            DeleteGeometry(gl, _boneMarker);
+        _boneMarker = null;
+        _boneMarkerSource = null;
+        _boneMarkerDirty = true;
+    }
+
+    private void EnsureBoneMarker(GlInterface gl)
+    {
+        if (!_boneMarkerDirty && ReferenceEquals(_boneMarkerSource, SelectedBone)) return;
+        if (_boneMarker is not null)
+            DeleteGeometry(gl, _boneMarker);
+        _boneMarker = null;
+        _boneMarkerSource = SelectedBone;
+        _boneMarkerDirty = false;
+        if (SelectedBone is not { } selected || !IsFinite(selected.Position)) return;
+        var arm = MathF.Max(_boundsRadius * 0.06f, 1e-4f);
+        var center = selected.Position;
+        var vertices = new List<float>(6 * 8);
+        var indices = new List<int>(6);
+        AddLine(vertices, indices, center - new Vector3(arm, 0, 0), center + new Vector3(arm, 0, 0));
+        AddLine(vertices, indices, center - new Vector3(0, arm, 0), center + new Vector3(0, arm, 0));
+        AddLine(vertices, indices, center - new Vector3(0, 0, arm), center + new Vector3(0, 0, arm));
+        _boneMarker = UploadGeometry(gl, vertices.ToArray(), indices.ToArray(), edges: false);
+    }
+
+    private sealed record BoneOverlay(GpuMesh Geometry, int ColorSlot);
 
     private static void DeleteGeometry(GlInterface gl, GpuMesh mesh)
     {
@@ -865,6 +1011,10 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         _meshCache.Clear();
         _uploadedTextures = null;
         _meshes.Clear();
+        _boneOverlays.Clear();
+        _boneMarker = null;
+        _boneMarkerSource = null;
+        _boneMarkerDirty = true;
         _textures.Clear();
         _grid = null;
         _program = _depthBuffer = _depthWidth = _depthHeight = 0;

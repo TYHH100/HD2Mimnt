@@ -4555,6 +4555,9 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="ModelPreview.Wireframe" xml:space="preserve"><value>Wireframe</value></data>
   <data name="ModelPreview.Alpha" xml:space="preserve"><value>Use texture alpha</value></data>
   <data name="ModelPreview.Grid" xml:space="preserve"><value>Ground grid</value></data>
+  <data name="ModelPreview.ShowBones" xml:space="preserve"><value>Show bones</value></data>
+  <data name="ModelPreview.BonesTab" xml:space="preserve"><value>Bone list</value></data>
+  <data name="ModelPreview.BonesHelp" xml:space="preserve"><value>Draws every skeleton bone of the rendered meshes as lines and joint crosses. Select a bone to highlight it in the viewport; the name hash is the 32-bit hash stored in the Unit resource.</value></data>
   <data name="ModelPreview.Stocky" xml:space="preserve"><value>Stocky body</value></data>
   <data name="ModelPreview.ResetCamera" xml:space="preserve"><value>Reset camera</value></data>
   <data name="ModelPreview.Controls" xml:space="preserve"><value>Left drag to orbit · Right/middle drag to pan · Scroll to zoom · Double-click to reset</value></data>

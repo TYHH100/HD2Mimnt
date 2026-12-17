@@ -4555,6 +4555,9 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModelPreview.Wireframe" xml:space="preserve"><value>線框</value></data>
   <data name="ModelPreview.Alpha" xml:space="preserve"><value>使用貼圖透明度</value></data>
   <data name="ModelPreview.Grid" xml:space="preserve"><value>地面網格</value></data>
+  <data name="ModelPreview.ShowBones" xml:space="preserve"><value>顯示骨骼</value></data>
+  <data name="ModelPreview.BonesTab" xml:space="preserve"><value>骨骼清單</value></data>
+  <data name="ModelPreview.BonesHelp" xml:space="preserve"><value>把參與渲染的網格的每根骨骼畫成連線與關節十字；選取骨骼可在視口中高亮。名稱雜湊為 Unit 資源裡保存的 32 位雜湊。</value></data>
   <data name="ModelPreview.Stocky" xml:space="preserve"><value>壯碩體型</value></data>
   <data name="ModelPreview.ResetCamera" xml:space="preserve"><value>重設視角</value></data>
   <data name="ModelPreview.Controls" xml:space="preserve"><value>左鍵拖曳旋轉 · 右鍵或中鍵拖曳平移 · 滾輪縮放 · 按兩下重設</value></data>

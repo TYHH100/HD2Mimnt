@@ -58,6 +58,8 @@ public partial class ModelPreviewOverlay : UserControl
         _viewport.Bind(ModelPreviewViewport.UseTexturesProperty, new Binding(nameof(ModelPreviewViewModel.UseTextures)));
         _viewport.Bind(ModelPreviewViewport.UseAlphaProperty, new Binding(nameof(ModelPreviewViewModel.UseAlpha)));
         _viewport.Bind(ModelPreviewViewport.ShowGridProperty, new Binding(nameof(ModelPreviewViewModel.ShowGrid)));
+        _viewport.Bind(ModelPreviewViewport.ShowBonesProperty, new Binding(nameof(ModelPreviewViewModel.ShowBones)));
+        _viewport.Bind(ModelPreviewViewport.SelectedBoneProperty, new Binding(nameof(ModelPreviewViewModel.SelectedBone)));
         _viewport.RenderFailed += OnRenderFailed;
         _viewport.TexturesUploaded += OnTexturesUploaded;
         _viewport.TextureReloadRequired += OnTextureReloadRequired;

@@ -4555,6 +4555,9 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModelPreview.Wireframe" xml:space="preserve"><value>线框</value></data>
   <data name="ModelPreview.Alpha" xml:space="preserve"><value>使用贴图透明度</value></data>
   <data name="ModelPreview.Grid" xml:space="preserve"><value>地面网格</value></data>
+  <data name="ModelPreview.ShowBones" xml:space="preserve"><value>显示骨骼</value></data>
+  <data name="ModelPreview.BonesTab" xml:space="preserve"><value>骨骼列表</value></data>
+  <data name="ModelPreview.BonesHelp" xml:space="preserve"><value>把参与渲染的网格的每根骨骼画成连线与关节十字；选中骨骼可在视口中高亮。名称哈希为 Unit 资源里保存的 32 位哈希。</value></data>
   <data name="ModelPreview.Stocky" xml:space="preserve"><value>壮硕体型</value></data>
   <data name="ModelPreview.ResetCamera" xml:space="preserve"><value>重置视角</value></data>
   <data name="ModelPreview.Controls" xml:space="preserve"><value>左键拖动旋转 · 右键或中键拖动平移 · 滚轮缩放 · 双击重置</value></data>

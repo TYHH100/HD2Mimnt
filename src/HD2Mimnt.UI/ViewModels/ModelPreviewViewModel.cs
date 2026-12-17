@@ -64,10 +64,12 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private bool _useTextures = true;
     [ObservableProperty] private bool _useAlpha;
     [ObservableProperty] private bool _showGrid = true;
+    [ObservableProperty] private bool _showBones;
     [ObservableProperty] private bool _showStockyBody;
     [ObservableProperty] private bool _showFilteredMeshes;
     [ObservableProperty] private bool _isolateSelectedMesh;
     [ObservableProperty] private ModelPreviewMeshRow? _selectedMesh;
+    [ObservableProperty] private ModelPreviewBoneRow? _selectedBone;
     [ObservableProperty] private ModelPreviewArmorOption? _selectedArmor;
     [ObservableProperty] private int _textureResolution = 1024;
     [ObservableProperty] private int _legacySelectedIndex;
@@ -81,8 +83,10 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     public ObservableCollection<ModelPreviewPartRow> Parts { get; } = [];
     public ObservableCollection<ModelPreviewArmorOption> Armors { get; } = [];
     public ObservableCollection<ModelPreviewMeshRow> Meshes { get; } = [];
+    public ObservableCollection<ModelPreviewBoneRow> Bones { get; } = [];
     public ObservableCollection<string> LegacyOptions { get; } = [];
     public bool HasLegacyOptions => LegacyOptions.Count > 0;
+    public bool HasBones => Bones.Count > 0;
     public bool HasOptions => HasLegacyOptions || Options.Count > 0;
     public bool HasParts => Parts.Count > 0;
     public bool HasArmorSwitch => Armors.Count > 2;
@@ -418,12 +422,60 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
 
     private void RebuildScene()
     {
-        if (_result is null || !IsOpen) { Scene = null; return; }
+        if (_result is null || !IsOpen) { Scene = null; ClearBones(); return; }
         var filtered = GetRenderableMeshes();
         if (IsolateSelectedMesh && SelectedMesh is { } selected)
             filtered = filtered.Where(mesh => ReferenceEquals(mesh, selected.Mesh)).ToArray();
         Scene = new(filtered, _textures, _presentationTransform);
+        RebuildBones(filtered);
         OnPropertyChanged(nameof(Summary));
+    }
+
+    /// <summary>
+    /// 骨骼列表跟随当前实际参与渲染的网格：按骨架去重（同一 Unit 的多个网格共享一份骨架），
+    /// 保留原选中骨骼（按骨架身份 + 序号重新定位），避免切换网格可见性时选中丢失。
+    /// </summary>
+    private void RebuildBones(IReadOnlyList<ModelPreviewMesh> meshes)
+    {
+        var selected = SelectedBone;
+        var skeletons = new List<ModelPreviewSkeleton>();
+        var seen = new HashSet<(ulong BonesId, ulong StateMachineId, int BoneCount)>();
+        foreach (var mesh in meshes)
+        {
+            if (mesh.Skinning?.Skeleton is not { } skeleton || skeleton.Bones.Count == 0) continue;
+            if (seen.Add(SkeletonIdentity(skeleton))) skeletons.Add(skeleton);
+        }
+        if (skeletons.Count == 0) { ClearBones(); return; }
+
+        Bones.Clear();
+        ModelPreviewBoneRow? match = null;
+        for (var skeletonIndex = 0; skeletonIndex < skeletons.Count; skeletonIndex++)
+        {
+            var skeleton = skeletons[skeletonIndex];
+            for (var index = 0; index < skeleton.Bones.Count; index++)
+            {
+                var bone = skeleton.Bones[index];
+                var row = new ModelPreviewBoneRow(skeleton, skeletonIndex, skeletons.Count,
+                    index, bone.ParentIndex, bone.NameHash, bone.BindTransform.Translation);
+                Bones.Add(row);
+                if (selected is not null && selected.Index == index &&
+                    SkeletonIdentity(selected.Skeleton) == SkeletonIdentity(skeleton))
+                    match = row;
+            }
+        }
+        SelectedBone = match;
+        OnPropertyChanged(nameof(HasBones));
+    }
+
+    private static (ulong BonesId, ulong StateMachineId, int BoneCount) SkeletonIdentity(ModelPreviewSkeleton skeleton) =>
+        (skeleton.BonesId, skeleton.StateMachineId, skeleton.Bones.Count);
+
+    private void ClearBones()
+    {
+        if (Bones.Count == 0 && SelectedBone is null) return;
+        Bones.Clear();
+        SelectedBone = null;
+        OnPropertyChanged(nameof(HasBones));
     }
 
     private static Matrix4x4 GetPresentationTransform(ModelPreviewPresentationRotation rotation) => rotation switch
@@ -519,6 +571,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         Parts.Clear();
         foreach (var row in Meshes) row.PropertyChanged -= OnMeshChanged;
         Meshes.Clear();
+        ClearBones();
         _textures = new Dictionary<ulong, TexturePreviewData>();
         OnPropertyChanged(nameof(HasParts)); OnPropertyChanged(nameof(HasArmorSwitch));
         OnPropertyChanged(nameof(HasBodyShapes)); OnPropertyChanged(nameof(Summary));
@@ -598,4 +651,33 @@ public partial class ModelPreviewMeshRow(ModelPreviewMesh mesh) : ObservableObje
     public string Name => $"{Mesh.UnitId:x16} / {Mesh.MeshInfoIndex} / {Mesh.StreamIndex}";
     public string Details => $"{Mesh.PatchFile} · {Mesh.VertexCount:N0} / {Mesh.TriangleCount:N0}";
     [ObservableProperty] private bool _isVisible = true;
+}
+
+/// <summary>
+/// 预览骨架中的一根骨骼（含刚性挂接使用的变换节点）。名称在游戏资源里只有 32 位哈希，
+/// 列表直接给出序号、哈希、父骨骼与绑定位置，供对照资源原始变换表定位挂接点。
+/// </summary>
+public sealed class ModelPreviewBoneRow
+{
+    public ModelPreviewBoneRow(ModelPreviewSkeleton skeleton, int skeletonIndex, int skeletonCount,
+        int index, int parentIndex, uint nameHash, Vector3 position)
+    {
+        Skeleton = skeleton;
+        Index = index;
+        ParentIndex = parentIndex;
+        NameHash = nameHash;
+        Position = position;
+        Label = (skeletonCount > 1 ? $"S{skeletonIndex + 1} " : string.Empty) +
+                $"#{index:D3}  0x{nameHash:X8}";
+        Details = FormattableString.Invariant(
+            $"{(parentIndex >= 0 ? $"← #{parentIndex:D3} · " : string.Empty)}({position.X:0.###}, {position.Y:0.###}, {position.Z:0.###})");
+    }
+
+    public ModelPreviewSkeleton Skeleton { get; }
+    public int Index { get; }
+    public int ParentIndex { get; }
+    public uint NameHash { get; }
+    public Vector3 Position { get; }
+    public string Label { get; }
+    public string Details { get; }
 }
