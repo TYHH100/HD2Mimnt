@@ -9,6 +9,19 @@ internal static partial class CliHandlers
     /// <summary>mod 扩展域：标签、本地版本、缩略图、在线更新检查、来源链接、GPU 扫描与内容哈希。</summary>
     internal static class ModsExt
     {
+        public static async Task<CliCommandResponse> RefreshSystemTagsAsync(CliCommandContext context, CancellationToken ct)
+        {
+            var result = await context.Get<ModService>().RefreshSystemTagsAsync(ct);
+            var data = new
+            {
+                scanned = result.Scanned,
+                updated = result.Updated,
+                changes = result.Changes
+            };
+            return CliCommandResponse.Ok(
+                $"已扫描 {result.Scanned} 个模组，补齐 {result.Updated} 个模组系统标识。", data);
+        }
+
         public static async Task<CliCommandResponse> TagAddAsync(CliCommandContext context, CancellationToken ct)
         {
             var (mod, tag) = await ResolveTagArgsAsync(context, ct);

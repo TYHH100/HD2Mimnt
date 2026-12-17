@@ -509,6 +509,8 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
 
     public async Task InitializeAsync()
     {
+        // 旧库条目可能导入时没有这套标识符，启动时按当前目录结构补扫一次。
+        await _modService.RefreshSystemTagsAsync(raiseChanged: false);
         await LoadModsAsync();
         await _searchService.BuildIndexAsync();
         await RefreshPluginCommandsAsync();

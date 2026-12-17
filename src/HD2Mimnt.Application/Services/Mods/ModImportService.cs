@@ -392,7 +392,8 @@ public class ModImportService
                 Category = DetermineCategory(manifest, modInfo),
                 Status = ModStatus.Ready,
                 Notice = ModNoticeKind.New,
-                Tags = manifest?.Tags ?? new List<string>(),
+                // 独立副本：检测写入的系统标签不能回流到作者 manifest。
+                Tags = manifest?.Tags?.ToList() ?? new List<string>(),
                 Size = modInfo.TotalSize,
                 Source = isArchiveFile ? ModSource.LocalZip : ModSource.LocalFolder,
                 ContainsScripts = modInfo.ContainsScripts,
@@ -402,6 +403,12 @@ public class ModImportService
                 // manifest（含 v0/v1 选项定义）必须落库，配置文件的模组选项功能依赖它
                 Manifest = manifest
             };
+            // 导入即写入系统标识：IAS 2.0 / 角色库成品 / 双系统包，徽标与 @ 搜索都依赖这些 Tags。
+            foreach (var systemTag in ModSystemTagDetector.Detect(modRootPath))
+            {
+                if (!mod.Tags.Contains(systemTag, StringComparer.OrdinalIgnoreCase))
+                    mod.Tags.Add(systemTag);
+            }
             if (hd2Ir != null)
             {
                 mod.WorkflowType = Hd2IrIntegrationService.Workflow;

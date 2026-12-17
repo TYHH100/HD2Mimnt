@@ -63,6 +63,7 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("conflicts scan", "conflicts scan [配置]", "扫描配置的补丁资源覆盖冲突（只读）。"), CliHandlers.Conflicts.ScanAsync);
         Add(new CliCommandDescriptor("search", "search <关键字> [--fuzzy] [--pinyin]", "全库搜索（精确/模糊/拼音）。"), CliHandlers.Search.QueryAsync);
 
+        Add(new CliCommandDescriptor("mod refresh-system-tags", "mod refresh-system-tags", "按目录标识符补扫全库 IAS 2.0 / HD2CL 系统标签。"), CliHandlers.ModsExt.RefreshSystemTagsAsync);
         Add(new CliCommandDescriptor("mod tag add", "mod tag add <ID|名称> <标签>", "给模组加用户标签。"), CliHandlers.ModsExt.TagAddAsync);
         Add(new CliCommandDescriptor("mod tag remove", "mod tag remove <ID|名称> <标签>", "移除用户标签。"), CliHandlers.ModsExt.TagRemoveAsync);
         Add(new CliCommandDescriptor("mod tag colors", "mod tag colors", "列出全部标签颜色。"), CliHandlers.ModsExt.TagColorsAsync);
