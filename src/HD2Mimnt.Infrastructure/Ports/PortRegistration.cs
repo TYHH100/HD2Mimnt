@@ -1,8 +1,6 @@
 ﻿using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.Interfaces;
-using HD2Mimnt.Core.NativeCompanion;
 using HD2Mimnt.Infrastructure.Archive;
-using HD2Mimnt.Infrastructure.NativeCompanion;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HD2Mimnt.Infrastructure.Ports;
@@ -22,10 +20,6 @@ public static class PortRegistration
         services.AddSingleton<IPatchResourceInspector, PatchResourceInspectorAdapter>();
         services.AddSingleton<ITextureDownscaler, TextureDownscalerAdapter>();
         services.AddSingleton<ISoundFixBackupStore, SoundFixBackupStoreAdapter>();
-        // 伴生组件安装器：签名校验器可选，缺省用基础设施自带的实现。
-        services.AddSingleton<IMdl3CompanionInstaller>(sp => new Mdl3CompanionInstaller(
-            sp.GetService<IAuthenticodeVerifier>() ?? new AuthenticodeVerifier()));
-        services.AddSingleton<IEacCertificateInstaller, EacCertificateInstaller>();
         return services;
     }
 }

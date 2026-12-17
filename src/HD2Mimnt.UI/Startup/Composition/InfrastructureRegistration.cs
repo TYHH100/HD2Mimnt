@@ -15,7 +15,6 @@ using HD2Mimnt.Infrastructure.Localization;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Storage;
 using HD2Mimnt.Infrastructure.Migration;
-using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.Infrastructure.Ports;
 using HD2Mimnt.Infrastructure.Archive;
 using HD2Mimnt.UI.ViewModels;

@@ -5,7 +5,6 @@ using HD2Mimnt.Application.Localization;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Application.Services.AI;
 using HD2Mimnt.Core.Entities;
-using HD2Mimnt.Core.NativeCompanion;
 using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
@@ -18,7 +17,6 @@ using HD2Mimnt.Infrastructure.Downloads;
 using HD2Mimnt.Infrastructure.Interop;
 using HD2Mimnt.Infrastructure.Localization;
 using HD2Mimnt.Infrastructure.Migration;
-using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.Infrastructure.Scheduling;
@@ -349,10 +347,6 @@ internal static class AgentHost
         services.AddSingleton<IDeploymentMethod, CopyDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, SymbolicLinkDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, HardLinkDeploymentMethod>();
-        services.AddSingleton(sp => new Mdl3CompanionService(
-            sp.GetRequiredService<IMdl3CompanionInstaller>(),
-            sp.GetRequiredService<IEacCertificateInstaller>(),
-            sp.GetService<ILogger<Mdl3CompanionService>>()));
         services.AddSingleton(sp => new DeploymentService(
             sp.GetRequiredService<IProfileRepository>(),
             sp.GetRequiredService<IModRepository>(),
@@ -360,8 +354,7 @@ internal static class AgentHost
             sp.GetServices<IDeploymentMethod>(),
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<DeploymentStateMigrationService>(),
-            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
+            sp.GetRequiredService<DeploymentStateMigrationService>()));
 
         services.AddSingleton(sp => new BackupService(
             appDataPath,

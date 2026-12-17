@@ -1,7 +1,6 @@
 ﻿using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Analysis;
 using HD2Mimnt.Core.Hd2IAS;
-using HD2Mimnt.Core.NativeCompanion;
 using HD2Mimnt.Core.AudioPreview;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Analysis;
@@ -10,7 +9,6 @@ using HD2Mimnt.Infrastructure.AudioPreview;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.ModelPreview;
-using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.Core.Storage;
 using HD2Mimnt.Infrastructure.Storage;
@@ -181,10 +179,6 @@ internal static class Program
         services.AddSingleton<IDeploymentMethod, CopyDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, SymbolicLinkDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, HardLinkDeploymentMethod>();
-        services.AddSingleton(sp => new Mdl3CompanionService(
-            sp.GetRequiredService<IMdl3CompanionInstaller>(),
-            sp.GetRequiredService<IEacCertificateInstaller>(),
-            sp.GetService<ILogger<Mdl3CompanionService>>()));
 
         services.AddSingleton(sp => new DeploymentService(
             sp.GetRequiredService<IProfileRepository>(),
@@ -193,8 +187,7 @@ internal static class Program
             sp.GetServices<IDeploymentMethod>(),
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<DeploymentStateMigrationService>(),
-            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
+            sp.GetRequiredService<DeploymentStateMigrationService>()));
 
         services.AddSingleton(sp => new ModService(
             sp.GetRequiredService<IModRepository>(),

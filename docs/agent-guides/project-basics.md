@@ -33,7 +33,7 @@ HD2Mimnt 是基于 .NET 10、Avalonia 和 SQLite 的 Helldivers 2 模组管理�
 | 依赖性质 | 处理方式 | 例子 |
 | --- | --- | --- |
 | 纯解析/规则/二进制读写 | 下沉 `Core/<域>/` | `Analysis/*`、`Archive/Hd2IrDetector`、`Hd2IAS/ArsenalPackageWriter`、`Storage/ModVersionStore` |
-| 需要进程、注册表、证书、路径上下文 | Core 端口 + 薄适配器 | `IMdl3CompanionInstaller`、`IEacCertificateInstaller`、`IIasCompanionToolchain`、`IHd2IASDeploymentStore`、`IStorageMigrator` |
+| 需要进程、注册表、证书、路径上下文 | Core 端口 + 薄适配器 | `IIasCompanionToolchain`、`IHd2IASDeploymentStore`、`IStorageMigrator` |
 | 数据库维护动作 | 端口由 `HD2MimntDbContext` 直接实现 | `IAppDatabase`（快照、完整性校验、在线导入、初始化） |
 | 整段都是数据层逻辑 | 实现搬到 Infrastructure + Core 接口 | `IDeploymentStateMigration` → `Infrastructure/Migration/DeploymentStateMigrationService` |
 

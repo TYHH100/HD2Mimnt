@@ -2,7 +2,6 @@
 using HD2Mimnt.Application.Services.AI;
 using HD2Mimnt.Application.Localization;
 using HD2Mimnt.Core.Interfaces;
-using HD2Mimnt.Core.NativeCompanion;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.AudioPreview;
 using HD2Mimnt.Infrastructure.Data;
@@ -16,7 +15,6 @@ using HD2Mimnt.Infrastructure.Localization;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Storage;
 using HD2Mimnt.Infrastructure.Migration;
-using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.Controls;
@@ -65,12 +63,6 @@ internal static class TaskDeploymentAndSettingsRegistration
         services.AddSingleton<IDeploymentMethod, SymbolicLinkDeploymentMethod>();
         services.AddSingleton<IDeploymentMethod, HardLinkDeploymentMethod>();
 
-        // MDL3 原生伴生组件安装（签名校验；3.0+ 落位 %ProgramData%\MDL3，2.x 落位 %LOCALAPPDATA%\MDL3）。
-        services.AddSingleton(sp => new Mdl3CompanionService(
-            sp.GetRequiredService<IMdl3CompanionInstaller>(),
-            sp.GetRequiredService<IEacCertificateInstaller>(),
-            sp.GetService<ILogger<Mdl3CompanionService>>()));
-
         services.AddSingleton(sp => new DeploymentService(
             sp.GetRequiredService<IProfileRepository>(),
             sp.GetRequiredService<IModRepository>(),
@@ -78,8 +70,7 @@ internal static class TaskDeploymentAndSettingsRegistration
             sp.GetServices<IDeploymentMethod>(),
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<DeploymentStateMigrationService>(),
-            companionService: sp.GetRequiredService<Mdl3CompanionService>()));
+            sp.GetRequiredService<DeploymentStateMigrationService>()));
 
         // 新增核心服务
         services.AddSingleton(sp =>
