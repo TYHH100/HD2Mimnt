@@ -101,7 +101,7 @@
                        Margin="0,0,0,8"/>
 
             <!-- Version -->
-            <TextBlock Text="{Binding Version, StringFormat='v{0}'}"
+            <TextBlock Text="{Binding Version}"
                        FontSize="14"
                        Foreground="{DynamicResource TextSecondaryBrush}"
                        TextAlignment="Center"/>

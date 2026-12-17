@@ -131,7 +131,7 @@ internal static partial class CliHandlers
                 enabled = member is { Enabled: true }
             };
             return CliCommandResponse.Ok(
-                $"{mod.Name} v{mod.Version}\n" + CliResolve.Table(
+                $"{mod.Name} {mod.Version}\n" + CliResolve.Table(
                     ("ID", mod.Id.ToString()), ("分类", mod.Category.ToString()), ("状态", mod.Status.ToString()),
                     ("大小", $"{mod.Size / 1024.0 / 1024.0:F1} MB"), ("脚本", mod.ContainsScripts ? "是" : "否"),
                     ("活动配置", member == null ? "未加入" : member.Enabled ? "已启用" : "已禁用")), data);

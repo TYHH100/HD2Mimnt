@@ -214,7 +214,7 @@
                                                 IsVisible="{Binding HasPlatformLink}" ToolTip.Tip="{loc:LocalizedBinding PlatformLink}">
                                             <TextBlock Text="{loc:LocalizedBinding SourceName}" FontSize="12" Classes="muted"/>
                                         </Button>
-                                        <Border Classes="chip"><TextBlock Text="{Binding Version, StringFormat='v{0}'}" FontSize="12" Classes="muted"/></Border>
+                                        <Border Classes="chip"><TextBlock Text="{Binding Version}" FontSize="12" Classes="muted"/></Border>
                                         <ItemsControl ItemsSource="{Binding UserTagPreviewChips}" IsVisible="{Binding HasUserTags}" VerticalAlignment="Center">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>

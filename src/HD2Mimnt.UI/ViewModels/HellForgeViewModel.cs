@@ -1097,7 +1097,7 @@ public partial class HellForgeViewModel : ObservableObject, IDisposable
     private HellForgeModItem CreateModItem(HellForgeModInfo mod)
     {
         var detail = new List<string> { mod.Id };
-        if (!string.IsNullOrEmpty(mod.Version)) detail.Add($"v{mod.Version}");
+        if (!string.IsNullOrEmpty(mod.Version)) detail.Add($"{mod.Version}");
         var warnings = new List<string>();
         if (!string.IsNullOrWhiteSpace(mod.Unsupported))
             warnings.Add(_localization.Format("HellForge.Mods.Unsupported", mod.Unsupported));
