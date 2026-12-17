@@ -220,7 +220,9 @@ internal static class Program
             sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("preview-metadata"), locations.CachePath));
         services.AddSingleton<IArmorSetIndexProvider>(sp => new ArmorSetIndexProvider(
             sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("preview-metadata"), locations.CachePath));
-        services.AddSingleton<IModelPreviewReader, PatchResourceInspectionService>();
+        // 模型预览读取器注入游戏参考读取器，纯贴图/材质模组据此在预览时补入官方 Unit。
+        services.AddSingleton<IModelPreviewReader>(sp =>
+            new PatchResourceInspectionService(sp.GetRequiredService<IGameUnitReferenceReader>()));
         services.AddSingleton<GameAudioBaselineProvider>();
         services.AddSingleton<IGameAudioBaselineProvider>(sp => sp.GetRequiredService<GameAudioBaselineProvider>());
         services.AddSingleton<IAudioPreviewReader, AudioBankInspectionService>();

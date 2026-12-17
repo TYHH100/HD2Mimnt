@@ -732,6 +732,8 @@ public sealed class SettingsViewModelTests : IDisposable
             && item.Url == "https://github.com/Estecsky/HD2SDK-AQ-Edition");
         Assert.Contains(vm.Licenses, item => item.Name.Contains("hd2-mod-crates")
             && item.Url == "https://github.com/eigeen/hd2-mod-crates");
+        Assert.Contains(vm.Licenses, item => item.Name.Contains("filediver")
+            && item.License == "BSD-3-Clause" && item.Url == "https://github.com/xypwn/filediver");
         vm.OpenLinkCommand.Execute("https://example.com/license");
         Assert.Equal("https://example.com/license", Assert.Single(launcher.Urls));
     }

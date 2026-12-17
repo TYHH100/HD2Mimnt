@@ -138,4 +138,5 @@ Release 全方案串行构建成功（0 错误、80 项警告）。5 项前端 H
 - [K4os.Compression.LZ4 1.3.8](https://github.com/MiloszKrajewski/K4os.Compression.LZ4/tree/1.3.8)：[MIT 全文](../../src/HD2Mimnt.Infrastructure/ThirdParty/K4os.Compression.LZ4/LICENSE.txt)。
 - [HD2SDK-CommunityEdition](https://github.com/Boxofbiscuits97/HD2SDK-CommunityEdition/tree/main/hashlists)：在线数据来源，未复制代码或随包分发数据；上游当前没有许可证文件，见[许可状态与来源](../../src/HD2Mimnt.Infrastructure/ThirdParty/HD2SDK-CommunityEdition/LICENSE-STATUS.md)。
 - 旧管理器注明的格式研究：[hd2-repatcher](https://github.com/RaidingForPants/hd2-repatcher)，未引入该项目源文件或发布物。
+- [filediver](https://github.com/xypwn/filediver)：护甲套装索引的数据来源（手动在线更新并缓存，不随包分发），并作为模型预览原版 Unit／LOD／Layout 格式与 VertexFormat 的参考；未复制其 Go 源码，[BSD-3-Clause 全文](../../src/HD2Mimnt.Infrastructure/ThirdParty/filediver/LICENSE.txt)、[来源和修改说明](../../src/HD2Mimnt.Infrastructure/ThirdParty/filediver/NOTICE.md)。
 - [File.Replace](https://learn.microsoft.com/dotnet/api/system.io.file.replace)、[任务取消](https://learn.microsoft.com/dotnet/standard/parallel-programming/task-cancellation)。第三方说明随构建/发布复制。

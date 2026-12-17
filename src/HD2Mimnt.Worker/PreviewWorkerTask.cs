@@ -183,8 +183,14 @@ public sealed class PreviewWorkerTask(IServiceProvider services)
         var patches = request.PatchFiles.Select(path => new FileInfo(path)).ToArray();
         // 预览只消费设置页已保存的本地缓存，不触发下载；缓存缺失时本次预览不显示护甲选项。
         var armorMetadataTask = ResolveCachedArmorMetadataAsync(cancellationToken);
-        var result = await _modelReader.PreviewModelAsync(new DirectoryInfo(request.ModDirectory), patches,
-            request.ForceDecodeOversizedStreams, cancellationToken);
+        var gameDirectory = _settings.GetEffectiveGamePath();
+        // 只替换贴图/材质的模组补丁里没有 Unit：配置了游戏目录时按材质引用补入原版模型，
+        // 未配置时保持原有预览（只显示补丁内可直接解析的模型）。
+        var result = string.IsNullOrWhiteSpace(gameDirectory)
+            ? await _modelReader.PreviewModelAsync(new DirectoryInfo(request.ModDirectory), patches,
+                request.ForceDecodeOversizedStreams, cancellationToken)
+            : await _modelReader.PreviewModelWithReferenceAsync(new DirectoryInfo(request.ModDirectory), patches,
+                gameDirectory, request.ForceDecodeOversizedStreams, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         await AttachArmorMembershipAsync(result, armorMetadataTask, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();

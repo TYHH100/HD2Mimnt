@@ -24,3 +24,16 @@ public sealed class GameUnitReferenceReport
     public Dictionary<ulong, GameUnitReference> Units { get; init; } = [];
     public List<string> Issues { get; init; } = [];
 }
+
+/// <summary>
+/// 游戏原版模型的 Unit 主数据与 GPU 载荷，用于“只替换贴图/材质”的模组在
+/// 预览时补出被替换的官方网格；不包含官方材质与贴图。
+/// </summary>
+public sealed record GameModelReference(ulong UnitId, byte[] UnitData, byte[] GpuData)
+{
+    /// <summary>该 Unit 引用且未被模组替换的官方材质及其贴图资源，按需随参考补丁一起提供。</summary>
+    public IReadOnlyList<GameModelResource> Dependencies { get; init; } = [];
+}
+
+/// <summary>游戏归档中的单个资源载荷（主数据 + 可选的 GPU/Stream 伴随载荷）。</summary>
+public sealed record GameModelResource(ulong Id, ulong Type, byte[] Main, byte[] Gpu, byte[] Stream);

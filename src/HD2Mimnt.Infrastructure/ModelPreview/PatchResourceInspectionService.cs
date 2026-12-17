@@ -1,6 +1,7 @@
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IO;
 using HD2Mimnt.Core.ModelPreview;
+using HD2Mimnt.Infrastructure.ModelConversion;
 using BCnEncoder.Decoder;
 using BCnEncoder.Shared;
 using System.Buffers.Binary;
@@ -15,7 +16,7 @@ namespace HD2Mimnt.Infrastructure.ModelPreview;
 /// Reads patch TOC and Unit GPU stream metadata for the resource viewer. All reads are
 /// bounded and random-access; companion GPU files are never loaded as a whole.
 /// </summary>
-public sealed class PatchResourceInspectionService : IModelPreviewReader
+public sealed class PatchResourceInspectionService : IModelPreviewReader, IDisposable
 {
     private const int PatchHeaderMagic = unchecked((int)0xF0000011);
     private const ulong UnitTypeId = PatchResourceTypeIds.Unit;
@@ -47,8 +48,39 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
     private const long MaxForcedPreviewVertexBytes = 256 * 1024 * 1024;
     private const long MaxReferenceScanBytes = 32 * 1024 * 1024;
     private static readonly int MaxPatchReadParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 4);
+    private const string ReferencePatchName = "game-reference.patch_0";
+    private readonly IGameUnitReferenceReader? _gameReferences;
+    // 当前预览场景使用中的参考补丁目录：模型加载返回后 UI 仍会按贴图 ID 请求解码
+    // 官方贴图，因此在该场景被下一次加载替换或服务释放前保持临时目录可读。
+    private DirectoryInfo? _activeReferenceRoot;
+
     public PatchResourceInspectionService()
     {
+    }
+
+    public PatchResourceInspectionService(IGameUnitReferenceReader? gameReferences)
+    {
+        _gameReferences = gameReferences;
+    }
+
+    public void Dispose()
+    {
+        var root = Interlocked.Exchange(ref _activeReferenceRoot, null);
+        DeleteReferenceDirectory(root);
+    }
+
+    private void ReplaceActiveReferenceRoot(DirectoryInfo? next)
+    {
+        var previous = Interlocked.Exchange(ref _activeReferenceRoot, next);
+        if (!ReferenceEquals(previous, next)) DeleteReferenceDirectory(previous);
+    }
+
+    private static void DeleteReferenceDirectory(DirectoryInfo? directory)
+    {
+        if (directory is null) return;
+        try { directory.Delete(recursive: true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     public Task<PatchResourceInspectionResult> InspectAsync(
@@ -75,7 +107,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         DirectoryInfo modDirectory,
         IReadOnlyList<FileInfo> patchFiles,
         bool includeGpuStreams,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DirectoryInfo? referenceRoot = null)
     {
         ArgumentNullException.ThrowIfNull(modDirectory);
         ArgumentNullException.ThrowIfNull(patchFiles);
@@ -105,11 +138,12 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                     await InspectPatchAsync(
                         modDirectory,
                         patchFile,
-                        Path.GetRelativePath(modDirectory.FullName, patchFile.FullName),
+                        GetPatchDisplayName(modDirectory, patchFile, referenceRoot),
                         patchOrder,
                         patchResult,
                         cancellationToken: token,
-                        includeGpuStreams: includeGpuStreams);
+                        includeGpuStreams: includeGpuStreams,
+                        referenceRoot: referenceRoot);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -159,11 +193,22 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             () => PreviewModelCoreAsync(modDirectory, patchFiles, forceDecodeOversizedStreams, cancellationToken),
             cancellationToken);
 
+    public Task<ModelPreviewResult> PreviewModelWithReferenceAsync(
+        DirectoryInfo modDirectory,
+        IReadOnlyList<FileInfo> patchFiles,
+        string gameDirectory,
+        bool forceDecodeOversizedStreams = false,
+        CancellationToken cancellationToken = default)
+        => Task.Run(
+            () => PreviewModelCoreAsync(modDirectory, patchFiles, forceDecodeOversizedStreams, cancellationToken, gameDirectory),
+            cancellationToken);
+
     private async Task<ModelPreviewResult> PreviewModelCoreAsync(
         DirectoryInfo modDirectory,
         IReadOnlyList<FileInfo> patchFiles,
         bool forceDecodeOversizedStreams,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? gameDirectory = null)
     {
         ArgumentNullException.ThrowIfNull(modDirectory);
         ArgumentNullException.ThrowIfNull(patchFiles);
@@ -174,6 +219,49 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         // stream samples are not needed to resolve materials and would otherwise be read a
         // second time while the actual preview meshes are built.
         var inspection = await InspectCoreAsync(modDirectory, patchFiles, includeGpuStreams: false, cancellationToken);
+        DirectoryInfo? referenceDirectory = null;
+        IReadOnlyList<FileInfo> effectivePatches = patchFiles;
+        var referenceOwnedByThisLoad = false;
+        try
+        {
+            // 只替换贴图/材质的模组补丁里没有 Unit：按材质（或经官方材质引用的贴图）
+            // 找回游戏原版 Unit，作为最低优先级的合成补丁参与后续同一套解析。
+            if (!inspection.TocEntries.Any(static entry => entry.TypeId == UnitTypeId) &&
+                !string.IsNullOrWhiteSpace(gameDirectory) && _gameReferences is not null)
+            {
+                var referencePatch = await TryCreateReferencePatchAsync(gameDirectory!, inspection, cancellationToken);
+                if (referencePatch is not null)
+                {
+                    referenceDirectory = referencePatch.Directory!;
+                    referenceOwnedByThisLoad = true;
+                    effectivePatches = [referencePatch, .. patchFiles];
+                    var combined = await InspectCoreAsync(modDirectory, effectivePatches, includeGpuStreams: false,
+                        cancellationToken, referenceDirectory);
+                    combined.PatchFileCount = patchFiles.Count;
+                    inspection = combined;
+                }
+            }
+            var previewResult = await BuildPreviewCoreAsync(modDirectory, patchFiles, effectivePatches, inspection,
+                referenceDirectory, forceDecodeOversizedStreams, cancellationToken);
+            ReplaceActiveReferenceRoot(referenceDirectory);
+            referenceOwnedByThisLoad = false;
+            return previewResult;
+        }
+        finally
+        {
+            if (referenceOwnedByThisLoad) DeleteReferenceDirectory(referenceDirectory);
+        }
+    }
+
+    private async Task<ModelPreviewResult> BuildPreviewCoreAsync(
+        DirectoryInfo modDirectory,
+        IReadOnlyList<FileInfo> modPatchFiles,
+        IReadOnlyList<FileInfo> effectivePatches,
+        PatchResourceInspectionResult inspection,
+        DirectoryInfo? referenceDirectory,
+        bool forceDecodeOversizedStreams,
+        CancellationToken cancellationToken)
+    {
         var catalog = await ModelPreviewPartCatalog.ReadAsync(modDirectory, inspection.TocEntries, cancellationToken);
         // 部件备选也参与预览；保留完整分支，避免后部选项在合并预算处被静默丢弃。
         var result = new ModelPreviewResult { ForceDecodeOversizedStreams = forceDecodeOversizedStreams || catalog.Parts.Count > 0 };
@@ -190,12 +278,13 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         }
 
         result.Textures.AddRange(ModelPreviewTextureIndex.Create(inspection.Textures).Values);
-        result.PatchFileCount = inspection.PatchFileCount;
+        result.PatchFileCount = modPatchFiles.Count;
         result.Error = inspection.Error;
         IReadOnlyDictionary<(string PatchPath, ulong UnitId), ModelPreviewMaterialLayout> unitMaterialLayouts;
         try
         {
-            unitMaterialLayouts = await BuildUnitMaterialLayoutsAsync(modDirectory, inspection, effectiveUnitPatchOrders, cancellationToken);
+            unitMaterialLayouts = await BuildUnitMaterialLayoutsAsync(modDirectory, inspection, effectiveUnitPatchOrders,
+                cancellationToken, referenceDirectory);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -232,11 +321,12 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             modDirectory,
             result.Textures,
             unitMaterialLayouts.Values,
-            cancellationToken);
+            cancellationToken,
+            referenceDirectory);
 
-        var patchResults = new ModelPreviewResult[patchFiles.Count];
+        var patchResults = new ModelPreviewResult[effectivePatches.Count];
         await Parallel.ForEachAsync(
-            Enumerable.Range(0, patchFiles.Count),
+            Enumerable.Range(0, effectivePatches.Count),
             new ParallelOptions
             {
                 MaxDegreeOfParallelism = MaxPatchReadParallelism,
@@ -245,13 +335,13 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             async (patchOrder, token) =>
             {
                 var patchResult = new ModelPreviewResult { ForceDecodeOversizedStreams = result.ForceDecodeOversizedStreams };
-                var patchFile = patchFiles[patchOrder];
+                var patchFile = effectivePatches[patchOrder];
                 try
                 {
                     await InspectPatchAsync(
                         modDirectory,
                         patchFile,
-                        Path.GetRelativePath(modDirectory.FullName, patchFile.FullName),
+                        GetPatchDisplayName(modDirectory, patchFile, referenceDirectory),
                         patchOrder,
                         new PatchResourceInspectionResult(),
                         patchResult,
@@ -259,7 +349,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                         cancellationToken: token,
                         includeGpuStreams: true,
                         forceDecodeOversizedStreams: result.ForceDecodeOversizedStreams,
-                        effectiveUnitPatchOrders: effectiveUnitPatchOrders);
+                        effectiveUnitPatchOrders: effectiveUnitPatchOrders,
+                        referenceRoot: referenceDirectory);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -303,27 +394,132 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         return result;
     }
 
+    /// <summary>
+    /// 按补丁内材质引用（纯贴图模组则按官方材质引用的贴图）查找原版 Unit，并写出只含
+    /// Unit 主数据与 GPU 载荷的临时参考补丁。Mod 补丁排在后面，材质/贴图仍按原优先级覆盖。
+    /// </summary>
+    private async Task<FileInfo?> TryCreateReferencePatchAsync(string gameDirectory,
+        PatchResourceInspectionResult inspection, CancellationToken cancellationToken)
+    {
+        if (_gameReferences is null || !Directory.Exists(Path.Combine(gameDirectory, "data")))
+            return null;
+        var materialIds = inspection.TocEntries
+            .Where(static entry => entry.TypeId == MaterialTypeId)
+            .Select(static entry => entry.FileId).Distinct().ToArray();
+        var textureIds = inspection.TocEntries
+            .Where(static entry => entry.TypeId == TextureTypeId)
+            .Select(static entry => entry.FileId).Distinct().ToArray();
+        if (materialIds.Length == 0 && textureIds.Length == 0)
+            return null;
+
+        IReadOnlyList<HD2Mimnt.Core.Entities.GameModelReference> models;
+        try
+        {
+            models = await _gameReferences.ReadModelReferencesAsync(gameDirectory, materialIds, textureIds, cancellationToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Trace.TraceWarning("Game reference model lookup failed: {0}", ex.Message);
+            return null;
+        }
+        if (models.Count == 0)
+            return null;
+
+        var referenceParent = Path.Combine(Path.GetTempPath(), "HD2Mimnt.ReferencePreview");
+        CleanupStaleReferenceDirectories(referenceParent);
+        var directoryPath = Path.Combine(referenceParent, Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directoryPath);
+        try
+        {
+            var entries = new Dictionary<(ulong Type, ulong Id), IasResource>();
+            foreach (var model in models)
+            {
+                if (model.UnitData.Length == 0) continue;
+                entries[(UnitTypeId, model.UnitId)] = new IasResource(model.UnitData, model.GpuData, [], [0, 0, 16, 64]);
+                foreach (var dependency in model.Dependencies)
+                {
+                    if (dependency.Main.Length == 0) continue;
+                    entries[(dependency.Type, dependency.Id)] = new IasResource(
+                        dependency.Main, dependency.Gpu, dependency.Stream, [0, 0, 16, 64]);
+                }
+            }
+            if (entries.Count == 0)
+            {
+                Directory.Delete(directoryPath);
+                return null;
+            }
+            var patchPath = Path.Combine(directoryPath, ReferencePatchName);
+            using (var toc = new FileStream(patchPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536))
+            using (var gpu = new FileStream(patchPath + ".gpu_resources", FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536))
+            using (var stream = new FileStream(patchPath + ".stream", FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536))
+            {
+                IasArchive.WriteTo(entries, toc, gpu, stream, cancellationToken);
+            }
+            return new FileInfo(patchPath);
+        }
+        catch
+        {
+            try { Directory.Delete(directoryPath, recursive: true); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            throw;
+        }
+    }
+
+    /// <summary>清理上次异常终止遗留的参考预览目录；当前活跃目录由实例持有并在替换/释放时删除。</summary>
+    private static void CleanupStaleReferenceDirectories(string parent)
+    {
+        try
+        {
+            if (!Directory.Exists(parent)) return;
+            var threshold = DateTime.UtcNow.AddDays(-1);
+            foreach (var directory in Directory.EnumerateDirectories(parent))
+            {
+                try
+                {
+                    if (Directory.GetLastWriteTimeUtc(directory) < threshold)
+                        Directory.Delete(directory, recursive: true);
+                }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static string GetPatchDisplayName(DirectoryInfo modDirectory, FileInfo patchFile, DirectoryInfo? referenceRoot) =>
+        referenceRoot is not null && PathGuard.IsInsideRoot(referenceRoot.FullName, patchFile.FullName)
+            ? patchFile.Name
+            : Path.GetRelativePath(modDirectory.FullName, patchFile.FullName);
+
     public async Task<TexturePreviewData?> PreviewTextureAsync(
         DirectoryInfo modDirectory,
         TextureInspectionItem texture,
         int maxPreviewPixels = 1048576,
         CancellationToken cancellationToken = default)
-        => await Task.Run(
-            () => PreviewTextureCoreAsync(modDirectory, texture, maxPreviewPixels, cancellationToken),
+    {
+        var referenceRoot = Volatile.Read(ref _activeReferenceRoot);
+        return await Task.Run(
+            () => PreviewTextureCoreAsync(modDirectory, texture, maxPreviewPixels, cancellationToken, referenceRoot),
             cancellationToken);
+    }
 
     private static async Task<TexturePreviewData?> PreviewTextureCoreAsync(
         DirectoryInfo modDirectory,
         TextureInspectionItem texture,
         int maxPreviewPixels,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DirectoryInfo? referenceRoot = null)
     {
         ArgumentNullException.ThrowIfNull(modDirectory);
         maxPreviewPixels = Math.Clamp(maxPreviewPixels, 256, (int)MaxExplicitSourcePreviewPixels);
-        var patchPath = PathGuard.ResolveInsideRoot(modDirectory.FullName,
-            Path.IsPathFullyQualified(texture.PatchPath)
-                ? texture.PatchPath
-                : Path.Combine(modDirectory.FullName, texture.PatchPath));
+        var candidatePath = Path.IsPathFullyQualified(texture.PatchPath)
+            ? texture.PatchPath
+            : Path.Combine(modDirectory.FullName, texture.PatchPath);
+        var patchPath = referenceRoot is not null && PathGuard.IsInsideRoot(referenceRoot.FullName, candidatePath)
+            ? candidatePath
+            : PathGuard.ResolveInsideRoot(modDirectory.FullName, candidatePath);
         if (!File.Exists(patchPath))
             return null;
 
@@ -333,7 +529,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         if (!File.Exists(payloadPath))
             return null;
 
-        await using var payloadStream = OpenRead(modDirectory, new FileInfo(payloadPath));
+        await using var payloadStream = OpenRead(modDirectory, new FileInfo(payloadPath), referenceRoot);
         var payloadOffset = texture.PayloadSource.Equals("stream", StringComparison.OrdinalIgnoreCase)
             ? texture.StreamOffset
             : texture.GpuOffset;
@@ -362,7 +558,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                 : null;
         }
 
-        await using var patchStream = OpenRead(modDirectory, new FileInfo(patchPath));
+        await using var patchStream = OpenRead(modDirectory, new FileInfo(patchPath), referenceRoot);
         var header = new byte[TextureHeaderSize];
         if (!await ReadAtAsync(patchStream, (long)texture.MainOffset + TextureHeaderOffset, header, cancellationToken) ||
             !header.AsSpan(0, 4).SequenceEqual("DDS "u8))
@@ -526,6 +722,24 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         return (long)blockWidth * blockHeight * blockBytes;
     }
 
+    /// <summary>按 DDS 头声明尺寸与 mip 数累加完整 mip 链字节数（与顶层 mip 计算同口径）。</summary>
+    private static long ComputeMipChainByteCount(PreviewTextureFormat format, int width, int height, int mipCount)
+    {
+        long total = 0;
+        var currentWidth = width;
+        var currentHeight = height;
+        for (var level = 0; level < Math.Clamp(mipCount, 1, 32); level++)
+        {
+            var size = GetTopMipByteCount(format, currentWidth, currentHeight);
+            if (size <= 0 || total > long.MaxValue - size)
+                return 0;
+            total += size;
+            currentWidth = Math.Max(1, currentWidth / 2);
+            currentHeight = Math.Max(1, currentHeight / 2);
+        }
+        return total;
+    }
+
     /// <summary>
     /// 把选中 mip 的负载解码为 BGRA 像素：BCn 家族走 BCn 解码器，未压缩与单/双通道
     /// 格式走 <see cref="DxgiTextureFormats.TryDecodeRawToBgra"/> 的手工像素转换。
@@ -610,9 +824,10 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         CancellationToken cancellationToken = default,
         bool includeGpuStreams = true,
         bool forceDecodeOversizedStreams = false,
-        IReadOnlyDictionary<ulong, int>? effectiveUnitPatchOrders = null)
+        IReadOnlyDictionary<ulong, int>? effectiveUnitPatchOrders = null,
+        DirectoryInfo? referenceRoot = null)
     {
-        await using var patchStream = OpenRead(modDirectory, patchFile);
+        await using var patchStream = OpenRead(modDirectory, patchFile, referenceRoot);
         if (patchStream.Length < HeaderSize)
             throw new InvalidDataException($"{displayName}: truncated patch header.");
 
@@ -630,9 +845,9 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             throw new InvalidDataException($"{displayName}: truncated resource index.");
 
         var gpuPath = patchFile.FullName + ".gpu_resources";
-        await using FileStream? gpuStream = File.Exists(gpuPath) ? OpenRead(modDirectory, new FileInfo(gpuPath)) : null;
+        await using FileStream? gpuStream = File.Exists(gpuPath) ? OpenRead(modDirectory, new FileInfo(gpuPath), referenceRoot) : null;
         var streamPath = patchFile.FullName + ".stream";
-        await using FileStream? streamResource = File.Exists(streamPath) ? OpenRead(modDirectory, new FileInfo(streamPath)) : null;
+        await using FileStream? streamResource = File.Exists(streamPath) ? OpenRead(modDirectory, new FileInfo(streamPath), referenceRoot) : null;
         var entryBuffer = new byte[FileEntrySize];
         for (var index = 0; index < numFiles; index++)
         {
@@ -702,7 +917,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                 {
                     texture = await ReadTextureMetadataAsync(
                         patchStream, displayName, patchFile.FullName, patchOrder, index + 1, fileId,
-                        mainOffset, mainSize, gpuOffset, gpuSize, streamOffset, streamSize, cancellationToken);
+                        mainOffset, mainSize, gpuOffset, gpuSize, streamOffset, streamSize,
+                        gpuStream?.Length ?? 0, streamResource?.Length ?? 0, cancellationToken);
                 }
                 if (texture is not null)
                 {
@@ -749,7 +965,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
     private static async Task<TextureInspectionItem?> ReadTextureMetadataAsync(
         FileStream patchStream, string displayName, string patchPath, int patchOrder, int tocEntryIndex, ulong textureId,
         ulong mainOffset, uint mainSize, ulong gpuOffset, uint gpuSize, ulong streamOffset, uint streamSize,
-        CancellationToken cancellationToken)
+        long gpuFileLength, long streamFileLength, CancellationToken cancellationToken)
     {
         if (mainSize < TextureHeaderOffset + TextureHeaderSize)
             return null;
@@ -763,29 +979,68 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         var width = MemoryMarshal.Read<int>(ddsHeader.AsSpan(16, 4));
         var mipCount = MemoryMarshal.Read<int>(ddsHeader.AsSpan(28, 4));
         var dxgiFormat = MemoryMarshal.Read<int>(ddsHeader.AsSpan(128, 4));
-        var payloadSource = streamSize > 0 ? "stream" : "gpu_resources";
-        return width > 0 && height > 0
-            ? new TextureInspectionItem
-            {
-                PatchFile = displayName,
-                PatchPath = patchPath,
-                PatchOrder = patchOrder,
-                TocEntryIndex = tocEntryIndex,
-                TextureId = textureId,
-                MainOffset = mainOffset,
-                MainSize = mainSize,
-                GpuOffset = gpuOffset,
-                GpuSize = gpuSize,
-                StreamOffset = streamOffset,
-                StreamSize = streamSize,
-                Width = width,
-                Height = height,
-                MipCount = Math.Max(mipCount, 1),
-                DxgiFormat = dxgiFormat,
-                PayloadKind = "DDS",
-                PayloadSource = payloadSource
-            }
-            : null;
+        if (width <= 0 || height <= 0)
+            return null;
+
+        var format = DxgiTextureFormats.FromDxgiFormat(dxgiFormat);
+        var topMipBytes = format == PreviewTextureFormat.Unknown ? 0 : GetTopMipByteCount(format, width, height);
+        var fullChainBytes = format == PreviewTextureFormat.Unknown
+            ? 0 : ComputeMipChainByteCount(format, width, height, Math.Max(mipCount, 1));
+        // 常规补丁行在 +60 写 streamSize；部分导出器生成的补丁把该字段写成与 DDS 尺寸/格式
+        // 相关的固定值而非真实长度（实测同一尺寸/格式的贴图字段完全相同且远超 .stream 长度），
+        // 真实载荷长度需由 DDS 头计算。优先信任落在 .stream 范围内且够读完顶层 mip 的显式
+        // streamSize，否则按 gpuSize 是否足以容纳顶层/完整 mip 链选择 gpu_resources 或按 DDS
+        // 尺寸计算出的 stream 切片，避免整张贴图被误判为缺失而显示成白膜。
+        var streamSizeValid = streamSize > 0 && streamOffset < (ulong)streamFileLength &&
+            streamSize <= (ulong)(streamFileLength - (long)streamOffset);
+        var gpuRangeValid = gpuSize > 0 && gpuOffset < (ulong)gpuFileLength &&
+            gpuSize <= (ulong)(gpuFileLength - (long)gpuOffset);
+        var gpuHasCompleteTopMip = gpuRangeValid && (topMipBytes <= 0 || gpuSize >= (ulong)topMipBytes);
+        string payloadSource;
+        var effectiveStreamSize = streamSize;
+        if (streamSizeValid)
+        {
+            payloadSource = "stream";
+        }
+        else if (gpuHasCompleteTopMip)
+        {
+            payloadSource = "gpu_resources";
+        }
+        else if (fullChainBytes > 0 && streamOffset < (ulong)streamFileLength)
+        {
+            payloadSource = "stream";
+            var available = streamFileLength - (long)streamOffset;
+            effectiveStreamSize = (uint)Math.Min(
+                Math.Min(fullChainBytes, available), uint.MaxValue);
+        }
+        else if (gpuRangeValid)
+        {
+            payloadSource = "gpu_resources";
+        }
+        else
+        {
+            payloadSource = streamSize > 0 ? "stream" : "gpu_resources";
+        }
+        return new TextureInspectionItem
+        {
+            PatchFile = displayName,
+            PatchPath = patchPath,
+            PatchOrder = patchOrder,
+            TocEntryIndex = tocEntryIndex,
+            TextureId = textureId,
+            MainOffset = mainOffset,
+            MainSize = mainSize,
+            GpuOffset = gpuOffset,
+            GpuSize = gpuSize,
+            StreamOffset = streamOffset,
+            StreamSize = payloadSource == "stream" ? effectiveStreamSize : 0,
+            Width = width,
+            Height = height,
+            MipCount = Math.Max(mipCount, 1),
+            DxgiFormat = dxgiFormat,
+            PayloadKind = "DDS",
+            PayloadSource = payloadSource
+        };
     }
 
     private static async Task<TextureInspectionItem?> TryReadEmbeddedPngAsync(
@@ -793,9 +1048,12 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         ulong mainOffset, uint mainSize, ulong gpuOffset, uint gpuSize, ulong streamOffset, uint streamSize,
         CancellationToken cancellationToken)
     {
-        var payloadStream = streamSize > 0 ? streamResource : gpuStream;
-        var payloadOffset = streamSize > 0 ? streamOffset : gpuOffset;
-        var payloadSize = streamSize > 0 ? streamSize : gpuSize;
+        var streamLength = streamResource?.Length ?? 0;
+        var useStream = streamSize > 0 && streamResource is not null &&
+            streamOffset < (ulong)streamLength && streamSize <= (ulong)(streamLength - (long)streamOffset);
+        var payloadStream = useStream ? streamResource : gpuStream;
+        var payloadOffset = useStream ? streamOffset : gpuOffset;
+        var payloadSize = useStream ? streamSize : gpuSize;
         if (payloadStream is null || payloadSize < 24 || !IsRangeInBounds(payloadOffset, payloadSize, payloadStream.Length))
             return null;
 
@@ -842,7 +1100,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             DirectoryInfo modDirectory,
             PatchResourceInspectionResult inspection,
             IReadOnlyDictionary<ulong, int> effectiveUnitPatchOrders,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            DirectoryInfo? referenceRoot = null)
     {
         var textureIds = inspection.Textures
             .Select(static texture => texture.TextureId)
@@ -855,7 +1114,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         foreach (var entry in resourceEntries)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var data = await ReadMainResourceAsync(modDirectory, entry, cancellationToken);
+            var data = await ReadMainResourceAsync(modDirectory, entry, cancellationToken, referenceRoot);
             if (data is null)
                 continue;
 
@@ -870,7 +1129,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                      effectiveUnitPatchOrders.TryGetValue(entry.FileId, out var effectiveOrder) && effectiveOrder == entry.PatchOrder))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var data = await ReadMainResourceAsync(modDirectory, entry, cancellationToken);
+            var data = await ReadMainResourceAsync(modDirectory, entry, cancellationToken, referenceRoot);
             if (data is null)
                 continue;
 
@@ -1025,28 +1284,23 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             return new Dictionary<int, IReadOnlyList<ModelPreviewMaterialSection>>();
 
         var transforms = TryReadUnitTransforms(data);
-        var preferredLodIndex = int.MaxValue;
-        for (var meshIndex = 0; meshIndex < meshCount; meshIndex++)
-        {
-            var relativeOffset = ReadInt32(data, offsetsStart + meshIndex * sizeof(uint));
-            var meshOffset = meshInfoOffset + relativeOffset;
-            if (relativeOffset < 0 || !IsRangeInBounds(meshOffset, meshInfoSize, data.Length))
-                continue;
-
-            var lodIndex = ReadInt32(data, meshOffset + meshInfoLodIndexOffset);
-            if (lodIndex >= 0)
-                preferredLodIndex = Math.Min(preferredLodIndex, lodIndex);
-        }
+        // 原版 Unit 用 LOD 分组（hash thin("lod")）标注可见网格的各档细节；只保留每组最高
+        // 细节档，既避免同网格多档重叠，也排除阴影/碰撞体等非可见分组与未入组网格。
+        // 无可见 LOD 分组（含模组导入的 Unit）时保留全部网格。
+        var preferredLodMeshIndices = TryReadPreferredLodMeshIndices(data, meshCount);
 
         var sectionsByStream = new Dictionary<int, List<ModelPreviewMaterialSection>>();
         for (var meshIndex = 0; meshIndex < meshCount; meshIndex++)
         {
+            if (preferredLodMeshIndices is not null && !preferredLodMeshIndices.Contains(meshIndex))
+                continue;
             var relativeOffset = ReadInt32(data, offsetsStart + meshIndex * sizeof(uint));
             var meshOffset = meshInfoOffset + relativeOffset;
             if (relativeOffset < 0 || !IsRangeInBounds(meshOffset, meshInfoSize, data.Length))
                 continue;
 
             var streamIndex = ReadInt32(data, meshOffset + meshInfoStreamIndexOffset);
+            // 偏移 56 是 SkeletonMapIdx（骨骼调色板索引），不是 LOD 索引；仅用于蒙皮 palette。
             var lodIndex = ReadInt32(data, meshOffset + meshInfoLodIndexOffset);
             var transformIndex = ReadInt32(data, meshOffset + meshInfoTransformIndexOffset);
             var meshMaterialCount = ReadInt32(data, meshOffset + meshInfoMaterialCountOffset);
@@ -1061,15 +1315,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                 !IsRangeInBounds(sectionsOffset, sectionCount * meshSectionSize, data.Length))
                 continue;
 
-            // A Unit can store the same visible part in several LODs, sometimes in one
-            // combined GPU stream. Rendering every LOD both overlaps the geometry and
-            // consumes the global preview budget before later body parts are reached.
-            // Keep the highest-detail available LOD while retaining negative LOD proxy
-            // records for the existing inspection/hiding controls.
             if (!sectionsByStream.ContainsKey(streamIndex))
                 sectionsByStream.Add(streamIndex, []);
-            if (lodIndex >= 0 && preferredLodIndex != int.MaxValue && lodIndex != preferredLodIndex)
-                continue;
 
             var transform = transformIndex >= 0 && transformIndex < transforms.Count
                 ? transforms[transformIndex]
@@ -1146,18 +1393,89 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
     }
 
     /// <summary>
+    /// 读取原版 Unit 的 LOD 分组：只接受 hash 为 murmur64("lod")（高 32 位）的可见分组，
+    /// 每组取距离区间最高细节档（Max 最大，其次 Min 最大）的网格索引并集；阴影等分组与
+    /// 未入组网格（碰撞体、包围盒）都不在返回集合内。找不到可见分组时返回 null。
+    /// </summary>
+    private static HashSet<int>? TryReadPreferredLodMeshIndices(byte[] data, int meshCount)
+    {
+        const int lodGroupListOffset = 0x30;
+        const uint lodGroupHash = 0x0C5BC110;
+        if (data.Length < lodGroupListOffset + sizeof(int)) return null;
+        var listOffset = ReadInt32(data, lodGroupListOffset);
+        if (!IsRangeInBounds(listOffset, sizeof(int), data.Length)) return null;
+        var groupCount = ReadInt32(data, listOffset);
+        if (groupCount <= 0 || groupCount > 1024 ||
+            !IsRangeInBounds((long)listOffset + sizeof(int), (long)groupCount * sizeof(int), data.Length))
+            return null;
+
+        HashSet<int>? preferred = null;
+        for (var groupIndex = 0; groupIndex < groupCount; groupIndex++)
+        {
+            var groupOffset = ReadInt32(data, listOffset + sizeof(int) + groupIndex * sizeof(int));
+            if (groupOffset < 0) continue;
+            var group = (long)listOffset + groupOffset;
+            if (!IsRangeInBounds(group, 20, data.Length)) continue;
+            // LODGroup.Header = {Unk00 u32, UnkHash ThinHash u32, Unk01 u32}，随后 footerCount、entryCount。
+            if (ReadUInt32(data, checked((int)group) + 4) != lodGroupHash) continue;
+            var footerCount = ReadInt32(data, checked((int)group) + 12);
+            var entryCount = ReadInt32(data, checked((int)group) + 16);
+            if (footerCount < 0 || footerCount > 1024 || entryCount <= 0 || entryCount > 4096) continue;
+            var entryOffsetsStart = group + 20;
+            var footerOffsetsStart = entryOffsetsStart + (long)entryCount * sizeof(int);
+            if (!IsRangeInBounds(footerOffsetsStart, (long)footerCount * sizeof(int), data.Length)) continue;
+
+            var bestMax = float.NegativeInfinity;
+            var bestMin = float.NegativeInfinity;
+            List<int>? bestMeshes = null;
+            for (var entryIndex = 0; entryIndex < entryCount; entryIndex++)
+            {
+                var relativeOffset = ReadInt32(data,
+                    checked((int)(entryOffsetsStart + entryIndex * sizeof(int))));
+                if (relativeOffset < 0) continue;
+                var entry = group + relativeOffset;
+                if (!IsRangeInBounds(entry, 12, data.Length)) continue;
+                var max = BitConverter.ToSingle(data, checked((int)entry));
+                var min = BitConverter.ToSingle(data, checked((int)entry) + 4);
+                var indexCount = ReadInt32(data, checked((int)entry) + 8);
+                if (indexCount <= 0 || indexCount > 16_384 ||
+                    !IsRangeInBounds(entry + 12, (long)indexCount * sizeof(int), data.Length))
+                    continue;
+                if (!float.IsFinite(max) || !float.IsFinite(min)) continue;
+                if (bestMeshes is not null && (max < bestMax || (max == bestMax && min <= bestMin))) continue;
+
+                var meshes = new List<int>(indexCount);
+                for (var index = 0; index < indexCount; index++)
+                {
+                    var meshIndex = ReadInt32(data,
+                        checked((int)(entry + 12 + index * sizeof(int))));
+                    if ((uint)meshIndex < (uint)meshCount) meshes.Add(meshIndex);
+                }
+                if (meshes.Count == 0) continue;
+                bestMax = max;
+                bestMin = min;
+                bestMeshes = meshes;
+            }
+            if (bestMeshes is null) continue;
+            preferred ??= [];
+            foreach (var meshIndex in bestMeshes) preferred.Add(meshIndex);
+        }
+        return preferred;
+    }
+
+    /// <summary>
     /// Material texture entries are stored as a parallel semantic-hash table followed
     /// by resource IDs. Keeping that pairing lets the preview choose the actual albedo
     /// input instead of guessing between same-sized normal, mask and color textures.
     /// </summary>
     internal static ModelPreviewMaterialTextures? TryReadMaterialTextures(
         byte[] data,
-        IReadOnlySet<ulong> availableTextureIds)
+        IReadOnlySet<ulong>? availableTextureIds)
     {
         const int textureCountOffset = 0x40;
         const int textureTableOffset = 0x88;
         const uint baseColorMetalMapSemantic = 0x848BA63B;
-        if (data.Length < textureTableOffset || availableTextureIds.Count == 0)
+        if (data.Length < textureTableOffset || (availableTextureIds is not null && availableTextureIds.Count == 0))
             return null;
 
         var textureCount = ReadInt32(data, textureCountOffset);
@@ -1183,7 +1501,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         {
             var semanticId = ReadUInt32(data, textureTableOffset + index * sizeof(uint));
             var textureId = ReadUInt64(data, checked((int)(textureIdsOffset + index * sizeof(ulong))));
-            if (!availableTextureIds.Contains(textureId))
+            if (availableTextureIds is not null && !availableTextureIds.Contains(textureId))
                 continue;
 
             textureIds.Add(textureId);
@@ -1518,7 +1836,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
     private static async Task<byte[]?> ReadMainResourceAsync(
         DirectoryInfo modDirectory,
         PatchTocInspectionItem entry,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DirectoryInfo? referenceRoot = null)
     {
         if (entry.MainSize == 0 || entry.MainSize > MaxReferenceScanBytes)
             return null;
@@ -1526,7 +1845,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         if (!File.Exists(entry.PatchPath))
             return null;
 
-        await using var stream = OpenRead(modDirectory, new FileInfo(entry.PatchPath));
+        await using var stream = OpenRead(modDirectory, new FileInfo(entry.PatchPath), referenceRoot);
         if (!IsRangeInBounds(entry.MainOffset, entry.MainSize, stream.Length))
             return null;
 
@@ -1538,7 +1857,8 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         DirectoryInfo modDirectory,
         IReadOnlyList<TextureInspectionItem> textures,
         IEnumerable<ModelPreviewMaterialLayout> materialLayouts,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DirectoryInfo? referenceRoot = null)
     {
         var referencedColorTextureIds = materialLayouts
             .SelectMany(static layout => layout.SectionsByStream.Values)
@@ -1568,7 +1888,7 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
             },
             async (texture, token) =>
             {
-                if (await IsPureBlackPlaceholderAsync(modDirectory, texture, token))
+                if (await IsPureBlackPlaceholderAsync(modDirectory, texture, token, referenceRoot))
                     pureBlackIds.TryAdd(texture.TextureId, 0);
             });
         return pureBlackIds.Keys.ToHashSet();
@@ -1577,13 +1897,14 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
     private static async Task<bool> IsPureBlackPlaceholderAsync(
         DirectoryInfo modDirectory,
         TextureInspectionItem texture,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        DirectoryInfo? referenceRoot = null)
     {
         // 直接解码低分辨率 mip 做像素判定，不按压缩块字节模式预筛：导出工具重编码的
         // 纯黑占位图块间存在量化微差（实测夏安原皮模组的 BC7 黑块仅"近似相同"且
         // alpha 254），块一致性检查会漏判。解码确认同时保证真实人脸/身体贴图永远不会
         // 仅凭压缩头部被剔除。
-        var preview = await PreviewTextureCoreAsync(modDirectory, texture, 65_536, cancellationToken);
+        var preview = await PreviewTextureCoreAsync(modDirectory, texture, 65_536, cancellationToken, referenceRoot);
         return preview?.BgraPixels is { } pixels && ModelPreviewMaterialVariantSelector.IsOpaqueBgraPureBlack(pixels);
     }
 
@@ -1733,6 +2054,12 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
                 {
                     configuredSections = sectionsForStream;
                     hasConfiguredSections = true;
+                }
+                else if (materialLayout is not null && materialLayout.SectionsByStream.Count > 0)
+                {
+                    // 该 Unit 已按可见 LOD 配置好材质分段；未出现的流（阴影、碰撞等）不再走
+                    // 整流通用解码，否则会把被 LOD 筛掉的网格重新带入预览。
+                    continue;
                 }
                 if (hasConfiguredSections && configuredSections.Count == 0)
                     continue;
@@ -2494,7 +2821,17 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
     {
         size = usesLegacyVertexFormats
             ? format switch { 0 => 4, 1 => 8, 2 => 12, 3 => 16, 4 or 24 or 25 or 26 or 29 => 4, 20 => 16, 31 => 8, _ => 0 }
-            : format switch { 0 => 4, 1 => 8, 2 => 12, 3 => 16, 4 or 28 or 30 or 33 => 4, 35 => 8, _ => 0 };
+            // 当前版本沿用上游 VertexFormat 枚举：21–30 多为 32 位整数/规范压缩分量，
+            // 29 是 R10G10B10A2（4 字节），32–35 是半精度浮点。官方载具的骨骼权重/索引流
+            // 使用 29/28，缺尺寸会把整条 Geometry 判为不可解码，导致只剩 LOD 0 的一小部分。
+            : format switch
+            {
+                0 => 4, 1 => 8, 2 => 12, 3 => 16, 4 => 4,
+                21 => 4, 22 => 8, 23 => 12, 24 => 16,
+                25 => 1, 26 => 2, 27 => 3, 28 => 4, 29 => 4, 30 => 4,
+                32 => 2, 33 => 4, 34 => 6, 35 => 8,
+                _ => 0
+            };
         return size != 0;
     }
 
@@ -2533,10 +2870,15 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader
         return directory.Exists;
     }
 
-    private static FileStream OpenRead(DirectoryInfo modDirectory, FileInfo file) => new(
-        PathGuard.ResolveInsideRoot(modDirectory.FullName, file.FullName),
-        FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 81920,
-        FileOptions.Asynchronous | FileOptions.RandomAccess);
+    private static FileStream OpenRead(DirectoryInfo modDirectory, FileInfo file, DirectoryInfo? referenceRoot = null)
+    {
+        var path = PathGuard.IsInsideRoot(modDirectory.FullName, file.FullName) ||
+                   (referenceRoot is not null && PathGuard.IsInsideRoot(referenceRoot.FullName, file.FullName))
+            ? Path.GetFullPath(file.FullName)
+            : PathGuard.ResolveInsideRoot(modDirectory.FullName, file.FullName);
+        return new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 81920,
+            FileOptions.Asynchronous | FileOptions.RandomAccess);
+    }
 
     private sealed record CompactSectionGeometry(
         float[] Positions,
