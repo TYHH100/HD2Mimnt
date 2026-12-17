@@ -141,6 +141,7 @@ internal sealed class DeploymentPlanBuilder
         IReadOnlyDictionary<Guid, Mod> modsById,
         DeploymentMethod fallbackMethod,
         DeploymentOrder order,
+        bool lockLoaders = true,
         CancellationToken cancellationToken = default)
     {
         var normalizedGamePath = NormalizeGamePath(gamePath);
@@ -191,12 +192,12 @@ internal sealed class DeploymentPlanBuilder
         }
 
         AssignTargets(plan);
-        ValidateTargetedLoaderRole(plan, changedModId);
+        ValidateTargetedLoaderRole(plan, changedModId, lockLoaders);
         return plan;
     }
 
-    /// <summary>更新可能改变加载器身份；自动部署仍要阻止把已部署配置变成互斥或缺加载器。</summary>
-    private static void ValidateTargetedLoaderRole(DeploymentPlan plan, Guid changedModId)
+    /// <summary>更新可能改变加载器身份；自动部署仍要阻止把已部署配置变成互斥组合，锁定加载器时还要求依赖/SmoothBoot 有宿主加载器。</summary>
+    private static void ValidateTargetedLoaderRole(DeploymentPlan plan, Guid changedModId, bool lockLoaders)
     {
         var changed = plan.Mods.SingleOrDefault(mod => mod.Mod.Id == changedModId);
         if (changed == null) return;
@@ -209,6 +210,7 @@ internal sealed class DeploymentPlanBuilder
         {
             throw new InvalidOperationException($"更新后加载器组合无效：{ex.Message}，已跳过自动部署");
         }
+        if (!lockLoaders) return;
         var role = BslProfilePolicy.Role(changed.Mod);
         if (!BslProfilePolicy.IsLoader(role) && role is BslModRole.Dependency or BslModRole.SmoothBoot
             && !roles.Any(BslProfilePolicy.IsLoader))

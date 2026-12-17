@@ -1723,6 +1723,52 @@ public class DeploymentServiceIntegrationTests : IDisposable
     }
 
     [Fact]
+    public async Task ReconcileAfterModUpdate_DependencyModWithoutLoader_WhenLoadersUnlocked_ShouldDeploy()
+    {
+        var service = CreateSettingsBackedService(
+            (SettingKeys.GamePath, _testTargetDir),
+            (SettingKeys.ProfilesLockLoaders, false));
+        var mod = await AddPatchModAsync("dependency", "0123456789abcdef.patch_7");
+        await File.WriteAllTextAsync(Path.Combine(mod.Path, "manifest.json"),
+            """{"Version":1,"Name":"dependency","requires":{"shared_loader_api":1}}""");
+        var profile = await AddPatchProfileAsync(mod);
+        var deployed = await service.DeployProfileAsync(profile.Id, DeploymentMethod.Copy,
+            DeploymentOrder.TopToBottom, _testTargetDir);
+        Assert.Equal(DeploymentStatus.Completed, deployed.Status);
+        File.WriteAllText(Path.Combine(mod.Path, "0123456789abcdef.patch_7"), "dependency-updated");
+
+        var result = await service.ReconcileAfterModUpdateAsync(mod.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(DeploymentStatus.Completed, result!.Status);
+        Assert.Equal("dependency-updated",
+            File.ReadAllText(Path.Combine(_testTargetDir, "data", "0123456789abcdef.patch_0")));
+    }
+
+    [Fact]
+    public async Task ReconcileAfterModUpdate_DependencyModWithoutLoader_WhenLoadersLocked_ShouldSkipWithError()
+    {
+        var unlocked = CreateSettingsBackedService(
+            (SettingKeys.GamePath, _testTargetDir),
+            (SettingKeys.ProfilesLockLoaders, false));
+        var locked = CreateSettingsBackedService((SettingKeys.GamePath, _testTargetDir));
+        var mod = await AddPatchModAsync("dependency-locked", "0123456789abcdef.patch_7");
+        await File.WriteAllTextAsync(Path.Combine(mod.Path, "manifest.json"),
+            """{"Version":1,"Name":"dependency-locked","requires":{"shared_loader_api":1}}""");
+        var profile = await AddPatchProfileAsync(mod);
+        await unlocked.DeployProfileAsync(profile.Id, DeploymentMethod.Copy, DeploymentOrder.TopToBottom, _testTargetDir);
+        File.WriteAllText(Path.Combine(mod.Path, "0123456789abcdef.patch_7"), "dependency-updated");
+
+        var result = await locked.ReconcileAfterModUpdateAsync(mod.Id);
+
+        Assert.NotNull(result);
+        Assert.Equal(DeploymentStatus.Failed, result!.Status);
+        Assert.Contains("更新后该模组需要加载器", result.ErrorMessage);
+        Assert.Equal("dependency-locked",
+            File.ReadAllText(Path.Combine(_testTargetDir, "data", "0123456789abcdef.patch_0")));
+    }
+
+    [Fact]
     public async Task DeployProfile_AlreadyCurrent_MessageListsSkippedMods()
     {
         var deployed = await AddPatchModAsync("Deployed", "9ba626afa44a3aa3.patch_0");

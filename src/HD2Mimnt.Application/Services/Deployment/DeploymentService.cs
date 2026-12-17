@@ -738,8 +738,10 @@ public class DeploymentService
                 ?? DeploymentPlanBuilder.ParseOrder(_settingsService?.GetSetting(
                     SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString()))
                 ?? DeploymentOrder.TopToBottom;
+            // 与手动部署一致：关闭“锁定加载器”后不再要求依赖/SmoothBoot 必须有宿主加载器。
+            var lockLoaders = _settingsService?.IsLoaderOrderLocked() ?? true;
             var plan = await _planBuilder.BuildTargetedPlanAsync(effective, modId, profile, current, modsById,
-                fallbackMethod, fallbackOrder, cancellationToken);
+                fallbackMethod, fallbackOrder, lockLoaders, cancellationToken);
             return await ApplyPlanAsync(plan, profile, progress, targeted: true, cancellationToken);
         }
         catch (OperationCanceledException)

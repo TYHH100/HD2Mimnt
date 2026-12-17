@@ -163,8 +163,12 @@ public partial class ModService
     {
         // 先归入目标 ID，缩略图直接写到当前模组的文件名上，避免留下本次临时编号的孤儿缩略图。
         prepared.Id = id;
-        await CommitPreparedReplacementAsync(id, prepared, null, null, cancellationToken, progress, null,
+        var replacement = await CommitPreparedReplacementAsync(id, prepared, null, null, cancellationToken, progress, null,
             forceReplacement: false, deploymentProgress: null, requirePatch: false);
+        // 同 GUID 导入没有结果弹窗，自动增量部署失败只能靠日志留痕，避免静默停留在旧部署。
+        if (replacement.Deployment is { Status: not DeploymentStatus.Completed } deployment)
+            _logger?.LogWarning("同 GUID 导入更新后的自动增量部署未完成: {ModId} {Status} {Error}",
+                id, deployment.Status, deployment.ErrorMessage ?? replacement.CleanupWarning);
         if (sourceLink != null)
         {
             var linked = await SetPlatformLinkAsync(id, sourceLink, cancellationToken);

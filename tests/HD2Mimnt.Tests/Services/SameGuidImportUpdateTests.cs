@@ -1,6 +1,10 @@
 using System.IO.Compression;
 using HD2Mimnt.Application.Services;
+using HD2Mimnt.Core.Entities;
+using HD2Mimnt.Core.Enums;
+using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Infrastructure.Data;
+using HD2Mimnt.Infrastructure.Deployment;
 using HD2Mimnt.Infrastructure.Repositories;
 using HD2Mimnt.Infrastructure.Archive;
 
@@ -91,12 +95,48 @@ public sealed class SameGuidImportUpdateTests : IDisposable
         Assert.Equal("1.1.0", (await _mods.GetModByIdAsync(id))!.Version);
     }
 
-    private string CreateArchive(string version)
+    [Fact]
+    public async Task SameGuidImport_DeployedDependencyMod_WithLoadersUnlocked_ShouldReconcileDeployment()
+    {
+        var gameRoot = Path.Combine(_root, "game");
+        Directory.CreateDirectory(Path.Combine(gameRoot, "data"));
+        await _settings.SetSettingsAsync(new Dictionary<string, object>
+        {
+            [SettingKeys.GamePath] = gameRoot,
+            [SettingKeys.ProfilesLockLoaders] = false
+        });
+        var profiles = new ProfileRepository(_db);
+        var deployments = new DeploymentRepository(_db);
+        var deploymentService = new DeploymentService(profiles, _repository, deployments,
+            new IDeploymentMethod[] { new CopyDeploymentMethod() }, settingsService: _settings);
+        var profileService = new ProfileService(profiles, _repository, _settings, deployments);
+        var mods = new ModService(_repository, Library, new SharpCompressArchiveExtractor(),
+            deploymentService: deploymentService, tempDirectory: Path.Combine(_root, "temp"),
+            settingsService: _settings, profileService: profileService);
+
+        var first = await mods.ImportModWithResultAsync(CreateArchive("1", requiresLoader: true));
+        var profile = new Profile { Id = Guid.NewGuid(), Name = "Deployed" };
+        await profiles.AddAsync(profile);
+        await profileService.AddModToProfileAsync(profile.Id, first.Id);
+        var deployed = await deploymentService.DeployProfileAsync(profile.Id, DeploymentMethod.Copy,
+            DeploymentOrder.TopToBottom, gameRoot);
+        Assert.Equal(DeploymentStatus.Completed, deployed.Status);
+        Assert.Equal("content-1", await File.ReadAllTextAsync(Path.Combine(gameRoot, "data", Patch)));
+
+        var second = await mods.ImportModWithResultAsync(CreateArchive("2", requiresLoader: true));
+
+        Assert.True(second.Updated);
+        Assert.Equal("content-2", await File.ReadAllTextAsync(Path.Combine(gameRoot, "data", Patch)));
+        Assert.Contains(await deployments.GetByModIdAsync(first.Id), record => record.ModVersion == "1.1.0");
+    }
+
+    private string CreateArchive(string version, bool requiresLoader = false)
     {
         var path = Path.Combine(_root, "same-guid-" + version + "-" + Guid.NewGuid().ToString("N") + ".zip");
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         using (var writer = new StreamWriter(zip.CreateEntry("manifest.json").Open()))
-            writer.Write("{\"Guid\":\"" + ModGuid + "\",\"Name\":\"Same mod\",\"Version\":\"" + version + "\",\"Author\":\"Author\"}");
+            writer.Write("{\"Guid\":\"" + ModGuid + "\",\"Name\":\"Same mod\",\"Version\":\"" + version
+                + "\",\"Author\":\"Author\"" + (requiresLoader ? ",\"requires\":{\"shared_loader_api\":1}" : "") + "}");
         using (var writer = new StreamWriter(zip.CreateEntry(Patch).Open())) writer.Write("content-" + version);
         return path;
     }
