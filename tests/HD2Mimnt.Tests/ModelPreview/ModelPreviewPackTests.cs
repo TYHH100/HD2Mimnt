@@ -107,6 +107,21 @@ public sealed class ModelPreviewPackTests
             ]
         });
         source.CatalogUnitIds.UnionWith([0xAA, 0xBB, 0xCC]);
+        source.Armors.Add(new ModelPreviewArmorOption
+        {
+            Id = ModelPreviewArmorSelection.AllId,
+            Ids = [ModelPreviewArmorSelection.AllId],
+            Name = "All model parts",
+            IsAll = true,
+            MeshCount = 1
+        });
+        source.Armors.Add(new ModelPreviewArmorOption
+        {
+            Id = "1d6dc4216e7ce52d",
+            Ids = ["1d6dc4216e7ce52d", "a856edff49cfdd95"],
+            Name = "A-9 Helljumper",
+            MeshCount = 1
+        });
 
         using var stream = new MemoryStream();
         ModelPreviewPack.Write(stream, source);
@@ -179,6 +194,17 @@ public sealed class ModelPreviewPackTests
         Assert.Equal([0xAAUL], part.Options[0].UnitIds);
         Assert.Equal([0xBBUL], part.Options[1].UnitIds);
         Assert.Equal([0xAAUL, 0xBBUL, 0xCCUL], result.CatalogUnitIds.Order());
+
+        Assert.Equal(2, result.Armors.Count);
+        Assert.True(result.Armors[0].IsAll);
+        Assert.Equal(ModelPreviewArmorSelection.AllId, result.Armors[0].Id);
+        Assert.Equal("All model parts", result.Armors[0].Name);
+        Assert.Equal(1, result.Armors[0].MeshCount);
+        Assert.Equal("1d6dc4216e7ce52d", result.Armors[1].Id);
+        Assert.Equal(["1d6dc4216e7ce52d", "a856edff49cfdd95"], result.Armors[1].Ids);
+        Assert.Equal("A-9 Helljumper", result.Armors[1].Name);
+        Assert.Equal(1, result.Armors[1].MeshCount);
+        Assert.False(result.Armors[1].IsAll);
     }
 
     [Fact]
@@ -206,6 +232,7 @@ public sealed class ModelPreviewPackTests
         Assert.Null(mesh.Skinning);
         Assert.Null(mesh.ColorTextureId);
         Assert.Empty(mesh.ArmorIds);
+        Assert.Empty(result.Armors);
         Assert.Equal(ModelPreviewMaterialTextureSet.Empty.AllTextureIds, mesh.MaterialTextures.AllTextureIds);
     }
 

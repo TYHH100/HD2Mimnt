@@ -4393,7 +4393,7 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="Settings.Compatibility.Reset" xml:space="preserve"><value>兼容性设置已恢复默认值</value></data>
   <data name="Settings.Compatibility.ShowResults" xml:space="preserve"><value>查看检查结果</value></data>
   <data name="Settings.Compatibility.Data.Title" xml:space="preserve"><value>游戏参考数据</value></data>
-  <data name="Settings.Compatibility.Data.Help" xml:space="preserve"><value>从设置的游戏目录构建并保存索引，重启后复用。启动、进入此页及兼容性读取时检测归档变化，过期自动重建；不复制整份游戏资源。护甲名称在线缓存每天按需更新，也可手动更新。</value></data>
+  <data name="Settings.Compatibility.Data.Help" xml:space="preserve"><value>从设置的游戏目录构建并保存索引，重启后复用。启动、进入此页及兼容性读取时检测归档变化，过期自动重建；不复制整份游戏资源。护甲名称在线缓存长期保存在本地，仅手动更新。护甲套装索引长期保存在本地，仅手动更新，模型预览只读取其缓存。</value></data>
   <data name="Settings.Compatibility.Data.NotLoaded" xml:space="preserve"><value>正在读取缓存状态</value></data>
   <data name="Settings.Compatibility.Data.State.Missing" xml:space="preserve"><value>尚未构建</value></data>
   <data name="Settings.Compatibility.Data.State.Ready" xml:space="preserve"><value>已保存，可复用</value></data>
@@ -4403,6 +4403,15 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="Settings.Compatibility.Data.Build" xml:space="preserve"><value>构建并保存 / 重新构建</value></data>
   <data name="Settings.Compatibility.Data.Built" xml:space="preserve"><value>游戏参考索引已构建并保存</value></data>
   <data name="Settings.Compatibility.Data.NamesUpdated" xml:space="preserve"><value>名称数据已更新：{0:N0} 个资源，{1:N0} 个归档</value></data>
+  <data name="Settings.Compatibility.Data.RefreshArmorIndex" xml:space="preserve"><value>更新护甲套装索引</value></data>
+  <data name="Settings.Compatibility.Data.ArmorUpdated" xml:space="preserve"><value>护甲套装索引已更新：{0:N0} 个套装 · {1:N0} 个 Unit</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.Title" xml:space="preserve"><value>护甲套装索引</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.Help" xml:space="preserve"><value>手动更新时从 filediver 数据仓库获取，保存在本地长期复用；模型预览只读取已保存的缓存，不会主动下载。</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.NotLoaded" xml:space="preserve"><value>正在读取护甲索引状态</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.State.Missing" xml:space="preserve"><value>尚未下载</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.State.Ready" xml:space="preserve"><value>已保存，可离线复用</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.State.Unavailable" xml:space="preserve"><value>更新失败，保留旧缓存</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.Status" xml:space="preserve"><value>{0} · 更新于 {1}&#10;{2:N0} 个套装 · {3:N0} 个 Unit&#10;{4}</value></data>
   <data name="Settings.ResetFailed" xml:space="preserve"><value>恢复设置失败：{0}</value></data>
   <data name="ModBinarySearch.NavItem" xml:space="preserve"><value>模组二分排查</value></data>
   <data name="ModBinarySearch.Title" xml:space="preserve"><value>模组二分排查</value></data>
@@ -4532,6 +4541,8 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModelPreview.OptionsHelp" xml:space="preserve"><value>修改后点击“更新预览”。这里只调整预览，不会修改配置或部署文件。</value></data>
   <data name="ModelPreview.GameParts" xml:space="preserve"><value>游戏内部件</value></data>
   <data name="ModelPreview.GamePartsHelp" xml:space="preserve"><value>与游戏内面板一致，仅影响当前预览。</value></data>
+  <data name="ModelPreview.ArmorSet" xml:space="preserve"><value>护甲套装</value></data>
+  <data name="ModelPreview.AllArmors" xml:space="preserve"><value>全部模型部件</value></data>
   <data name="ModelPreview.TextureResolution" xml:space="preserve"><value>贴图预览分辨率</value></data>
   <data name="ModelPreview.ForceDecodeOversizedStreams" xml:space="preserve"><value>强制加载超大网格（提高预览上限）</value></data>
   <data name="ModelPreview.ForceDecodeOversizedStreamsHelp" xml:space="preserve"><value>加载因达到默认上限而跳过的高精度网格。会显著增加内存占用和加载时间，并可能降低预览流畅度；仍保留硬性安全上限。</value></data>

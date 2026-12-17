@@ -3835,6 +3835,21 @@ public sealed partial class FluentAvaloniaUiTests
             CancellationToken cancellationToken = default) => throw new InvalidOperationException("Refresh not expected");
     }
 
+    private sealed class OfflineArmorSetIndex : HD2Mimnt.Core.Interfaces.IArmorSetIndexProvider
+    {
+        private static readonly ArmorSetIndexSnapshot Snapshot = new()
+        {
+            Source = "offline test fixture",
+            CachePath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "armor-sets.dl_bin")
+        };
+
+        public Task<ArmorSetIndexSnapshot> GetAsync(bool refresh = false, CancellationToken cancellationToken = default)
+            => Task.FromResult(Snapshot);
+
+        public Task<ArmorSetIndexSnapshot?> GetCachedAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<ArmorSetIndexSnapshot?>(Snapshot);
+    }
+
     private sealed class UiScope : IAsyncDisposable
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), $"HD2Mimnt-FluentUi-{Guid.NewGuid():N}");
@@ -3852,6 +3867,7 @@ public sealed partial class FluentAvaloniaUiTests
             HttpMessageHandler? ayakaDownloadHandler = null,
             HD2Mimnt.Core.Interfaces.IDeploymentMethod? deploymentMethod = null,
             HD2Mimnt.Core.Interfaces.ICompatibilityResourceNames? compatibilityNames = null,
+            HD2Mimnt.Core.Interfaces.IArmorSetIndexProvider? armorSetIndex = null,
             HD2Mimnt.Core.Interfaces.IModCompatibilityAnalyzer? compatibilityAnalyzer = null,
             HD2Mimnt.Core.Interfaces.IGameSoundBankReader? soundBanks = null,
             HD2Mimnt.Core.Interfaces.IModelPreviewReader? modelPreviewReader = null,
@@ -3883,6 +3899,8 @@ public sealed partial class FluentAvaloniaUiTests
                 if (confirmation != null) services.AddSingleton<IConfirmationService>(confirmation);
                 if (deploymentMethod != null) services.AddSingleton(deploymentMethod);
                 if (compatibilityNames != null) services.AddSingleton(compatibilityNames);
+                services.AddSingleton<HD2Mimnt.Core.Interfaces.IArmorSetIndexProvider>(
+                    armorSetIndex ?? new OfflineArmorSetIndex());
                 if (compatibilityAnalyzer != null) services.AddSingleton(compatibilityAnalyzer);
                 if (soundBanks != null) services.AddSingleton(soundBanks);
                 if (modelPreviewReader != null) services.AddSingleton(modelPreviewReader);

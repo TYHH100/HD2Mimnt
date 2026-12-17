@@ -42,7 +42,12 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         UiLocalization.Current.PropertyChanged += OnLanguageChanged;
     }
 
-    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs args) => OnPropertyChanged(nameof(Summary));
+    private void OnLanguageChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        var allName = UiLocalization.Current["ModelPreview.AllArmors"];
+        foreach (var armor in Armors.Where(static armor => armor.IsAll)) armor.Name = allName;
+        OnPropertyChanged(nameof(Summary));
+    }
 
     public async ValueTask DisposeAsync()
     {
@@ -63,6 +68,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     [ObservableProperty] private bool _showFilteredMeshes;
     [ObservableProperty] private bool _isolateSelectedMesh;
     [ObservableProperty] private ModelPreviewMeshRow? _selectedMesh;
+    [ObservableProperty] private ModelPreviewArmorOption? _selectedArmor;
     [ObservableProperty] private int _textureResolution = 1024;
     [ObservableProperty] private int _legacySelectedIndex;
     [ObservableProperty] private bool _forceDecodeOversizedStreams;
@@ -73,11 +79,13 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     ];
     public ObservableCollection<ModelPreviewOptionRow> Options { get; } = [];
     public ObservableCollection<ModelPreviewPartRow> Parts { get; } = [];
+    public ObservableCollection<ModelPreviewArmorOption> Armors { get; } = [];
     public ObservableCollection<ModelPreviewMeshRow> Meshes { get; } = [];
     public ObservableCollection<string> LegacyOptions { get; } = [];
     public bool HasLegacyOptions => LegacyOptions.Count > 0;
     public bool HasOptions => HasLegacyOptions || Options.Count > 0;
     public bool HasParts => Parts.Count > 0;
+    public bool HasArmorSwitch => Armors.Count > 2;
     public bool HasError => Error.Length > 0;
     public bool HasBodyShapes => _result is not null && ModelPreviewBodyShapeSelection.GetSwitchableSlots(_result.Meshes).Count > 0;
     public Task Completion => _operation;
@@ -92,6 +100,16 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     partial void OnShowFilteredMeshesChanged(bool value) => RebuildScene();
     partial void OnIsolateSelectedMeshChanged(bool value) => RebuildScene();
     partial void OnSelectedMeshChanged(ModelPreviewMeshRow? value) => RebuildScene();
+
+    partial void OnSelectedArmorChanged(ModelPreviewArmorOption? value)
+    {
+        if (_result is null) return;
+        if (SelectedMesh is not null && !GetArmorFilteredMeshes().Contains(SelectedMesh.Mesh))
+            SelectedMesh = null;
+        if (_updatingRows) return;
+        // 切换护甲可能显示此前未参与渲染的网格，补加载缺失贴图后再重建场景。
+        _ = RunAsync(LoadPartTexturesAsync);
+    }
 
     public Task OpenAsync(Guid modId, Guid? profileId = null)
     {
@@ -220,7 +238,9 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         var (selection, rotation) = await Task.Run(() => (ModelPreviewMeshSelector.Select(result.Meshes, partUnitIds),
             ModelPreviewCharacterOrientation.GetRequiredRotation(orientationMeshes)), token);
         SetParts(result);
-        var visibleMeshes = FilterParts(result, selection.VisibleMeshes);
+        SetArmors(result);
+        var partVisible = FilterParts(result, selection.VisibleMeshes);
+        var visibleMeshes = ModelPreviewArmorSelection.Filter(partVisible.ToArray(), SelectedArmor?.Ids);
         var (colorAndEmissiveIds, textureIds) = GetTextureIds(visibleMeshes);
         var textures = await LoadTexturesForSourceAsync(result.Textures, textureIds, token);
         var normalized = await Task.Run(() => NormalizeTextures(textures, resolution, token), token);
@@ -261,6 +281,29 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         }
         OnPropertyChanged(nameof(HasParts));
     }
+
+    private void SetArmors(ModelPreviewResult result)
+    {
+        var previousUpdating = _updatingRows;
+        _updatingRows = true;
+        try
+        {
+            Armors.Clear();
+            foreach (var armor in result.Armors)
+            {
+                if (armor.IsAll) armor.Name = UiLocalization.Current["ModelPreview.AllArmors"];
+                Armors.Add(armor);
+            }
+            // 默认选中第一个具体护甲套装而非“全部模型部件”：多套装替换模组若默认全显，
+            // 不同套装的网格会叠加在一起；没有套装元数据时回落“全部”。
+            SelectedArmor = Armors.FirstOrDefault(static armor => !armor.IsAll) ?? Armors.FirstOrDefault();
+            OnPropertyChanged(nameof(HasArmorSwitch));
+        }
+        finally { _updatingRows = previousUpdating; }
+    }
+
+    private IReadOnlyList<ModelPreviewMesh> GetArmorFilteredMeshes() =>
+        ModelPreviewArmorSelection.Filter(Meshes.Select(static row => row.Mesh).ToArray(), SelectedArmor?.Ids);
 
     private IReadOnlyList<ModelPreviewMesh> FilterParts(ModelPreviewResult result, IEnumerable<ModelPreviewMesh> meshes)
     {
@@ -367,7 +410,8 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     {
         if (_result is null) return [];
         var partVisible = FilterParts(_result, Meshes.Select(row => row.Mesh)).ToHashSet();
-        var meshes = Meshes.Where(row => partVisible.Contains(row.Mesh) && row.IsVisible &&
+        var armorVisible = ModelPreviewArmorSelection.Filter(partVisible.ToArray(), SelectedArmor?.Ids).ToHashSet();
+        var meshes = Meshes.Where(row => armorVisible.Contains(row.Mesh) && row.IsVisible &&
             (ShowFilteredMeshes || row.Mesh.RenderStatus == ModelPreviewMeshRenderStatus.Visible)).Select(row => row.Mesh).ToArray();
         return ModelPreviewBodyShapeSelection.Filter(meshes, meshes, ShowStockyBody).ToArray();
     }
@@ -469,12 +513,15 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     private void ClearResult()
     {
         _result = null; Scene = null; SelectedMesh = null; _missingTextureCount = 0;
+        SelectedArmor = null;
+        Armors.Clear();
         foreach (var row in Parts) row.PropertyChanged -= OnPartChanged;
         Parts.Clear();
         foreach (var row in Meshes) row.PropertyChanged -= OnMeshChanged;
         Meshes.Clear();
         _textures = new Dictionary<ulong, TexturePreviewData>();
-        OnPropertyChanged(nameof(HasParts)); OnPropertyChanged(nameof(HasBodyShapes)); OnPropertyChanged(nameof(Summary));
+        OnPropertyChanged(nameof(HasParts)); OnPropertyChanged(nameof(HasArmorSwitch));
+        OnPropertyChanged(nameof(HasBodyShapes)); OnPropertyChanged(nameof(Summary));
     }
 
     public void ReportRenderFailure(string message) => Error = message;

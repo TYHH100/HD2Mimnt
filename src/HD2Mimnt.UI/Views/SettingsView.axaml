@@ -31,9 +31,13 @@
               <TextBlock Text="{loc:Loc Settings.Compatibility.Data.Title}" Classes="section-title"/>
               <TextBlock Text="{loc:Loc Settings.Compatibility.Data.Help}" TextWrapping="Wrap" Classes="caption-text"/>
               <TextBlock x:Name="CompatibilityDataStatus" Text="{Binding CompatibilityDataStatusText}" TextWrapping="Wrap"/>
+              <TextBlock Text="{loc:Loc Settings.Compatibility.ArmorIndex.Title}" Classes="section-title"/>
+              <TextBlock Text="{loc:Loc Settings.Compatibility.ArmorIndex.Help}" TextWrapping="Wrap" Classes="caption-text"/>
+              <TextBlock x:Name="ArmorIndexStatus" Text="{Binding ArmorIndexStatusText}" TextWrapping="Wrap"/>
               <WrapPanel IsEnabled="{Binding !IsCompatibilityDataBusy}">
                 <Button x:Name="BuildCompatibilityDataButton" Content="{loc:Loc Settings.Compatibility.Data.Build}" Command="{Binding BuildCompatibilityDataCommand}" Margin="0,0,8,6"/>
-                <Button x:Name="RefreshCompatibilityNamesButton" Content="{loc:Loc Compatibility.RefreshNames}" Command="{Binding RefreshCompatibilityNamesCommand}" Margin="0,0,0,6"/>
+                <Button x:Name="RefreshCompatibilityNamesButton" Content="{loc:Loc Compatibility.RefreshNames}" Command="{Binding RefreshCompatibilityNamesCommand}" Margin="0,0,8,6"/>
+                <Button x:Name="RefreshArmorSetIndexButton" Content="{loc:Loc Settings.Compatibility.Data.RefreshArmorIndex}" Command="{Binding RefreshArmorSetIndexCommand}" Margin="0,0,0,6"/>
               </WrapPanel>
               <StackPanel IsVisible="{Binding IsCompatibilityDataBusy}" Spacing="8">
                 <ProgressBar IsIndeterminate="True"/>

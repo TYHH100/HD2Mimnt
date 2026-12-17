@@ -24,6 +24,8 @@ public sealed class PreviewWorkerTask(IServiceProvider services)
     private readonly IAudioPlaybackEngine _playback = services.GetRequiredService<IAudioPlaybackEngine>();
     private readonly GameAudioBaselineProvider _baselines = services.GetRequiredService<GameAudioBaselineProvider>();
     private readonly SettingsService _settings = services.GetRequiredService<SettingsService>();
+    private readonly IArmorSetIndexProvider _armorIndex = services.GetRequiredService<IArmorSetIndexProvider>();
+    private readonly ICompatibilityResourceNames _compatibilityNames = services.GetRequiredService<ICompatibilityResourceNames>();
 
     private readonly object _currentGate = new();
     private CancellationTokenSource? _currentRequest;
@@ -179,8 +181,12 @@ public sealed class PreviewWorkerTask(IServiceProvider services)
         var request = Deserialize<ModelPreviewLoadRequest>(payload)
             ?? throw new InvalidDataException("Missing model preview request.");
         var patches = request.PatchFiles.Select(path => new FileInfo(path)).ToArray();
+        // 预览只消费设置页已保存的本地缓存，不触发下载；缓存缺失时本次预览不显示护甲选项。
+        var armorMetadataTask = ResolveCachedArmorMetadataAsync(cancellationToken);
         var result = await _modelReader.PreviewModelAsync(new DirectoryInfo(request.ModDirectory), patches,
             request.ForceDecodeOversizedStreams, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        await AttachArmorMembershipAsync(result, armorMetadataTask, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         var path = CreatePayloadPath("model", ".bin");
         long packBytes;
@@ -194,6 +200,37 @@ public sealed class PreviewWorkerTask(IServiceProvider services)
         result.PatchAnimationResources.Clear();
         TrackPayload(packBytes);
         return JsonSerializer.Serialize(new ModelPreviewLoadResponse { PackPath = path });
+    }
+
+    private Task<(ArmorSetIndex Index, IReadOnlyDictionary<ulong, string> Archives)?> ResolveCachedArmorMetadataAsync(
+        CancellationToken cancellationToken) =>
+        Task.Run(async () =>
+        {
+            try
+            {
+                var snapshot = await _armorIndex.GetCachedAsync(cancellationToken).ConfigureAwait(false);
+                if (snapshot is null || snapshot.Index.Sets.Count == 0) return null;
+                var names = await _compatibilityNames.GetCachedAsync(cancellationToken).ConfigureAwait(false);
+                return ((ArmorSetIndex Index, IReadOnlyDictionary<ulong, string> Archives)?)
+                    (snapshot.Index, names?.Archives ?? new Dictionary<ulong, string>());
+            }
+            catch (Exception ex)
+            {
+                // 缓存读取失败只是缺少增强信息；几何预览照常返回。
+                System.Diagnostics.Trace.TraceWarning("Cached armor metadata unavailable: {0}", ex.Message);
+                return null;
+            }
+        });
+
+    private static async Task AttachArmorMembershipAsync(ModelPreviewResult result,
+        Task<(ArmorSetIndex Index, IReadOnlyDictionary<ulong, string> Archives)?> metadataTask,
+        CancellationToken cancellationToken)
+    {
+        if (result.Meshes.Count == 0) return;
+        var metadata = await metadataTask.ConfigureAwait(false);
+        if (cancellationToken.IsCancellationRequested) return;
+        if (metadata is not { Index.Sets.Count: > 0 } value) return;
+        ModelPreviewArmorResolver.Apply(result, value.Index, value.Archives);
     }
 
     private async Task<string?> PreviewTextureAsync(string? payload, CancellationToken cancellationToken)

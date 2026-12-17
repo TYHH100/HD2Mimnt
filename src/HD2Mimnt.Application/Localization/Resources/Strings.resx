@@ -4393,7 +4393,7 @@ Main: {4:N0} B · stream: {5:N0} B · GPU: {6:N0} B</value></data>
   <data name="Settings.Compatibility.Reset" xml:space="preserve"><value>Compatibility settings reset to defaults</value></data>
   <data name="Settings.Compatibility.ShowResults" xml:space="preserve"><value>View check results</value></data>
   <data name="Settings.Compatibility.Data.Title" xml:space="preserve"><value>Game reference data</value></data>
-  <data name="Settings.Compatibility.Data.Help" xml:space="preserve"><value>Build and save an index from the configured game folder for reuse across restarts. Archive changes are detected at startup, on opening this page and during compatibility reads; stale indexes rebuild automatically. Full game resources are not copied. Armor names update on demand daily or manually.</value></data>
+  <data name="Settings.Compatibility.Data.Help" xml:space="preserve"><value>Build and save an index from the configured game folder for reuse across restarts. Archive changes are detected at startup, on opening this page and during compatibility reads; stale indexes rebuild automatically. Full game resources are not copied. Armor names are kept long-term and updated manually. The armor set index is kept long-term and updated manually; model preview only reads its cache.</value></data>
   <data name="Settings.Compatibility.Data.NotLoaded" xml:space="preserve"><value>Reading cache status</value></data>
   <data name="Settings.Compatibility.Data.State.Missing" xml:space="preserve"><value>Not built</value></data>
   <data name="Settings.Compatibility.Data.State.Ready" xml:space="preserve"><value>Saved and ready to reuse</value></data>
@@ -4403,6 +4403,15 @@ Main: {4:N0} B · stream: {5:N0} B · GPU: {6:N0} B</value></data>
   <data name="Settings.Compatibility.Data.Build" xml:space="preserve"><value>Build and save / Rebuild</value></data>
   <data name="Settings.Compatibility.Data.Built" xml:space="preserve"><value>Game reference index built and saved</value></data>
   <data name="Settings.Compatibility.Data.NamesUpdated" xml:space="preserve"><value>Names updated: {0:N0} resources, {1:N0} archives</value></data>
+  <data name="Settings.Compatibility.Data.RefreshArmorIndex" xml:space="preserve"><value>Update armor set index</value></data>
+  <data name="Settings.Compatibility.Data.ArmorUpdated" xml:space="preserve"><value>Armor set index updated: {0:N0} sets, {1:N0} Units</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.Title" xml:space="preserve"><value>Armor set index</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.Help" xml:space="preserve"><value>Downloaded from the filediver data library on explicit update and kept locally long-term. Model preview only reads this cache and never starts a download.</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.NotLoaded" xml:space="preserve"><value>Reading armor index status</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.State.Missing" xml:space="preserve"><value>Not downloaded</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.State.Ready" xml:space="preserve"><value>Saved and ready to reuse</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.State.Unavailable" xml:space="preserve"><value>Unavailable; previous cache kept</value></data>
+  <data name="Settings.Compatibility.ArmorIndex.Status" xml:space="preserve"><value>{0} · Updated {1}&#10;{2:N0} sets · {3:N0} Units&#10;{4}</value></data>
   <data name="Settings.ResetFailed" xml:space="preserve"><value>Failed to restore settings: {0}</value></data>
   <data name="ModBinarySearch.NavItem" xml:space="preserve"><value>Mod binary search</value></data>
   <data name="ModBinarySearch.Title" xml:space="preserve"><value>Mod binary-search troubleshooting</value></data>
@@ -4532,6 +4541,8 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="ModelPreview.OptionsHelp" xml:space="preserve"><value>Click Update preview after changing options. Preview changes never modify profiles or deployed files.</value></data>
   <data name="ModelPreview.GameParts" xml:space="preserve"><value>In-game parts</value></data>
   <data name="ModelPreview.GamePartsHelp" xml:space="preserve"><value>Matches the in-game panel and only affects this preview.</value></data>
+  <data name="ModelPreview.ArmorSet" xml:space="preserve"><value>Armor set</value></data>
+  <data name="ModelPreview.AllArmors" xml:space="preserve"><value>All model parts</value></data>
   <data name="ModelPreview.TextureResolution" xml:space="preserve"><value>Texture preview resolution</value></data>
   <data name="ModelPreview.ForceDecodeOversizedStreams" xml:space="preserve"><value>Force-load oversized meshes (raise preview limits)</value></data>
   <data name="ModelPreview.ForceDecodeOversizedStreamsHelp" xml:space="preserve"><value>Loads high-detail meshes skipped at the default limits. Uses significantly more memory, takes longer, and may reduce preview performance. Hard safety limits still apply.</value></data>

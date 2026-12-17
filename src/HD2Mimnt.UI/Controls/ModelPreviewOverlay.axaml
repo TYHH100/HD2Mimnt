@@ -1,6 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:HD2Mimnt.UI.Localization" xmlns:vm="using:HD2Mimnt.UI.ViewModels"
-             xmlns:controls="using:HD2Mimnt.UI.Controls"
+             xmlns:controls="using:HD2Mimnt.UI.Controls" xmlns:core="using:HD2Mimnt.Core.ModelPreview"
              x:Class="HD2Mimnt.UI.Controls.ModelPreviewOverlay" x:DataType="vm:ModelPreviewViewModel"
              IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
   <Border Background="{DynamicResource OverlayScrimBrush}">
@@ -50,6 +50,17 @@
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <StackPanel IsVisible="{Binding HasArmorSwitch}" Spacing="6">
+                      <TextBlock Text="{loc:Loc ModelPreview.ArmorSet}" Classes="section-title"/>
+                      <ComboBox ItemsSource="{Binding Armors}" SelectedItem="{Binding SelectedArmor}"
+                                HorizontalAlignment="Stretch">
+                        <ComboBox.ItemTemplate>
+                          <DataTemplate x:DataType="core:ModelPreviewArmorOption">
+                            <TextBlock Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"/>
+                          </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                      </ComboBox>
+                    </StackPanel>
                     <StackPanel IsVisible="{Binding HasParts}" Spacing="6">
                       <TextBlock Text="{loc:Loc ModelPreview.GameParts}" Classes="section-title"/>
                       <TextBlock Text="{loc:Loc ModelPreview.GamePartsHelp}" Classes="caption-text" TextWrapping="Wrap"/>

@@ -280,6 +280,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(CurrentLanguageText));
         OnPropertyChanged(nameof(ActiveStoragePaths));
         OnPropertyChanged(nameof(CompatibilityDataStatusText));
+        OnPropertyChanged(nameof(ArmorIndexStatusText));
         RefreshCpuSchedulingLocalizedText();
     }
 

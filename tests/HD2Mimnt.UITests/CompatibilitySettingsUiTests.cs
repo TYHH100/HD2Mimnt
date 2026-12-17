@@ -81,9 +81,15 @@ public sealed partial class FluentAvaloniaUiTests
             view.FindControl<FASettingsExpander>("CompatibilitySettings")!.IsExpanded = true;
             Dispatcher.UIThread.RunJobs(); window.UpdateLayout();
             Assert.False(vm.CompatibilityCheckOnStartup); Assert.False(vm.CompatibilityEnableBatchRepair);
+            Assert.Contains(language["Settings.Compatibility.ArmorIndex.State.Missing"],
+                view.FindControl<TextBlock>("ArmorIndexStatus")!.Text);
+            Assert.NotNull(view.FindControl<Button>("RefreshArmorSetIndexButton"));
+            // 新增护甲索引状态后先完整渲染一帧，确保开关布局稳定再点击。
+            using var initialFrame = window.CaptureRenderedFrame();
             ClickVersionControl(window, view.FindControl<ToggleSwitch>("CompatibilityStartupToggle")!);
+            Assert.True(vm.CompatibilityCheckOnStartup);
             ClickVersionControl(window, view.FindControl<ToggleSwitch>("CompatibilityBatchToggle")!);
-            Assert.True(vm.CompatibilityCheckOnStartup); Assert.True(vm.CompatibilityEnableBatchRepair);
+            Assert.True(vm.CompatibilityEnableBatchRepair);
             Assert.False(compatibility.EnableBatchRepair);
             ClickVersionControl(window, view.FindControl<Button>("SaveSettingsButton")!); await vm.SaveCommand.ExecutionTask!;
             Assert.True(compatibility.EnableBatchRepair);
@@ -103,6 +109,11 @@ public sealed partial class FluentAvaloniaUiTests
             await vm.UpdateStaleCompatibilityDataAsync();
             Assert.Equal(GameReferenceCacheState.Ready, (await service.GetGameDataStatusAsync()).State);
             Assert.Equal(GameUnitReferenceStatus.Found, (await reopened.ReadAsync(game, [2])).Units[2].Status);
+            var armorRefresh = view.FindControl<Button>("RefreshArmorSetIndexButton")!;
+            armorRefresh.BringIntoView();
+            ClickVersionControl(window, armorRefresh); await vm.RefreshArmorSetIndexCommand.ExecutionTask!;
+            Assert.Contains(language["Settings.Compatibility.ArmorIndex.State.Missing"],
+                view.FindControl<TextBlock>("ArmorIndexStatus")!.Text);
             foreach (var theme in new[] { ThemeVariant.Light, ThemeVariant.Dark })
             foreach (var code in new[] { "zh-CN", "zh-TW", "en-US" })
             {
@@ -112,6 +123,7 @@ public sealed partial class FluentAvaloniaUiTests
                 Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); using var frame = window.CaptureRenderedFrame();
                 Assert.Equal(language["Settings.Compatibility.Title"], view.FindControl<FASettingsExpander>("CompatibilitySettings")!.Header);
                 Assert.Contains(language["Settings.Compatibility.Data.State.Ready"], view.FindControl<TextBlock>("CompatibilityDataStatus")!.Text);
+                Assert.Contains(language["Settings.Compatibility.ArmorIndex.State.Missing"], view.FindControl<TextBlock>("ArmorIndexStatus")!.Text);
                 Assert.Equal(language["UI.On"], view.FindControl<ToggleSwitch>("CompatibilityStartupToggle")!.OnContent);
                 var save = view.FindControl<Button>("SaveSettingsButton")!;
                 var bottom = save.TranslatePoint(new Point(0, save.Bounds.Height), window)!.Value;

@@ -17,11 +17,12 @@ public sealed partial class ModCompatibilityService
     private readonly IGameUnitReferenceReader? _gameReferences;
     private readonly SettingsService? _settings;
     private readonly ICompatibilityResourceNames? _names;
+    private readonly IArmorSetIndexProvider? _armorSets;
     private readonly ICompatibilityResultStore? _resultStore;
 
     public ModCompatibilityService(IModRepository modRepository, IModCompatibilityAnalyzer analyzer, ModService mods,
         IGameUnitReferenceReader? gameReferences = null, SettingsService? settings = null, ICompatibilityResourceNames? names = null,
-        ICompatibilityResultStore? resultStore = null)
+        ICompatibilityResultStore? resultStore = null, IArmorSetIndexProvider? armorSets = null)
     {
         _modRepository = modRepository;
         _analyzer = analyzer;
@@ -29,6 +30,7 @@ public sealed partial class ModCompatibilityService
         _gameReferences = gameReferences;
         _settings = settings;
         _names = names;
+        _armorSets = armorSets;
         _resultStore = resultStore;
     }
 

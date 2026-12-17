@@ -220,6 +220,13 @@ internal static class Program
         services.AddSingleton<IGameUnitReferenceReader>(_ => new GameUnitReferenceReader(locations.CachePath));
         services.AddSingleton<IGameSoundBankReader>(sp =>
             (GameUnitReferenceReader)sp.GetRequiredService<IGameUnitReferenceReader>());
+        // 护甲套装索引与名称表均在运行时联网获取并缓存到本地，不内嵌进程序集。
+        services.AddKeyedSingleton<System.Net.Http.HttpClient>("preview-metadata", (_, _) =>
+            new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(10) });
+        services.AddSingleton<ICompatibilityResourceNames>(sp => new CompatibilityResourceNameProvider(
+            sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("preview-metadata"), locations.CachePath));
+        services.AddSingleton<IArmorSetIndexProvider>(sp => new ArmorSetIndexProvider(
+            sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("preview-metadata"), locations.CachePath));
         services.AddSingleton<IModelPreviewReader, PatchResourceInspectionService>();
         services.AddSingleton<GameAudioBaselineProvider>();
         services.AddSingleton<IGameAudioBaselineProvider>(sp => sp.GetRequiredService<GameAudioBaselineProvider>());

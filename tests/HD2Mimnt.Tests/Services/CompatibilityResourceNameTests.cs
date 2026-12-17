@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json.Nodes;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
@@ -55,6 +56,44 @@ public sealed class CompatibilityResourceNameTests : IDisposable
         Assert.Equal(3, handler.Calls);
         await provider.GetAsync();
         Assert.Equal(3, handler.Calls);
+    }
+
+    [Fact]
+    public async Task GetCachedAsync_ReadsPersistedSnapshotWithoutNetwork()
+    {
+        var handler = new Handler();
+        using var client = new HttpClient(handler);
+        var provider = new CompatibilityResourceNameProvider(client, _root);
+
+        Assert.Null(await provider.GetCachedAsync());
+        Assert.Equal(0, handler.Calls);
+        await provider.GetAsync();
+        Assert.Equal(2, handler.Calls);
+
+        var cached = await new CompatibilityResourceNameProvider(client, _root).GetCachedAsync();
+        Assert.NotNull(cached);
+        Assert.Equal("Unit One", cached!.Resources[1]);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public async Task GetAsync_ReusesOldCacheWithoutExpiry()
+    {
+        var handler = new Handler();
+        using var client = new HttpClient(handler);
+        await new CompatibilityResourceNameProvider(client, _root).GetAsync();
+        var cachePath = Path.Combine(_root, "compatibility", "resource-names.json");
+        var document = JsonNode.Parse(await File.ReadAllTextAsync(cachePath))!;
+        document["UpdatedAtUtc"] = JsonValue.Create(DateTime.UtcNow.AddDays(-365));
+        await File.WriteAllTextAsync(cachePath, document.ToJsonString());
+        File.SetLastWriteTimeUtc(cachePath, DateTime.UtcNow.AddDays(-365));
+        handler.Fail = true;
+
+        var reloaded = await new CompatibilityResourceNameProvider(client, _root).GetAsync();
+
+        Assert.Null(reloaded.UpdateError);
+        Assert.Equal("Unit One", reloaded.Resources[1]);
+        Assert.Equal(2, handler.Calls);
     }
 
     [Fact]

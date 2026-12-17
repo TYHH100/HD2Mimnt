@@ -193,7 +193,8 @@ public sealed partial class FluentAvaloniaUiTests
     {
         Dispatcher.UIThread.RunJobs(); window.UpdateLayout(); using var frame = window.CaptureRenderedFrame();
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-        Assert.True(control.IsEffectivelyVisible); Assert.True(control.Bounds.Width > 0);
+        Assert.True(control.IsEffectivelyVisible);
+        Assert.True(control.Bounds.Width > 0);
         window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
         Dispatcher.UIThread.RunJobs();
     }

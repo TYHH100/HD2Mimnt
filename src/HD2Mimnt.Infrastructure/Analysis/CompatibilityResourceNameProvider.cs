@@ -14,7 +14,6 @@ public sealed class CompatibilityResourceNameProvider(HttpClient client, string 
     private readonly string _cachePath = Path.Combine(cacheRoot, "compatibility", "resource-names.json");
     private readonly SemaphoreSlim _gate = new(1, 1);
     private CompatibilityResourceNames? _snapshot;
-    private DateTime _retryAfterUtc;
     private bool _loaded;
 
     private sealed record CacheDocument(DateTime UpdatedAtUtc, string FriendlyNames, string ArchiveHashes);
@@ -24,20 +23,10 @@ public sealed class CompatibilityResourceNameProvider(HttpClient client, string 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            if (!_loaded)
-            {
-                if (File.Exists(_cachePath))
-                    try
-                    {
-                        if (new FileInfo(_cachePath).Length > 2 * MaxDocumentBytes) throw new InvalidDataException("名称缓存过大。");
-                        var cached = JsonSerializer.Deserialize<CacheDocument>(await File.ReadAllTextAsync(_cachePath, cancellationToken).ConfigureAwait(false));
-                        if (cached is not null) _snapshot = Parse(cached);
-                    }
-                    catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException) { }
-                _loaded = true;
-            }
-            if (!refresh && (DateTime.UtcNow < _retryAfterUtc || _snapshot?.UpdatedAtUtc > DateTime.UtcNow.AddDays(-1)))
-                return _snapshot ?? new() { Source = Source };
+            await LoadCachedIfNeededAsync(cancellationToken).ConfigureAwait(false);
+            // 名称表变化不频繁，已保存的缓存长期复用；只有显式 refresh 才联网。
+            if (!refresh && _snapshot is not null)
+                return _snapshot;
 
             string? temporary = null;
             try
@@ -52,12 +41,10 @@ public sealed class CompatibilityResourceNameProvider(HttpClient client, string 
                 cancellationToken.ThrowIfCancellationRequested();
                 File.Move(temporary, _cachePath, true);
                 _snapshot = snapshot;
-                _retryAfterUtc = default;
             }
             catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or InvalidDataException or UnauthorizedAccessException
                 || ex is OperationCanceledException && !cancellationToken.IsCancellationRequested)
             {
-                _retryAfterUtc = DateTime.UtcNow.AddMinutes(5);
                 _snapshot = new() { Resources = _snapshot?.Resources ?? new Dictionary<ulong, string>(),
                     Archives = _snapshot?.Archives ?? new Dictionary<ulong, string>(), UpdatedAtUtc = _snapshot?.UpdatedAtUtc,
                     Source = Source, UpdateError = ex.Message };
@@ -66,6 +53,32 @@ public sealed class CompatibilityResourceNameProvider(HttpClient client, string 
             return _snapshot!;
         }
         finally { _gate.Release(); }
+    }
+
+    public async Task<CompatibilityResourceNames?> GetCachedAsync(CancellationToken cancellationToken = default)
+    {
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await LoadCachedIfNeededAsync(cancellationToken).ConfigureAwait(false);
+            return _snapshot;
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task LoadCachedIfNeededAsync(CancellationToken cancellationToken)
+    {
+        if (_loaded) return;
+        if (File.Exists(_cachePath))
+            try
+            {
+                if (new FileInfo(_cachePath).Length > 2 * MaxDocumentBytes) throw new InvalidDataException("名称缓存过大。");
+                var cached = JsonSerializer.Deserialize<CacheDocument>(
+                    await File.ReadAllTextAsync(_cachePath, cancellationToken).ConfigureAwait(false));
+                if (cached is not null) _snapshot = Parse(cached);
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or InvalidDataException or UnauthorizedAccessException) { }
+        _loaded = true;
     }
 
     private async Task<string> DownloadAsync(string file, CancellationToken token)

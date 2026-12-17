@@ -11,6 +11,7 @@ public partial class SettingsViewModel
     private readonly ModCompatibilityService? _compatibilityService;
     private CancellationTokenSource? _compatibilityDataOperation;
     private GameReferenceCacheStatus? _compatibilityDataStatus;
+    private ArmorSetIndexSnapshot? _armorSetIndexStatus;
     private bool _compatibilityDataStopping;
     [ObservableProperty] private bool _isCompatibilityDataBusy;
     [ObservableProperty] private string _compatibilityDataProgress = string.Empty;
@@ -30,16 +31,45 @@ public partial class SettingsViewModel
         }
     }
 
+    public string ArmorIndexStatusText
+    {
+        get
+        {
+            var loc = _localization ?? UiLocalization.Current;
+            if (_armorSetIndexStatus is not { } snapshot) return loc["Settings.Compatibility.ArmorIndex.NotLoaded"];
+            var setCount = snapshot.Index.Sets.Count;
+            var state = setCount == 0
+                ? snapshot.UpdateError is null ? "Missing" : "Unavailable"
+                : "Ready";
+            var text = loc.Format("Settings.Compatibility.ArmorIndex.Status",
+                loc["Settings.Compatibility.ArmorIndex.State." + state],
+                snapshot.UpdatedAtUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ?? "-",
+                setCount,
+                snapshot.Index.UnitCount,
+                snapshot.CachePath);
+            return string.IsNullOrWhiteSpace(snapshot.UpdateError)
+                ? text
+                : text + Environment.NewLine + snapshot.UpdateError;
+        }
+    }
+
     public Task RefreshCompatibilityDataStatusAsync() => RunCompatibilityDataAsync(async token =>
     {
         _compatibilityDataStatus = await _compatibilityService!.GetGameDataStatusAsync(token);
+        _armorSetIndexStatus = await _compatibilityService.GetArmorSetIndexAsync(false, token);
         OnPropertyChanged(nameof(CompatibilityDataStatusText));
+        OnPropertyChanged(nameof(ArmorIndexStatusText));
     });
 
     public Task UpdateStaleCompatibilityDataAsync() => RunCompatibilityDataAsync(async token =>
     {
-        _compatibilityDataStatus = await _compatibilityService!.RefreshGameDataIfStaleAsync(DataProgress(token), token);
+        var status = await _compatibilityService!.GetGameDataStatusAsync(token);
+        _compatibilityDataStatus = status.State == GameReferenceCacheState.Stale
+            ? await _compatibilityService.RefreshGameDataIfStaleAsync(DataProgress(token), token)
+            : status;
+        _armorSetIndexStatus = await _compatibilityService.GetArmorSetIndexAsync(false, token);
         OnPropertyChanged(nameof(CompatibilityDataStatusText));
+        OnPropertyChanged(nameof(ArmorIndexStatusText));
     });
 
     [RelayCommand] private Task BuildCompatibilityDataAsync() => RunCompatibilityDataAsync(async token =>
@@ -54,6 +84,15 @@ public partial class SettingsViewModel
         var names = await Task.Run(() => _compatibilityService!.RefreshResourceNamesAsync(token), token);
         CompatibilityDataMessage = names.UpdateError ?? (_localization ?? UiLocalization.Current).Format(
             "Settings.Compatibility.Data.NamesUpdated", names.Resources.Count, names.Archives.Count);
+    });
+
+    [RelayCommand] private Task RefreshArmorSetIndexAsync() => RunCompatibilityDataAsync(async token =>
+    {
+        var snapshot = await _compatibilityService!.GetArmorSetIndexAsync(true, token);
+        _armorSetIndexStatus = snapshot;
+        OnPropertyChanged(nameof(ArmorIndexStatusText));
+        CompatibilityDataMessage = snapshot.UpdateError ?? (_localization ?? UiLocalization.Current).Format(
+            "Settings.Compatibility.Data.ArmorUpdated", snapshot.Index.Sets.Count, snapshot.Index.UnitCount);
     });
 
     private IProgress<GameReferenceBuildProgress> DataProgress(CancellationToken token)
@@ -79,7 +118,9 @@ public partial class SettingsViewModel
             {
                 CompatibilityDataMessage = ex.Message;
                 _compatibilityDataStatus = null;
+                _armorSetIndexStatus = null;
                 OnPropertyChanged(nameof(CompatibilityDataStatusText));
+                OnPropertyChanged(nameof(ArmorIndexStatusText));
             }
             finally { _compatibilityDataOperation = null; IsCompatibilityDataBusy = false; CompatibilityDataProgress = string.Empty; }
         }

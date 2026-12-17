@@ -15,6 +15,7 @@ using HD2Mimnt.Infrastructure.Localization;
 using HD2Mimnt.Infrastructure.Platforms;
 using HD2Mimnt.Infrastructure.Storage;
 using HD2Mimnt.Infrastructure.Migration;
+using HD2Mimnt.Infrastructure.ModelPreview;
 using HD2Mimnt.Infrastructure.NativeCompanion;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Services;
@@ -81,7 +82,10 @@ internal static class ModManagementRegistration
         services.AddKeyedSingleton<System.Net.Http.HttpClient>("compatibility-names", (_, _) => new System.Net.Http.HttpClient
             { Timeout = TimeSpan.FromSeconds(15) });
         services.AddSingleton<ICompatibilityResourceNames>(sp => new CompatibilityResourceNameProvider(
-            sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("compatibility-names"), storageLocations.TempPath));
+            sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("compatibility-names"), storageLocations.CachePath));
+        // 护甲套装索引同样在运行时下载并持久化到 CachePath，与 Worker 共用同一份缓存文件。
+        services.AddSingleton<IArmorSetIndexProvider>(sp => new ArmorSetIndexProvider(
+            sp.GetRequiredKeyedService<System.Net.Http.HttpClient>("compatibility-names"), storageLocations.CachePath));
         services.AddSingleton<IGameUnitReferenceReader>(_ => new GameUnitReferenceReader(storageLocations.CachePath));
         services.AddSingleton<IGameSoundBankReader>(sp => (GameUnitReferenceReader)sp.GetRequiredService<IGameUnitReferenceReader>());
         services.AddSingleton<HD2Mimnt.Infrastructure.SoundFix.SoundFixInspector>();

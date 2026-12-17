@@ -4,13 +4,13 @@ using System.Text;
 namespace HD2Mimnt.Core.ModelPreview;
 
 /// <summary>
-/// 模型预览结果的二进制包（Worker 写、UI 读）。只包含渲染需要的网格、贴图元数据、部件路由与错误信息；
-/// 动画库/护甲选项当前预览界面不消费，留在 Worker 内，不随包传输。
+/// 模型预览结果的二进制包（Worker 写、UI 读）。包含渲染需要的网格、贴图元数据、部件路由、
+/// 护甲套装选项与错误信息；动画库留在 Worker 内，不随包传输。
 /// </summary>
 public static class ModelPreviewPack
 {
     private const int Magic = 0x31564D50; // "PMV1"
-    private const int Version = 3;
+    private const int Version = 4;
     private const int MaxElements = 256 * 1024 * 1024;
     private const int MaxItems = 1_000_000;
     private const int MaxStringBytes = 16 * 1024 * 1024;
@@ -34,6 +34,8 @@ public static class ModelPreviewPack
         writer.Write(result.Parts.Count);
         foreach (var group in result.Parts) WritePartGroup(stream, writer, group);
         WriteArray(stream, writer, result.CatalogUnitIds.ToArray());
+        writer.Write(result.Armors.Count);
+        foreach (var armor in result.Armors) WriteArmor(writer, armor);
     }
 
     public static ModelPreviewResult Read(Stream stream)
@@ -61,7 +63,38 @@ public static class ModelPreviewPack
         var partCount = ReadCount(reader, "part groups", MaxItems);
         for (var i = 0; i < partCount; i++) result.Parts.Add(ReadPartGroup(stream, reader));
         result.CatalogUnitIds.UnionWith(ReadArray<ulong>(stream, reader));
+        var armorCount = ReadCount(reader, "armors", MaxItems);
+        for (var i = 0; i < armorCount; i++) result.Armors.Add(ReadArmor(reader));
         return result;
+    }
+
+    private static void WriteArmor(BinaryWriter writer, ModelPreviewArmorOption armor)
+    {
+        writer.Write(armor.Id);
+        writer.Write(armor.Ids.Count);
+        foreach (var id in armor.Ids) writer.Write(id);
+        writer.Write(armor.Name);
+        writer.Write(armor.MeshCount);
+        writer.Write(armor.IsAll);
+    }
+
+    private static ModelPreviewArmorOption ReadArmor(BinaryReader reader)
+    {
+        var id = ReadStringChecked(reader);
+        var idCount = ReadCount(reader, "armor ids", MaxItems);
+        var ids = new List<string>(idCount);
+        for (var i = 0; i < idCount; i++) ids.Add(ReadStringChecked(reader));
+        var name = ReadStringChecked(reader);
+        var meshCount = reader.ReadInt32();
+        var isAll = reader.ReadBoolean();
+        return new ModelPreviewArmorOption
+        {
+            Id = id,
+            Ids = ids,
+            Name = name,
+            MeshCount = meshCount,
+            IsAll = isAll
+        };
     }
 
     private static void WritePartGroup(Stream stream, BinaryWriter writer, ModelPreviewPartGroup group)
