@@ -28,8 +28,8 @@ public sealed partial class FluentAvaloniaUiTests
         var settings = main.SettingsViewModel;
         var options = scope.Services.GetRequiredService<DiagnosticLogSettings>();
         var logger = scope.Services.GetRequiredService<ILoggerFactory>().CreateLogger("HD2Mimnt.Infrastructure.Platforms.NexusModsPlatformAdapter");
-        Assert.Equal(LogLevel.Warning, options.MinimumLevel);
-        Assert.False(logger.IsEnabled(LogLevel.Debug));
+        Assert.Equal(DiagnosticLogSettings.DefaultLevel, options.MinimumLevel);
+        Assert.Equal(DiagnosticLogSettings.DefaultLevel <= LogLevel.Debug, logger.IsEnabled(LogLevel.Debug));
         Assert.True(logger.IsEnabled(LogLevel.Warning));
         main.NavigateToSettingsCommand.Execute(null);
         settings.SelectedCategory = "日志";
@@ -47,25 +47,32 @@ public sealed partial class FluentAvaloniaUiTests
             view.FindControl<FASettingsExpander>("LogSettings")!.IsExpanded = true; Layout();
             var input = view.FindControl<ComboBox>("LogRecordingLevelInput")!;
             Assert.True(input.IsEffectivelyVisible);
-            Assert.Equal("Warning", input.SelectedItem);
+            Assert.Equal(DiagnosticLogSettings.DefaultLevel.ToString(), input.SelectedItem);
             input.SelectedItem = "Debug";
             await settings.SaveCommand.ExecuteAsync(null);
             Assert.True(logger.IsEnabled(LogLevel.Debug));
-            Assert.Equal("Debug", new SettingsService(scope.Root).GetSetting(DiagnosticLogSettings.LevelKey, "Warning"));
+            Assert.Equal("Debug", new SettingsService(scope.Root).GetSetting(DiagnosticLogSettings.LevelKey, DiagnosticLogSettings.DefaultLevel.ToString()));
             await settings.ResetCommand.ExecuteAsync(null);
-            Assert.Equal("Warning", settings.LogRecordingLevel);
-            Assert.False(logger.IsEnabled(LogLevel.Debug));
+            Assert.Equal(DiagnosticLogSettings.DefaultLevel.ToString(), settings.LogRecordingLevel);
+            Assert.Equal(DiagnosticLogSettings.DefaultLevel <= LogLevel.Debug, logger.IsEnabled(LogLevel.Debug));
 
             var logService = scope.Services.GetRequiredService<IFileLogService>();
-            await File.WriteAllLinesAsync(logService.LogFilePath, new[]
+            // LogFileSink 持有常驻写入句柄，样本行必须以共享方式追加，否则独占写会撞文件锁。
+            await using (var logStream = new FileStream(logService.LogFilePath, FileMode.Append,
+                             FileAccess.Write, FileShare.ReadWrite | FileShare.Delete))
+            await using (var writer = new StreamWriter(logStream))
             {
-                "2026-10-15 13:00:00.000 +08:00 [Warning] HD2Mimnt.Application.Services.SettingsService: 示例警告",
-                "2026-10-15 13:01:00.000 +08:00 [Debug] HD2Mimnt.Infrastructure.Platforms.NexusModsPlatformAdapter: Nexus API response: 获取网页文件列表; GET /v1/games/helldivers2/mods/17373/files.json; HTTP 403 Forbidden; Version=1.1; Headers=[{\"Name\":\"userid\",\"Value\":\"[REDACTED]\"},{\"Name\":\"Content-Type\",\"Value\":\"application/json\"}]; Body={\"code\":403,\"message\":\"Mod not available: 17373\"}"
-            });
+                await writer.WriteLineAsync("2026-10-15 13:00:00.000 +08:00 [Warning] HD2Mimnt.Application.Services.SettingsService: 示例警告");
+                await writer.WriteLineAsync(
+                    "2026-10-15 13:01:00.000 +08:00 [Debug] HD2Mimnt.Infrastructure.Platforms.NexusModsPlatformAdapter: Nexus API response: 获取网页文件列表; GET /v1/games/helldivers2/mods/17373/files.json; HTTP 403 Forbidden; Version=1.1; Headers=[{\"Name\":\"userid\",\"Value\":\"[REDACTED]\"},{\"Name\":\"Content-Type\",\"Value\":\"application/json\"}]; Body={\"code\":403,\"message\":\"Mod not available: 17373\"}");
+            }
             main.SelectedTabIndex = 3;
             main.MoreViewModel.SelectedCategory = "日志";
             var logs = main.LogViewModel;
             await logs.RefreshCommand.ExecuteAsync(null);
+            // 开发版默认 Trace，启动期 DBG 日志会挤在样本行之前；显式选中样本验证详情展示，
+            // 不依赖“最新一条即样本”的隐式排序假设。
+            logs.SelectedEntry = logs.EntryItems.Single(entry => entry.Raw.Contains("17373", StringComparison.Ordinal));
             var localization = scope.Services.GetRequiredService<ILocalizationService>();
             foreach (var language in new[] { "zh-CN", "en-US", "zh-TW" })
             foreach (var variant in new[] { ThemeVariant.Dark, ThemeVariant.Light })

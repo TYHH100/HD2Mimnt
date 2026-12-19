@@ -683,7 +683,7 @@ public partial class BrowseModCardViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(version)) return "";
         var trimmed = version.Trim();
-        return trimmed.StartsWith('v') || trimmed.StartsWith('V') ? trimmed : $"v{trimmed}";
+        return trimmed.StartsWith('v') || trimmed.StartsWith('V') ? trimmed[1..] : trimmed;
     }
 
     private static string FormatCount(long count)

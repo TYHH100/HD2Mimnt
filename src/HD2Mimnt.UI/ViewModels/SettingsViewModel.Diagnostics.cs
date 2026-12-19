@@ -7,7 +7,7 @@ public partial class SettingsViewModel
 {
     public bool IsLogCategoryVisible => SelectedCategory == "日志";
     public string[] LogRecordingLevels { get; } = ["Trace", "Debug", "Information", "Warning", "Error", "Critical", "None"];
-    [ObservableProperty] private string _logRecordingLevel = "Warning";
+    [ObservableProperty] private string _logRecordingLevel = DiagnosticLogSettings.DefaultLevel.ToString();
 
     /// <summary>常用保留天数；日志按天分片，超出后最旧的分片会被删除。</summary>
     public int[] LogRetentionOptions { get; } = [7, 14, 30, 60, 90, 180, 365];
@@ -15,8 +15,9 @@ public partial class SettingsViewModel
 
     private void LoadLogSettings()
     {
-        var level = _settingsService.GetSetting(DiagnosticLogSettings.LevelKey, "Warning");
-        LogRecordingLevel = LogRecordingLevels.Contains(level) ? level : "Warning";
+        var fallback = DiagnosticLogSettings.DefaultLevel.ToString();
+        var level = _settingsService.GetSetting(DiagnosticLogSettings.LevelKey, fallback);
+        LogRecordingLevel = LogRecordingLevels.Contains(level) ? level : fallback;
 
         var retention = _settingsService.GetSetting(
             DiagnosticLogSettings.RetentionKey, DiagnosticLogSettings.DefaultRetentionDays);

@@ -27,6 +27,17 @@ namespace HD2Mimnt.UITests;
 public sealed partial class FluentAvaloniaUiTests
 {
     [AvaloniaFact]
+    public void BrowseModCard_ShouldStripLeadingVFromVersion()
+    {
+        Assert.Equal("0.4.0.1", new BrowseModCardViewModel(new PlatformModInfo { Version = "v0.4.0.1" }).VersionDisplay);
+        Assert.Equal("0.4.0.1", new BrowseModCardViewModel(new PlatformModInfo { Version = "V0.4.0.1" }).VersionDisplay);
+        Assert.Equal("dev/70", new BrowseModCardViewModel(new PlatformModInfo { Version = "dev/70" }).VersionDisplay);
+        Assert.Equal("dev/70", new BrowseModCardViewModel(new PlatformModInfo { Version = "vdev/70" }).VersionDisplay);
+        Assert.Equal("1.0", new BrowseModCardViewModel(new PlatformModInfo { Version = " 1.0 " }).VersionDisplay);
+        Assert.False(new BrowseModCardViewModel(new PlatformModInfo { Version = "" }).HasVersion);
+    }
+
+    [AvaloniaFact]
     public async Task StandaloneNxm_ShouldImportWithoutPendingTaskOrAnotherWebsiteAuthorization()
     {
         using var handler = new BrowseContractHandler();

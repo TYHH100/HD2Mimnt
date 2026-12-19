@@ -27,7 +27,7 @@ public sealed partial class FluentAvaloniaUiTests
             window.Show();
             window.UpdateLayout();
             var badge = window.FindControl<Border>("VersionBadge")!;
-            Assert.Equal($"v{AppInfo.Version}", badge.GetVisualDescendants().OfType<TextBlock>().Single().Text);
+            Assert.Equal(AppInfo.Version, badge.GetVisualDescendants().OfType<TextBlock>().Single().Text);
 
             main.SettingsViewModel.SelectedCategory = "关于";
             main.SelectedTabIndex = 4;

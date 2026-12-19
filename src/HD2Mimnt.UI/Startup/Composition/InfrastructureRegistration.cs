@@ -46,6 +46,9 @@ internal static class InfrastructureRegistration
         // 筛选只读内存快照，避免记录设置日志时重新获取设置锁。
         services.AddLogging(builder =>
         {
+            // 全局下限放到最低，让 DiagnosticLogSettings 的内存快照成为唯一门槛；
+            // 否则工厂默认 Information 会先于 filter 拦截 Debug/Trace，开发版无法真正全开。
+            builder.SetMinimumLevel(LogLevel.Trace);
             builder.AddConsole();
             // 按天分片 + 保留天数由 DiagnosticLogSettings 快照提供，避免写日志时读设置库。
             builder.AddProvider(new FileLogProvider(

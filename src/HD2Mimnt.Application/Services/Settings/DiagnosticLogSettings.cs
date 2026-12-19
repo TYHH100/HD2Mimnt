@@ -11,7 +11,13 @@ public sealed class DiagnosticLogSettings
     public const int MinRetentionDays = 1;
     public const int MaxRetentionDays = 365;
 
-    private const LogLevel DefaultLevel = LogLevel.Warning;
+#if DEBUG
+    /// <summary>开发版本默认全开日志：从 Trace 起记录所有级别的信息。</summary>
+    public const LogLevel DefaultLevel = LogLevel.Trace;
+#else
+    /// <summary>发布版本默认仅记录 Warning 及以上，避免日志膨胀。</summary>
+    public const LogLevel DefaultLevel = LogLevel.Warning;
+#endif
     private int _minimumLevel = (int)DefaultLevel;
     private int _retentionDays = DefaultRetentionDays;
 
