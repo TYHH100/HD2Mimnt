@@ -33,9 +33,9 @@
       </Expander>
     </StackPanel>
     <WrapPanel Orientation="Horizontal">
-      <Button Name="DirectDownloadImportButton" Content="{loc:Loc DirectDownload.Import}" Command="{Binding DownloadAndImportCommand}" Classes="accent" Margin="0,0,8,8" />
+      <Button Name="DirectDownloadImportButton" Content="{loc:Loc Browse.DownloadAndImport}" Command="{Binding DownloadAndImportCommand}" Classes="accent" Margin="0,0,8,8" />
       <Button Name="DirectDownloadOnlyButton" Content="{loc:Loc DirectDownload.Only}" Command="{Binding DownloadOnlyCommand}" Margin="0,0,8,8" />
-      <Button Content="{loc:Loc DirectDownload.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,8,8" />
+      <Button Content="{loc:Loc Common.Cancel}" Command="{Binding CancelCommand}" Margin="0,0,8,8" />
       <Button Content="{loc:Loc DirectDownload.Retry}" Command="{Binding RetryCommand}" Margin="0,0,0,8" />
     </WrapPanel>
     <StackPanel Spacing="6">

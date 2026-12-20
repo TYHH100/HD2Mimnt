@@ -18,29 +18,14 @@
   <data name="Common.Cancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
-  <data name="Common.Apply" xml:space="preserve">
-    <value>Apply</value>
-  </data>
   <data name="Common.Close" xml:space="preserve">
     <value>Close</value>
   </data>
   <data name="Common.Confirm" xml:space="preserve">
     <value>Confirm</value>
   </data>
-  <data name="Common.Reset" xml:space="preserve">
-    <value>Reset</value>
-  </data>
   <data name="Common.Delete" xml:space="preserve">
     <value>Delete</value>
-  </data>
-  <data name="Common.Yes" xml:space="preserve">
-    <value>Yes</value>
-  </data>
-  <data name="Common.No" xml:space="preserve">
-    <value>No</value>
-  </data>
-  <data name="Common.Loading" xml:space="preserve">
-    <value>Loading…</value>
   </data>
   <data name="Common.ItemCount" xml:space="preserve">
     <value>{0:N0} items</value>
@@ -50,9 +35,6 @@
   </data>
   <data name="Settings.Language" xml:space="preserve">
     <value>Language</value>
-  </data>
-  <data name="Settings.Language.Automatic" xml:space="preserve">
-    <value>Follow system</value>
   </data>
   <data name="Settings.Language.Current" xml:space="preserve">
     <value>Current language: {0}</value>
@@ -107,9 +89,6 @@
   </data>
   <data name="UI.Category" xml:space="preserve">
     <value>Category</value>
-  </data>
-  <data name="UI.Description" xml:space="preserve">
-    <value>Description</value>
   </data>
   <data name="UI.Tags" xml:space="preserve">
     <value>Source Tags</value>
@@ -183,9 +162,6 @@
   <data name="UI.Done" xml:space="preserve">
     <value>Done</value>
   </data>
-  <data name="UI.Notifications" xml:space="preserve">
-    <value>Notifications</value>
-  </data>
   <data name="UI.CloseNotifications" xml:space="preserve">
     <value>Close notifications</value>
   </data>
@@ -236,9 +212,6 @@
   </data>
   <data name="UI.McpSupportDescription" xml:space="preserve">
     <value>Expose the manager's commandable features to MCP clients. The server starts with the client and does not need to stay running.</value>
-  </data>
-  <data name="UI.McpSupportStatus" xml:space="preserve">
-    <value>Status</value>
   </data>
   <data name="UI.McpSupportAvailable" xml:space="preserve">
     <value>Ready</value>
@@ -294,7 +267,8 @@
   <data name="UI.DataBackupAndRestore" xml:space="preserve">
     <value>Data backup and restore</value>
   </data>
-  <data name="UI.BackupsIncludeTheModDatabaseAndApplicationSettingsRestoringRequiresCon" xml:space="preserve">
+  <data name="UI.BackupsIncludeTheModDatabaseAndApplicationSettingsRestoringRequiresCon"
+    xml:space="preserve">
     <value>Backups include the mod database and application settings. Restoring requires confirmation.</value>
   </data>
   <data name="UI.Refresh" xml:space="preserve">
@@ -309,7 +283,8 @@
   <data name="UI.Working" xml:space="preserve">
     <value>Working…</value>
   </data>
-  <data name="UI.CheckSharedResourcesInEnabledModsExpectedWinnersFollowTheCurrentDeploy" xml:space="preserve">
+  <data name="UI.CheckSharedResourcesInEnabledModsExpectedWinnersFollowTheCurrentDeploy"
+    xml:space="preserve">
     <value>Check shared resources in enabled mods. Expected winners follow the current deployment direction and patch order. Different versions or sizes indicate definite differences; matching metadata may still contain different content.</value>
   </data>
   <data name="UI.CheckConflicts" xml:space="preserve">
@@ -336,10 +311,12 @@
   <data name="UI.ReadingPatchResources" xml:space="preserve">
     <value>Reading patch resources…</value>
   </data>
-  <data name="UI.IncompleteResultsTheFollowingItemsCouldNotBeReadResolveTheseIssuesAndC" xml:space="preserve">
+  <data name="UI.IncompleteResultsTheFollowingItemsCouldNotBeReadResolveTheseIssuesAndC"
+    xml:space="preserve">
     <value>Incomplete results: the following items could not be read. Resolve these issues and check again.</value>
   </data>
-  <data name="UI.ResultsCoverSelectedPatchResourcesOnlyAndDoNotVerifyCompatibilityInThe" xml:space="preserve">
+  <data name="UI.ResultsCoverSelectedPatchResourcesOnlyAndDoNotVerifyCompatibilityInThe"
+    xml:space="preserve">
     <value>Results cover selected patch resources only and do not verify compatibility in the game.</value>
   </data>
   <data name="UI.ExpectedWinner" xml:space="preserve">
@@ -453,7 +430,8 @@ Close the program using the folder and delete it manually, or use "Clean leftove
   <data name="UI.CurrentProfile" xml:space="preserve">
     <value>Current profile</value>
   </data>
-  <data name="UI.ClickToFocusCtrlClickToSelectShiftForARangeCtrlShiftToExtendCtrlASelec" xml:space="preserve">
+  <data name="UI.ClickToFocusCtrlClickToSelectShiftForARangeCtrlShiftToExtendCtrlASelec"
+    xml:space="preserve">
     <value>Click to focus; Ctrl-click to select, Shift for a range, Ctrl+Shift to extend; Ctrl+A selects all, Esc clears selection. Search supports @tag filters.</value>
   </data>
   <data name="UI.AllCategories" xml:space="preserve">
@@ -552,20 +530,20 @@ Close the program using the folder and delete it manually, or use "Clean leftove
   <data name="UI.Off" xml:space="preserve">
     <value>Off</value>
   </data>
-  <data name="UI.DownloadOrUpdateOpensTheSelectedFilePageConfirmTheDownloadThereAndOpen" xml:space="preserve">
+  <data name="UI.DownloadOrUpdateOpensTheSelectedFilePageConfirmTheDownloadThereAndOpen"
+    xml:space="preserve">
     <value>Download or update opens the selected file page. Confirm the download there and open the link with HD2Mimnt to continue automatically. Sign in with the Nexus Mods account that owns the download.</value>
   </data>
-  <data name="UI.BrowserAuthorizationIsOffDirectAPIDownloadLinksRequireTheAppropriateAc" xml:space="preserve">
+  <data name="UI.BrowserAuthorizationIsOffDirectAPIDownloadLinksRequireTheAppropriateAc"
+    xml:space="preserve">
     <value>Browser authorization is off. Direct API download links require the appropriate account permissions.</value>
   </data>
-  <data name="UI.UpdatingReplacesTheLibraryModAndPreservesItsNameTagsAndProfileLinksExi" xml:space="preserve">
+  <data name="UI.UpdatingReplacesTheLibraryModAndPreservesItsNameTagsAndProfileLinksExi"
+    xml:space="preserve">
     <value>Updating replaces the library mod and preserves its name, tags and profile links. Existing deployment is cleaned up; check options and deploy again after updating.</value>
   </data>
   <data name="UI.CheckUpdates" xml:space="preserve">
     <value>Check updates</value>
-  </data>
-  <data name="UI.DownloadArchive" xml:space="preserve">
-    <value>Download archive…</value>
   </data>
   <data name="UI.DownloadAndUpdate" xml:space="preserve">
     <value>Download and update</value>
@@ -573,7 +551,8 @@ Close the program using the folder and delete it manually, or use "Clean leftove
   <data name="UI.CancelOperation" xml:space="preserve">
     <value>Cancel operation</value>
   </data>
-  <data name="UI.SelectOneOrMoreProfilesTheModWillBeEnabledByDefaultInEachSelectedProfi" xml:space="preserve">
+  <data name="UI.SelectOneOrMoreProfilesTheModWillBeEnabledByDefaultInEachSelectedProfi"
+    xml:space="preserve">
     <value>Select one or more profiles. The mod will be enabled by default in each selected profile.</value>
   </data>
   <data name="UI.Current" xml:space="preserve">
@@ -599,12 +578,6 @@ Close the program using the folder and delete it manually, or use "Clean leftove
   </data>
   <data name="UI.LogsAndDiagnostics" xml:space="preserve">
     <value>Logs and diagnostics</value>
-  </data>
-  <data name="UI.OnlyTheLatestEntriesAreReadToLimitMemoryUse" xml:space="preserve">
-    <value>Only the latest 500 entries are read to limit memory use.</value>
-  </data>
-  <data name="UI.ErrorsOnly" xml:space="preserve">
-    <value>Errors only</value>
   </data>
   <data name="UI.Copy" xml:space="preserve">
     <value>Copy</value>
@@ -825,7 +798,8 @@ Close the program using the folder and delete it manually, or use "Clean leftove
   <data name="UI.GrantThisPermission" xml:space="preserve">
     <value>Grant this permission</value>
   </data>
-  <data name="UI.AllowOnceGrantPermissionsForThisSessionOnlyAlwaysAllowRememberThisDeci" xml:space="preserve">
+  <data name="UI.AllowOnceGrantPermissionsForThisSessionOnlyAlwaysAllowRememberThisDeci"
+    xml:space="preserve">
     <value>Allow once: grant permissions for this session only
 Always allow: remember this decision
 Deny: do not install this plugin</value>
@@ -863,7 +837,8 @@ Deny: do not install this plugin</value>
   <data name="UI.CancelCheck" xml:space="preserve">
     <value>Cancel check</value>
   </data>
-  <data name="UI.ListOrderDeterminesDeploymentOrderLaterModsOverwriteMatchingFilesOnlyE" xml:space="preserve">
+  <data name="UI.ListOrderDeterminesDeploymentOrderLaterModsOverwriteMatchingFilesOnlyE"
+    xml:space="preserve">
     <value>List order determines deployment order; later mods overwrite matching files. Only enabled mods are deployed. New profiles appear after existing ones and can be reordered by dragging. The default profile stays first. Right-click to duplicate, rename or delete a profile.</value>
   </data>
   <data name="UI.DefaultCannotBeDeleted" xml:space="preserve">
@@ -941,14 +916,12 @@ Deny: do not install this plugin</value>
   <data name="UI.MoveToPosition" xml:space="preserve">
     <value>Move to position</value>
   </data>
-  <data name="UI.SelectedModsMoveInTheirCurrentRelativeOrderPositionIsTheTopOfTheList" xml:space="preserve">
+  <data name="UI.SelectedModsMoveInTheirCurrentRelativeOrderPositionIsTheTopOfTheList"
+    xml:space="preserve">
     <value>Selected mods move in their current relative order. Position 1 is the top of the list.</value>
   </data>
   <data name="UI.EnterAPosition" xml:space="preserve">
     <value>Enter a position</value>
-  </data>
-  <data name="UI.Move" xml:space="preserve">
-    <value>Move</value>
   </data>
   <data name="UI.CleanUpCurrentlyDeployedModFiles" xml:space="preserve">
     <value>Clean up currently deployed mod files</value>
@@ -958,9 +931,6 @@ Deny: do not install this plugin</value>
   </data>
   <data name="UI.LaunchHelldiversThroughSteam" xml:space="preserve">
     <value>Launch Helldivers 2 through Steam (official) or HellForge (offline)</value>
-  </data>
-  <data name="UI.DeploymentActions" xml:space="preserve">
-    <value>Deployment actions</value>
   </data>
   <data name="UI.Back" xml:space="preserve">
     <value>Back</value>
@@ -983,7 +953,8 @@ Deny: do not install this plugin</value>
   <data name="UI.Variants" xml:space="preserve">
     <value>Variants</value>
   </data>
-  <data name="UI.UncheckedOptionsAreExcludedFromDeploymentOptionsWithVariantsDeployOnly" xml:space="preserve">
+  <data name="UI.UncheckedOptionsAreExcludedFromDeploymentOptionsWithVariantsDeployOnly"
+    xml:space="preserve">
     <value>Unchecked options are excluded from deployment. Options with variants deploy only the selected variant. Unchecking all options deploys no files from this mod. Choices are saved separately for each profile.</value>
   </data>
   <data name="UI.ForExampleWeaponsArmorInterface" xml:space="preserve">
@@ -1055,7 +1026,8 @@ Deny: do not install this plugin</value>
   <data name="UI.CheckConflictsAutomatically" xml:space="preserve">
     <value>Check conflicts automatically</value>
   </data>
-  <data name="UI.CheckResourceOverlapsInTheCurrentProfileAfterProfilesOrModsChangeOffBy" xml:space="preserve">
+  <data name="UI.CheckResourceOverlapsInTheCurrentProfileAfterProfilesOrModsChangeOffBy"
+    xml:space="preserve">
     <value>Check resource overlaps in the current profile after profiles or mods change. Off by default.</value>
   </data>
   <data name="UI.Deployment" xml:space="preserve">
@@ -1070,7 +1042,8 @@ Deny: do not install this plugin</value>
   <data name="UI.DeployFromBottomToTop" xml:space="preserve">
     <value>Deploy from bottom to top</value>
   </data>
-  <data name="UI.WhenOffDeployFromTopToBottomTheLuaGroupMovesToTheStartOrEndDependencie" xml:space="preserve">
+  <data name="UI.WhenOffDeployFromTopToBottomTheLuaGroupMovesToTheStartOrEndDependencie"
+    xml:space="preserve">
     <value>When off, deploy from top to bottom. The Lua group moves to the start or end: dependencies → BSL / MDL / Boot Mod Loader → SmoothBoot. SmoothBoot has the highest priority.</value>
   </data>
   <data name="UI.ShowModThumbnails" xml:space="preserve">
@@ -1085,7 +1058,8 @@ Deny: do not install this plugin</value>
   <data name="UI.ConcurrentConnectionsPerFile" xml:space="preserve">
     <value>Concurrent connections per file</value>
   </data>
-  <data name="UI.UsedWhenTheServerSupportsSegmentsFewerConnectionsAreUsedForSmallFiles" xml:space="preserve">
+  <data name="UI.UsedWhenTheServerSupportsSegmentsFewerConnectionsAreUsedForSmallFiles"
+    xml:space="preserve">
     <value>Used when the server supports segments. Range: 1–256; values above 64 trigger a warning. Fewer connections are used for small files.</value>
   </data>
   <data name="Settings.Download.HighConcurrencyWarning" xml:space="preserve">
@@ -1112,7 +1086,8 @@ Deny: do not install this plugin</value>
   <data name="UI.ResumeInterruptedDownloads" xml:space="preserve">
     <value>Resume interrupted downloads</value>
   </data>
-  <data name="UI.KeepInterruptedProgressWhenSupportedByTheWebsiteDownloadingTheSameFile" xml:space="preserve">
+  <data name="UI.KeepInterruptedProgressWhenSupportedByTheWebsiteDownloadingTheSameFile"
+    xml:space="preserve">
     <value>Keep interrupted progress when supported by the website. Downloading the same file resumes it; changed files start over. Turning this off removes interrupted files.</value>
   </data>
   <data name="UI.Appearance" xml:space="preserve">
@@ -1235,10 +1210,12 @@ Deny: do not install this plugin</value>
   <data name="UI.NexusModsLinkHandler" xml:space="preserve">
     <value>Nexus Mods link handler</value>
   </data>
-  <data name="UI.FailedToRegisterNexusModsLinksCheckTheCurrentUserSRegistryPermissionsA" xml:space="preserve">
+  <data name="UI.FailedToRegisterNexusModsLinksCheckTheCurrentUserSRegistryPermissionsA"
+    xml:space="preserve">
     <value>Failed to register Nexus Mods links. Check the current user's registry permissions and restart the application.</value>
   </data>
-  <data name="UI.CouldNotForwardTheRequestToTheCurrentWindowCloseTheOldWindowAndTryAgai" xml:space="preserve">
+  <data name="UI.CouldNotForwardTheRequestToTheCurrentWindowCloseTheOldWindowAndTryAgai"
+    xml:space="preserve">
     <value>Could not forward the request to the current window. Close the old window and try again.</value>
   </data>
   <data name="UI.ChooseModFolder" xml:space="preserve">
@@ -1253,15 +1230,6 @@ Deny: do not install this plugin</value>
   <data name="UI.AllFiles" xml:space="preserve">
     <value>All files</value>
   </data>
-  <data name="UI.Success" xml:space="preserve">
-    <value>Success</value>
-  </data>
-  <data name="UI.Notice" xml:space="preserve">
-    <value>Notice</value>
-  </data>
-  <data name="UI.Error" xml:space="preserve">
-    <value>Error</value>
-  </data>
   <data name="UI.Server" xml:space="preserve">
     <value>Server</value>
   </data>
@@ -1271,45 +1239,48 @@ Deny: do not install this plugin</value>
   <data name="UI.GetBrowserAuthorizedDownloadLink" xml:space="preserve">
     <value>Get browser-authorized download link</value>
   </data>
-  <data name="UI.BrowserDownloadAuthorizationExpiredClickModManagerDownloadOnTheNexusMo" xml:space="preserve">
+  <data name="UI.BrowserDownloadAuthorizationExpiredClickModManagerDownloadOnTheNexusMo"
+    xml:space="preserve">
     <value>Browser download authorization expired. Click “Mod manager download” on the Nexus Mods file page again and paste the new nxm:// link.</value>
   </data>
-  <data name="UI.NexusModsReportsAnAccountOrFileMismatchSignInWithTheAccountThatOwnsThe" xml:space="preserve">
-    <value>Nexus Mods reports an account or file mismatch. Sign in with the same Nexus Mods account and copy the complete nxm:// link for the selected file.</value>
-  </data>
-  <data name="UI.NexusModsRejectedThisAuthorizationUseTheSameAccountToRequestANewModMan" xml:space="preserve">
+  <data name="UI.NexusModsRejectedThisAuthorizationUseTheSameAccountToRequestANewModMan"
+    xml:space="preserve">
     <value>Nexus Mods rejected this authorization. Use the same account to request a new “Mod manager download” link on the file page and try again.</value>
   </data>
-  <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta" xml:space="preserve">
+  <data name="UI.TheDownloadServerRejectedThisLinkSAuthorizationCheckUpdatesAgainToObta"
+    xml:space="preserve">
     <value>The download server rejected this link's authorization. Check updates again to obtain a new link.</value>
   </data>
   <data name="UI.GetDownloadLink" xml:space="preserve">
     <value>Get download link</value>
   </data>
-  <data name="UI.NexusModsRefusedADirectDownloadLinkFreeAccountsShouldEnableBrowserAuth" xml:space="preserve">
+  <data name="UI.NexusModsRefusedADirectDownloadLinkFreeAccountsShouldEnableBrowserAuth"
+    xml:space="preserve">
     <value>Nexus Mods refused a direct download link. Free accounts should enable browser authorization, click “Mod manager download” on the file page and paste the temporary nxm:// link. Otherwise check the server details below.</value>
   </data>
-  <data name="UI.NexusModsDeniedAccessCheckWhetherTheModOrFileIsAccessibleToYourAccount" xml:space="preserve">
+  <data name="UI.NexusModsDeniedAccessCheckWhetherTheModOrFileIsAccessibleToYourAccount"
+    xml:space="preserve">
     <value>Nexus Mods denied access. Check whether the mod or file is accessible to your account and review the API restrictions below. HTTP 403 alone does not identify a key or permission issue.</value>
   </data>
-  <data name="UI.TheDownloadServerDeniedFileAccessCheckUpdatesAgainToObtainANewDownload" xml:space="preserve">
+  <data name="UI.TheDownloadServerDeniedFileAccessCheckUpdatesAgainToObtainANewDownload"
+    xml:space="preserve">
     <value>The download server denied file access. Check updates again to obtain a new download link.</value>
   </data>
-  <data name="UI.TheServerCouldNotFindTheModOrFileCheckTheModLinkAndWhetherTheFileWasDe" xml:space="preserve">
+  <data name="UI.TheServerCouldNotFindTheModOrFileCheckTheModLinkAndWhetherTheFileWasDe"
+    xml:space="preserve">
     <value>The server could not find the mod or file. Check the mod link and whether the file was deleted, then check updates again.</value>
   </data>
-  <data name="UI.TheRequestLimitWasReachedTryAgainLaterAndAvoidRepeatedChecksOrDownload" xml:space="preserve">
+  <data name="UI.TheRequestLimitWasReachedTryAgainLaterAndAvoidRepeatedChecksOrDownload"
+    xml:space="preserve">
     <value>The request limit was reached. Try again later and avoid repeated checks or downloads.</value>
   </data>
-  <data name="UI.NoValidHTTPResponseWasReceivedCheckYourNetworkOrProxyAndTryAgain" xml:space="preserve">
+  <data name="UI.NoValidHTTPResponseWasReceivedCheckYourNetworkOrProxyAndTryAgain"
+    xml:space="preserve">
     <value>No valid HTTP response was received. Check your network or proxy and try again.</value>
   </data>
-  <data name="UI.TheServerCouldNotCompleteTheRequestTryAgainLaterRetainTheStatusCodeAnd" xml:space="preserve">
+  <data name="UI.TheServerCouldNotCompleteTheRequestTryAgainLaterRetainTheStatusCodeAnd"
+    xml:space="preserve">
     <value>The server could not complete the request. Try again later; retain the status code and server details if the issue persists.</value>
-  </data>
-  <data name="UI.Reported" xml:space="preserve">
-    <value>
-{0} reported: {1}</value>
   </data>
   <data name="UI.TheServerDidNotProvideASpecificReason" xml:space="preserve">
     <value>
@@ -1342,20 +1313,15 @@ The server did not provide a specific reason.</value>
   <data name="UI.RestoreBackup" xml:space="preserve">
     <value>Restore backup</value>
   </data>
-  <data name="UI.RestoringOverwritesTheCurrentLibraryProfilesAndSettingsThenRefreshesTh" xml:space="preserve">
+  <data name="UI.RestoringOverwritesTheCurrentLibraryProfilesAndSettingsThenRefreshesTh"
+    xml:space="preserve">
     <value>Restoring “{0}” overwrites the current library, profiles and settings, then refreshes the pages. Continue?</value>
-  </data>
-  <data name="UI.BackupRestoredPageDataWillUpdateAfterRefreshing" xml:space="preserve">
-    <value>Backup restored; page data will update after refreshing</value>
   </data>
   <data name="UI.BackupRestored" xml:space="preserve">
     <value>Backup restored</value>
   </data>
   <data name="UI.FailedToRestoreBackup" xml:space="preserve">
     <value>Failed to restore backup: {0}</value>
-  </data>
-  <data name="UI.DeleteBackup" xml:space="preserve">
-    <value>Delete backup</value>
   </data>
   <data name="UI.Delete" xml:space="preserve">
     <value>Delete “{0}”?</value>
@@ -1497,9 +1463,6 @@ The server did not provide a specific reason.</value>
   </data>
   <data name="UI.LaunchFailed" xml:space="preserve">
     <value>Launch failed: {0}</value>
-  </data>
-  <data name="UI.CouldNotLaunchHDCheckThatSteamIsInstalled" xml:space="preserve">
-    <value>Could not launch HD2. Check that Steam is installed: {0}</value>
   </data>
   <data name="UI.LaunchFailed.0cf642cf" xml:space="preserve">
     <value>Launch failed</value>
@@ -1657,19 +1620,14 @@ The server did not provide a specific reason.</value>
   <data name="UI.OpenSettings" xml:space="preserve">
     <value>Open settings</value>
   </data>
-  <data name="UI.HardLink" xml:space="preserve">
-    <value>Hard link</value>
-  </data>
-  <data name="UI.SymbolicLink" xml:space="preserve">
-    <value>Symbolic link</value>
-  </data>
   <data name="UI.CopyFiles" xml:space="preserve">
     <value>Copy files</value>
   </data>
   <data name="UI.WaitingForDeploymentConfirmation" xml:space="preserve">
     <value>Waiting for deployment confirmation…</value>
   </data>
-  <data name="UI.ProfileEnabledModsMethodTargetCleanUpThePreviousDeploymentAndDeployInP" xml:space="preserve">
+  <data name="UI.ProfileEnabledModsMethodTargetCleanUpThePreviousDeploymentAndDeployInP"
+    xml:space="preserve">
     <value>Profile: {0}
 Enabled mods: {1}
 Method: {2}
@@ -1730,9 +1688,6 @@ Clean up the previous deployment and deploy in profile order?</value>
   <data name="UI.RemovedFromTheCurrentProfileLibraryFilesRetained" xml:space="preserve">
     <value>Removed {0} from the current profile; library files retained</value>
   </data>
-  <data name="UI.LoadedTheLatestLogEntries" xml:space="preserve">
-    <value>Loaded the latest {0} log entries</value>
-  </data>
   <data name="UI.FailedToReadLogs" xml:space="preserve">
     <value>Failed to read logs: {0}</value>
   </data>
@@ -1772,7 +1727,8 @@ Clean up the previous deployment and deploy in profile order?</value>
   <data name="UI.ModsAreStillBeingImportedCancelImportWaitForCleanupAndExit" xml:space="preserve">
     <value>Mods are still being imported. Cancel import, wait for cleanup and exit?</value>
   </data>
-  <data name="UI.BackgroundTasksAreStillRunningExitingMayInterruptThemExitAnyway" xml:space="preserve">
+  <data name="UI.BackgroundTasksAreStillRunningExitingMayInterruptThemExitAnyway"
+    xml:space="preserve">
     <value>{0} background tasks are still running. Exiting may interrupt them. Exit anyway?</value>
   </data>
   <data name="UI.FailedToLoadBackgroundImageUsingASolidBackground" xml:space="preserve">
@@ -1793,7 +1749,8 @@ Clean up the previous deployment and deploy in profile order?</value>
   <data name="UI.Cancelling" xml:space="preserve">
     <value>Cancelling</value>
   </data>
-  <data name="UI.StoppingTheCurrentOperationAndCleaningTemporaryFilesImportedModsAreRet" xml:space="preserve">
+  <data name="UI.StoppingTheCurrentOperationAndCleaningTemporaryFilesImportedModsAreRet"
+    xml:space="preserve">
     <value>Stopping the current operation and cleaning temporary files. Imported mods are retained.</value>
   </data>
   <data name="UI.ReadyToAdd" xml:space="preserve">
@@ -1876,19 +1833,8 @@ Latest available version: {3}</value>
   <data name="UI.Disabled.f95ea7f4" xml:space="preserve">
     <value>Disabled</value>
   </data>
-  <data name="UI.PlatformNexusModsGameModIDNameLatestAvailableVersion" xml:space="preserve">
-    <value>Platform: Nexus Mods
-Game: {0}
-Mod ID: {1}
-Name: {2}
-Latest available version: {3}
-{4}</value>
-  </data>
   <data name="UI.NexusModsHelldiversModRecognizedFetchItsInformation" xml:space="preserve">
     <value>Nexus Mods · Helldivers 2 · Mod {0} recognized. Fetch its information.</value>
-  </data>
-  <data name="UI.FetchingModInformationFromNexusMods" xml:space="preserve">
-    <value>Fetching mod information from Nexus Mods…</value>
   </data>
   <data name="UI.InformationFetchedSaveToLinkItToTheCurrentMod" xml:space="preserve">
     <value>Information fetched. Save to link it to the current mod.</value>
@@ -1908,20 +1854,16 @@ Latest available version: {3}
   <data name="UI.TheSelectedBrowserFileIsAlreadyInstalled" xml:space="preserve">
     <value>The selected browser file is already installed.</value>
   </data>
-  <data name="UI.TheSelectedBrowserFileDiffersFromTheInstalledOneDownloadToReplaceIt" xml:space="preserve">
+  <data name="UI.TheSelectedBrowserFileDiffersFromTheInstalledOneDownloadToReplaceIt"
+    xml:space="preserve">
     <value>The selected browser file differs from the installed one. Download to replace it.</value>
   </data>
   <data name="UI.VersionNumbersMatchYouMayDownloadAgainOrReplaceTheMod" xml:space="preserve">
     <value>Version numbers match; you may download again or replace the mod.</value>
   </data>
-  <data name="UI.TheSelectedVersionDiffersFromTheLocalVersionDownloadToReplaceIt" xml:space="preserve">
+  <data name="UI.TheSelectedVersionDiffersFromTheLocalVersionDownloadToReplaceIt"
+    xml:space="preserve">
     <value>The selected version differs from the local version. Download to replace it.</value>
-  </data>
-  <data name="UI.CheckingNexusModsFileVersions" xml:space="preserve">
-    <value>Checking Nexus Mods file versions…</value>
-  </data>
-  <data name="UI.NoActiveDownloadableFilesFoundOnNexusMods" xml:space="preserve">
-    <value>No active downloadable files found on Nexus Mods.</value>
   </data>
   <data name="UI.ChooseAFileAndClickDownloadOrUpdateToOpenItsNexusModsPage" xml:space="preserve">
     <value>Choose a file and click Download or Update to open its Nexus Mods page.</value>
@@ -1942,7 +1884,8 @@ Latest available version: {3}
     <value>
 Still waiting for valid authorization for the selected file.</value>
   </data>
-  <data name="UI.WaitingForBrowserAuthorizationConfirmTheDownloadInYourBrowserAndOpenTh" xml:space="preserve">
+  <data name="UI.WaitingForBrowserAuthorizationConfirmTheDownloadInYourBrowserAndOpenTh"
+    xml:space="preserve">
     <value>Waiting for browser authorization: confirm the download in your browser and open the link with HD2Mimnt to continue.</value>
   </data>
   <data name="UI.ValidatingTheBrowserAuthorizationAccount" xml:space="preserve">
@@ -1960,9 +1903,6 @@ Still waiting for valid authorization for the selected file.</value>
   <data name="UI.ModReplacedCheckItsOptions" xml:space="preserve">
     <value>Mod replaced. Check its options.</value>
   </data>
-  <data name="UI.PreviousDeploymentCleanedUpDeployAgain" xml:space="preserve">
-    <value>Previous deployment cleaned up. Deploy again.</value>
-  </data>
   <data name="UI.DownloadArchive.3d1ec642" xml:space="preserve">
     <value>Download archive</value>
   </data>
@@ -1974,9 +1914,6 @@ Still waiting for valid authorization for the selected file.</value>
   </data>
   <data name="UI.DownloadingMB" xml:space="preserve">
     <value>Downloading · {0} / {1} MB</value>
-  </data>
-  <data name="UI.DownloadingMB.59f4e85e" xml:space="preserve">
-    <value>Downloading · {0} MB</value>
   </data>
   <data name="UI.OperationCancelledTheOriginalModWasNotReplaced" xml:space="preserve">
     <value>Operation cancelled. The original mod was not replaced.</value>
@@ -2023,9 +1960,6 @@ Still waiting for valid authorization for the selected file.</value>
   <data name="UI.FailedToEnable" xml:space="preserve">
     <value>Failed to enable {0}: {1}</value>
   </data>
-  <data name="UI.OperationFailed.5bc4c481" xml:space="preserve">
-    <value>Operation failed: {0}</value>
-  </data>
   <data name="UI.Disabling" xml:space="preserve">
     <value>Disabling {0}…</value>
   </data>
@@ -2068,13 +2002,16 @@ Still waiting for valid authorization for the selected file.</value>
   <data name="UI.Box" xml:space="preserve">
     <value>Box</value>
   </data>
-  <data name="UI.ThisPluginRequestsUnrestrictedAccessToSystemResourcesAllowOnlyPluginsF" xml:space="preserve">
+  <data name="UI.ThisPluginRequestsUnrestrictedAccessToSystemResourcesAllowOnlyPluginsF"
+    xml:space="preserve">
     <value>This plugin requests unrestricted access to system resources. Allow only plugins from trusted sources.</value>
   </data>
-  <data name="UI.ThisPluginRequestsPotentiallyDangerousPermissionsReviewThemBeforeAllow" xml:space="preserve">
+  <data name="UI.ThisPluginRequestsPotentiallyDangerousPermissionsReviewThemBeforeAllow"
+    xml:space="preserve">
     <value>This plugin requests potentially dangerous permissions. Review them before allowing access.</value>
   </data>
-  <data name="UI.FullAccessBypassesPermissionChecksKeepThisModeOnlyForTrustedPlugins" xml:space="preserve">
+  <data name="UI.FullAccessBypassesPermissionChecksKeepThisModeOnlyForTrustedPlugins"
+    xml:space="preserve">
     <value>Full access bypasses permission checks. Keep this mode only for trusted plugins.</value>
   </data>
   <data name="UI.ChangesApplyTheNextTimeThePluginAccessesAResource" xml:space="preserve">
@@ -2254,9 +2191,6 @@ Still waiting for valid authorization for the selected file.</value>
   <data name="UI.DeletedProfile" xml:space="preserve">
     <value>Deleted profile “{0}”</value>
   </data>
-  <data name="UI.EnterANewNameInTheFieldAboveThenClickRename" xml:space="preserve">
-    <value>Enter a new name in the field above, then click Rename</value>
-  </data>
   <data name="UI.RenameProfile" xml:space="preserve">
     <value>Rename profile</value>
   </data>
@@ -2327,17 +2261,11 @@ See the Conflicts page for details.</value>
   <data name="UI.SettingsLoaded" xml:space="preserve">
     <value>Settings loaded</value>
   </data>
-  <data name="UI.SegmentSizeMustBeMiB" xml:space="preserve">
-    <value>Segment size must be 1–256 MiB.</value>
-  </data>
   <data name="UI.DownloadSettingsSavedAppliesToTheNextDownload" xml:space="preserve">
     <value>Download settings saved; applies to the next download</value>
   </data>
   <data name="UI.ProfileSettingsSaved" xml:space="preserve">
     <value>Profile settings saved</value>
-  </data>
-  <data name="UI.FailedToSaveSettings" xml:space="preserve">
-    <value>Failed to save settings: {0}</value>
   </data>
   <data name="UI.GameNotDetected" xml:space="preserve">
     <value>Game not detected</value>
@@ -2381,98 +2309,11 @@ See the Conflicts page for details.</value>
   <data name="UI.FailedToCancelTask.2bb7ec1a" xml:space="preserve">
     <value>Failed to cancel task</value>
   </data>
-  <data name="UI.CheckTheGameDirectoryFirst" xml:space="preserve">
-    <value>Check the game directory first</value>
-  </data>
-  <data name="UI.SelectTheHelldiversInstallationRootContainingBinDataAndToolsOrUseAutoD" xml:space="preserve">
-    <value>Select the Helldivers 2 installation root containing bin, data and tools, or use Auto-detect. Validate it and save settings. Mods deploy to its data subdirectory.</value>
-  </data>
-  <data name="UI.ChooseADeploymentMethod" xml:space="preserve">
-    <value>Choose a deployment method</value>
-  </data>
-  <data name="UI.CopyCreatesIndependentFilesHardLinksRequireTheLibraryAndGameOnTheSameV" xml:space="preserve">
-    <value>Copy creates independent files. Hard links require the library and game on the same volume; symbolic links usually require administrator privileges. Save your choice for the next deployment.</value>
-  </data>
-  <data name="UI.ImportModsIntoTheLibrary" xml:space="preserve">
-    <value>Import mods into the library</value>
-  </data>
-  <data name="UI.UseAddModsToImportArchivesOrDropFilesIntoTheWindowToImportMultipleMods" xml:space="preserve">
-    <value>Use “Add mods” to import archives, or drop files into the window to import multiple mods. The library stores mod assets; importing does not modify game files.</value>
-  </data>
-  <data name="UI.FindAndSelectMods" xml:space="preserve">
-    <value>Find and select mods</value>
-  </data>
-  <data name="UI.SearchMatchesNameAuthorAndDescriptionAndSupportsTagFiltersClickToFocus" xml:space="preserve">
-    <value>Search matches name, author and description and supports @tag filters. Click to focus, Ctrl-click to select, Shift for a range and Ctrl+A for all. Use batch actions to add selected mods to profiles.</value>
-  </data>
-  <data name="UI.CreateModCombinations" xml:space="preserve">
-    <value>Create mod combinations</value>
-  </data>
-  <data name="UI.EachProfileStoresAnIndependentModCombinationAndOptionsEnterANameToCrea" xml:space="preserve">
-    <value>Each profile stores an independent mod combination and options. Enter a name to create one. The default profile stays first; right-click others to duplicate, rename or set as current.</value>
-  </data>
-  <data name="UI.ChooseLibraryModsOrUseAddModsHereToAddThemToTheProfileBeingViewedAddin" xml:space="preserve">
-    <value>Choose library mods or use “Add mods” here to add them to the profile being viewed. Adding to a profile does not deploy to the game.</value>
-  </data>
-  <data name="UI.EnabledStateOptionsAndOrder" xml:space="preserve">
-    <value>Enabled state, options and order</value>
-  </data>
-  <data name="UI.CardSwitchesControlDeploymentModsWithOptionsLetYouSelectVariantsTheNum" xml:space="preserve">
-    <value>Card switches control deployment. Mods with options let you select variants. The number before the version is the position. Drag to reorder, or select mods and right-click to enter a position. Lua mods are marked; dependencies and loaders stay in a fixed group. Add mods to see these cards.</value>
-  </data>
-  <data name="UI.CheckConflictsBeforeDeployment" xml:space="preserve">
-    <value>Check conflicts before deployment</value>
-  </data>
-  <data name="UI.CheckResourceOverlapsInEnabledModsYellowWarningIconsMarkAffectedCardsH" xml:space="preserve">
-    <value>Check resource overlaps in enabled mods. Yellow warning icons mark affected cards. Hover for related mods or click to locate them; choose a target when several are involved. View details on the Conflicts page. Check again after changing mods, options or order. The tutorial does not start a scan.</value>
-  </data>
-  <data name="UI.DeployTheCurrentProfile" xml:space="preserve">
-    <value>Deploy the current profile</value>
-  </data>
-  <data name="UI.DeployEnabledModsFromTheProfileBeingViewedWithTheSavedDeploymentMethod" xml:space="preserve">
-    <value>Deploy enabled mods from the profile being viewed with the saved deployment method. By default, deployment runs from top to bottom and later mods overwrite shared resources; reverse deployment reverses this order. The tutorial does not deploy anything.</value>
-  </data>
-  <data name="UI.CleanUpDeployedFiles" xml:space="preserve">
-    <value>Clean up deployed files</value>
-  </data>
-  <data name="UI.RemoveTrackedDeployedFilesFromTheGameWhileKeepingLibraryAssetsCleanupR" xml:space="preserve">
-    <value>Remove tracked deployed files from the game while keeping library assets. Cleanup removes the current deployment; deleting library mods is a separate action.</value>
-  </data>
   <data name="UI.LaunchHD" xml:space="preserve">
     <value>Launch HD2</value>
   </data>
-  <data name="UI.LaunchHelldiversThroughSteamAfterDeploymentWhileRetainingSteamLaunchOp" xml:space="preserve">
-    <value>Launch Helldivers 2 through Steam after deployment while retaining Steam launch options. This button also works independently; the tutorial does not launch the game.</value>
-  </data>
-  <data name="UI.ViewTaskProgress" xml:space="preserve">
-    <value>View task progress</value>
-  </data>
-  <data name="UI.TheTaskCenterShowsImportDeploymentAndScanProgressAndResultsAndSupports" xml:space="preserve">
-    <value>The task center shows import, deployment and scan progress and results, and supports cancelling eligible tasks. Open it from this button after the tutorial.</value>
-  </data>
-  <data name="UI.ViewNotifications" xml:space="preserve">
-    <value>View notifications</value>
-  </data>
-  <data name="UI.NotificationsRetainResultsAndErrorsAfterBannersDisappearReadTheMessage" xml:space="preserve">
-    <value>Notifications retain results and errors after banners disappear. Read the message before deciding whether to retry.</value>
-  </data>
-  <data name="UI.BackUpManagementData" xml:space="preserve">
-    <value>Back up management data</value>
-  </data>
-  <data name="UI.CreateDatabaseAndSettingsBackupsOnTheToolsPageRestoringRequiresConfirm" xml:space="preserve">
-    <value>Create database and settings backups on the Tools page. Restoring requires confirmation. These backups contain manager data, not the full game installation.</value>
-  </data>
-  <data name="UI.Next" xml:space="preserve">
-    <value>Next</value>
-  </data>
-  <data name="UI.ViewDetails" xml:space="preserve">
-    <value>View details</value>
-  </data>
   <data name="UI.ModLink.fac95c1d" xml:space="preserve">
     <value>Mod link…</value>
-  </data>
-  <data name="UI.CheckAndUpdateMod" xml:space="preserve">
-    <value>Check and update mod…</value>
   </data>
   <data name="UI.DisableInCurrentProfile.81c717c0" xml:space="preserve">
     <value>Disable in current profile</value>
@@ -2642,9 +2483,6 @@ See the Conflicts page for details.</value>
   <data name="Shell.Title" xml:space="preserve">
     <value>HD2Mimnt - Helldivers 2 Mod Manager</value>
   </data>
-  <data name="Shell.Ready" xml:space="preserve">
-    <value>Ready</value>
-  </data>
   <data name="Shell.NoProfile" xml:space="preserve">
     <value>No Profile</value>
   </data>
@@ -2765,9 +2603,6 @@ See the Conflicts page for details.</value>
   </data>
   <data name="Conflicts.SummaryWarnings" xml:space="preserve">
     <value>Scanned {0} enabled mods, {1} patches and {2} resources; found {3} overlap groups, including {4} with definite differences ({5} unreadable items; incomplete results)</value>
-  </data>
-  <data name="Conflicts.CardWarnings" xml:space="preserve">
-    <value>Found {0} resource overlap groups; related cards are marked ({1} unreadable items; incomplete results)</value>
   </data>
   <data name="ResourceType.UnknownId" xml:space="preserve">
     <value>Unknown resource 0x{0}</value>
@@ -2916,9 +2751,6 @@ See the Conflicts page for details.</value>
   <data name="ResourceType.ragdoll_profile" xml:space="preserve">
     <value>Ragdoll Profile</value>
   </data>
-  <data name="ResourceType.ah_bin" xml:space="preserve">
-    <value>AH Bin</value>
-  </data>
   <data name="ResourceType.ik_skeleton" xml:space="preserve">
     <value>IK Skeleton</value>
   </data>
@@ -2982,15 +2814,6 @@ See the Conflicts page for details.</value>
   <data name="Deployment.LatestSession" xml:space="preserve">
     <value>Latest deployment session found: {0}</value>
   </data>
-  <data name="Deployment.EmptySession" xml:space="preserve">
-    <value>The deployment session has no records</value>
-  </data>
-  <data name="Deployment.RecordCount" xml:space="preserve">
-    <value>Found {0} deployment records</value>
-  </data>
-  <data name="Deployment.CleanupComplete" xml:space="preserve">
-    <value>Pre-deployment cleanup complete: session {0}, deleted {1} files and {2} records</value>
-  </data>
   <data name="Deployment.CleanMod" xml:space="preserve">
     <value>Cleaning mod {0}: {1} files</value>
   </data>
@@ -2999,15 +2822,6 @@ See the Conflicts page for details.</value>
   </data>
   <data name="Deployment.Compatibility" xml:space="preserve">
     <value>Checking deployment compatibility: {0}</value>
-  </data>
-  <data name="Deployment.CleanPrevious" xml:space="preserve">
-    <value>Cleaning previous deployment...</value>
-  </data>
-  <data name="Deployment.FileProgress" xml:space="preserve">
-    <value>Deploying {0}: {1}/{2}, {3}</value>
-  </data>
-  <data name="Deployment.Result" xml:space="preserve">
-    <value>Profile “{0}”: deployed {1}/{2} mods, {3} failed, {4} skipped. Location: {5}</value>
   </data>
   <data name="Deployment.CancelledCleanup" xml:space="preserve">
     <value>Deployment cancelled. Use deployment cleanup to remove files already written</value>
@@ -3228,9 +3042,6 @@ Cache: {2}</value>
   <data name="Browse.DownloadComplete" xml:space="preserve">
     <value>Archive saved. Drop it into this window to add it to your library.</value>
   </data>
-  <data name="Browse.Cancelled" xml:space="preserve">
-    <value>Operation cancelled.</value>
-  </data>
   <data name="Browse.DownloadAndImport" xml:space="preserve">
     <value>Download and import</value>
   </data>
@@ -3342,9 +3153,6 @@ Cache: {2}</value>
   <data name="Browse.AccountOperation" xml:space="preserve">
     <value>Verify website authorization account</value>
   </data>
-  <data name="Browse.NotRegistered" xml:space="preserve">
-    <value>Nexus Mods is not registered.</value>
-  </data>
   <data name="Browse.NotSupported" xml:space="preserve">
     <value>This platform does not support mod browsing.</value>
   </data>
@@ -3390,9 +3198,6 @@ Cache: {2}</value>
   <data name="Browse.FileUnavailable" xml:space="preserve">
     <value>The selected file was deleted, archived, or returned a different ID. Select another file.</value>
   </data>
-  <data name="Browse.SaveArchive" xml:space="preserve">
-    <value>Save mod archive</value>
-  </data>
   <data name="Browse.NxmInvalidLink" xml:space="preserve">
     <value>The received link is not a Nexus Mods Helldivers 2 temporary download link.</value>
   </data>
@@ -3410,9 +3215,6 @@ Cache: {2}</value>
   </data>
   <data name="Browse.NxmExpired" xml:space="preserve">
     <value>The temporary download link expired. Click "Mod manager download" on Nexus Mods again.</value>
-  </data>
-  <data name="Browse.UnsupportedLink" xml:space="preserve">
-    <value>Only Nexus Mods mod page links are supported. A-site support will follow when its documentation is available.</value>
   </data>
   <data name="Browse.InvalidLink" xml:space="preserve">
     <value>Enter a Helldivers 2 mod page URL, such as https://www.nexusmods.com/helldivers2/mods/16633.</value>
@@ -3459,14 +3261,8 @@ Cache: {2}</value>
   <data name="DirectDownload.Save" xml:space="preserve">
     <value>Save folder and proxy</value>
   </data>
-  <data name="DirectDownload.Import" xml:space="preserve">
-    <value>Download and import</value>
-  </data>
   <data name="DirectDownload.Only" xml:space="preserve">
     <value>Download to folder</value>
-  </data>
-  <data name="DirectDownload.Cancel" xml:space="preserve">
-    <value>Cancel</value>
   </data>
   <data name="DirectDownload.Retry" xml:space="preserve">
     <value>Retry last download</value>
@@ -3501,12 +3297,6 @@ Cache: {2}</value>
   <data name="DirectDownload.Saved" xml:space="preserve">
     <value>Folder and proxy settings saved; proxy credentials apply only to this session.</value>
   </data>
-  <data name="DirectDownload.Failed" xml:space="preserve">
-    <value>Download failed: {0}</value>
-  </data>
-  <data name="DirectDownload.SaveFailed" xml:space="preserve">
-    <value>Save failed: {0}</value>
-  </data>
   <data name="DirectDownload.InvalidLink" xml:space="preserve">
     <value>Enter a valid HTTP or HTTPS download link.</value>
   </data>
@@ -3521,9 +3311,6 @@ Cache: {2}</value>
   </data>
   <data name="DirectDownload.ImportUnavailable" xml:space="preserve">
     <value>Mod import is unavailable.</value>
-  </data>
-  <data name="DirectDownload.HtmlResponse" xml:space="preserve">
-    <value>The link returned a web page instead of a file. Copy the actual file link after completing login, JavaScript redirects or CAPTCHA in your browser.</value>
   </data>
   <data name="DirectDownload.ErrorTitle" xml:space="preserve"><value>Download failed.</value></data>
   <data name="DirectDownload.SaveErrorTitle" xml:space="preserve"><value>Save failed.</value></data>
@@ -3662,12 +3449,6 @@ Cache: {2}</value>
   <data name="Nexus.LoginRequired" xml:space="preserve">
     <value>Sign in to Nexus Mods in Settings → Accounts first.</value>
   </data>
-  <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>Could not read the saved Nexus Mods credentials. Sign in again on the Accounts page in Settings.</value>
-  </data>
-  <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>The server rejected the current authentication. Sign in to Nexus Mods again in Settings → Accounts.</value>
-  </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>The temporary link belongs to a different Nexus Mods account. Use the current account in the browser and get a new link, or log in again.</value>
   </data>
@@ -3758,12 +3539,10 @@ Cache: {2}</value>
   <data name="Logs.SaveFailed" xml:space="preserve"><value>Failed to save log settings: {0}</value></data>
   <data name="Logs.Reset" xml:space="preserve"><value>Log settings restored to defaults</value></data>
   <data name="Logs.Count" xml:space="preserve"><value>Showing {0} of {1} entries (newest first)</value></data>
-  <data name="Logs.Category" xml:space="preserve"><value>Logs</value></data>
   <data name="Logs.Level.Trace" xml:space="preserve"><value>Trace</value></data>
   <data name="Logs.Level.Debug" xml:space="preserve"><value>Debug</value></data>
   <data name="Logs.Level.Information" xml:space="preserve"><value>Information</value></data>
   <data name="Logs.Level.Warning" xml:space="preserve"><value>Warning</value></data>
-  <data name="Logs.Level.Error" xml:space="preserve"><value>Error</value></data>
   <data name="Logs.Level.Critical" xml:space="preserve"><value>Critical</value></data>
   <data name="Logs.Level.None" xml:space="preserve"><value>None</value></data>
   <data name="Ayaka.KeyTitle" xml:space="preserve">
@@ -3840,19 +3619,6 @@ Cache: {2}</value>
   </data>
   <data name="Platforms.NoHostedFiles" xml:space="preserve">
     <value>No hosted files are available for download. Visit the source website.</value>
-  </data>
-  <data name="Platforms.LinkPreview" xml:space="preserve">
-    <value>Platform: {0}
-Game: {1}
-Mod ID: {2}
-Name: {3}
-Latest version: {4}
-{5}</value>
-  </data>
-  <data name="Platforms.LinkSummary" xml:space="preserve">
-    <value>{0} · {1} · {2}
-{3}
-Latest version: {4}</value>
   </data>
   <data name="Ayaka.DownloadHint" xml:space="preserve">
     <value>Ayaka Mods files download in your browser after signing in on the Ayaka Mods website. When the API does not provide a file name or size, choose the downloaded file after it finishes. The original file is kept.</value>
@@ -3931,15 +3697,6 @@ Latest version: {4}</value>
   </data>
   <data name="BrowserDownload.Unavailable" xml:space="preserve">
     <value>Browser download handoff is unavailable.</value>
-  </data>
-  <data name="BrowserDownload.WaitImport" xml:space="preserve">
-    <value>Download the selected attachment in your browser: {0}. It will be imported automatically; you can also choose the downloaded file.</value>
-  </data>
-  <data name="BrowserDownload.WaitUpdate" xml:space="preserve">
-    <value>Download the selected attachment in your browser: {0}. It will update automatically; you can also choose the downloaded file.</value>
-  </data>
-  <data name="BrowserDownload.OpenHint" xml:space="preserve">
-    <value>Download the selected attachment in your browser: {0}.</value>
   </data>
   <data name="Ayaka.BrowserUpdateHint" xml:space="preserve">
     <value>Ayaka Mods files download in your browser after signing in on the Ayaka Mods website. Click Download and update, then choose the downloaded file to replace the existing mod.</value>
@@ -4038,7 +3795,6 @@ Last checked: {7}</value>
   <data name="Creator.Browse" xml:space="preserve"><value>Browse</value></data>
   <data name="Creator.SourceHint" xml:space="preserve"><value>Choose or paste the mod root folder. The folder name, first image and options are filled automatically. Press Enter to apply a typed path. Export archives outside this folder.</value></data>
   <data name="Creator.Name" xml:space="preserve"><value>Mod name *</value></data>
-  <data name="Creator.Author" xml:space="preserve"><value>Author</value></data>
   <data name="Creator.Version" xml:space="preserve"><value>Mod version</value></data>
   <data name="Creator.Cover" xml:space="preserve"><value>Cover image (relative path)</value></data>
   <data name="Creator.Description" xml:space="preserve"><value>Description</value></data>
@@ -4058,7 +3814,6 @@ Last checked: {7}</value>
   <data name="Creator.SubOptionName" xml:space="preserve"><value>Variant name *</value></data>
   <data name="Creator.SubOptionOrderHint" xml:space="preserve"><value>Drag the handle in the left tree or on the variant cards to reorder; variants can only move within their own option.</value></data>
   <data name="Creator.Preview" xml:space="preserve"><value>JSON preview</value></data>
-  <data name="Creator.Cancel" xml:space="preserve"><value>Cancel</value></data>
   <data name="Creator.Ready" xml:space="preserve"><value>Choose a source folder and fill in the mod information.</value></data>
   <data name="Creator.Discard" xml:space="preserve"><value>There are changes that have not been saved or exported. Discard them?</value></data>
   <data name="Creator.Opened" xml:space="preserve"><value>Opened: {0}</value></data>
@@ -4066,7 +3821,6 @@ Last checked: {7}</value>
   <data name="Creator.Exported" xml:space="preserve"><value>Mod archive exported: {0}</value></data>
   <data name="Creator.Working" xml:space="preserve"><value>Processing…</value></data>
   <data name="Creator.Cancelled" xml:space="preserve"><value>Cancelled. Temporary files have been cleaned up.</value></data>
-  <data name="Creator.Failed" xml:space="preserve"><value>Operation failed: {0}</value></data>
   <data name="Creator.InvalidManifest" xml:space="preserve"><value>The manifest is not valid JSON.</value></data>
   <data name="Creator.NameRequired" xml:space="preserve"><value>Enter a mod name.</value></data>
   <data name="Creator.DirectoryRequired" xml:space="preserve"><value>Choose an existing mod source folder.</value></data>
@@ -4104,13 +3858,10 @@ Last checked: {7}</value>
   <data name="Hd2Ir.ConfirmStep" xml:space="preserve"><value>Confirm HD2IAS component combination</value></data>
   <data name="Hd2Ir.DetectStep" xml:space="preserve"><value>Detect HD2IAS components</value></data>
   <data name="Hd2Ir.DetectDetail" xml:space="preserve"><value>Inspect nested archives and deployment mappings</value></data>
-  <data name="Settings.Search.Title" xml:space="preserve"><value>Search</value></data>
   <data name="Settings.Search.Fuzzy" xml:space="preserve"><value>Fuzzy search</value></data>
   <data name="Settings.Search.FuzzyHelp" xml:space="preserve"><value>Also match characters that are not adjacent; for example "hdv" finds "Helldivers". When off, only contiguous text matches. Applies to every local search box after saving.</value></data>
   <data name="Settings.Search.Pinyin" xml:space="preserve"><value>Pinyin search</value></data>
   <data name="Settings.Search.PinyinHelp" xml:space="preserve"><value>Match Chinese content by full pinyin or initials; for example "zhongwen" or "zw" finds "中文". Applies to every local search box after saving.</value></data>
-  <data name="Settings.Search.Saved" xml:space="preserve"><value>Search settings saved</value></data>
-  <data name="Settings.Search.Reset" xml:space="preserve"><value>Search settings restored to defaults</value></data>
   <data name="Settings.Library.KeepVersions" xml:space="preserve"><value>Keep mod version history</value></data>
   <data name="Settings.Library.KeepVersionsHelp" xml:space="preserve"><value>Keep complete previous versions when updating. Uses additional disk space. Save to apply.</value></data>
   <data name="Settings.Library.AllowDuplicates" xml:space="preserve"><value>Allow duplicate imports</value></data>
@@ -4131,11 +3882,16 @@ Last checked: {7}</value>
   <data name="Settings.Appearance.FontPreviewText" xml:space="preserve"><value>Interface font preview AaBbCc 0123</value></data>
   <data name="Library.Notice.New" xml:space="preserve"><value>New</value></data>
   <data name="Library.Notice.Updated" xml:space="preserve"><value>Updated</value></data>
+  <data name="Library.ContentMatch.Effective" xml:space="preserve"><value>Content match · {0} item(s) · effective</value></data>
+  <data name="Library.ContentMatch.Overridden" xml:space="preserve"><value>Content match · {0} item(s) · overridden</value></data>
+  <data name="Library.ContentMatch.NotInProfile" xml:space="preserve"><value>Content match · {0} item(s) · not in current profile</value></data>
+  <data name="Library.ContentMatch.Disabled" xml:space="preserve"><value>Content match · {0} item(s) · disabled</value></data>
+  <data name="Library.ContentMatch.Unknown" xml:space="preserve"><value>Content match · {0} item(s)</value></data>
+  <data name="Library.Search.ContentTip" xml:space="preserve"><value>Search mod content with #resource ID prefix, #type name, or #path fragment</value></data>
   <data name="Settings.Library.ForceManifestV1" xml:space="preserve"><value>Force new imports to use V1 manifest format</value></data>
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>When importing mods without manifests, automatically generate V1 format instead of legacy format. When enabled, mods without manifests in the library can also be auto-upgraded to V1.</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>Show GPU resource usage</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>Display the static GPU resource size on library and profile cards. The background scan reads mod resource files and can briefly slow the interface, so it is off by default.</value></data>
-  <data name="Settings.Creator.Title" xml:space="preserve"><value>Create Mod</value></data>
   <data name="Settings.Creator.JumpToSubOption" xml:space="preserve"><value>Click a sub-option to jump to its card</value></data>
   <data name="Settings.Creator.JumpToSubOptionHelp" xml:space="preserve"><value>Clicking a sub-option in the left tree scrolls the editor to the matching card and focuses its name field, so long option groups are quicker to edit.</value></data>
   <data name="Settings.Creator.DoubleClickScrollTop" xml:space="preserve"><value>Double-click an option to return to the top</value></data>
@@ -4166,120 +3922,17 @@ Last checked: {7}</value>
   <data name="Versions.Diff.TooLarge" xml:space="preserve"><value>The file exceeds 4 MB, so its content was not loaded.</value></data>
   <data name="Versions.Diff.Truncated" xml:space="preserve"><value>The diff is large; only the first {0} lines are shown.</value></data>
   <data name="Versions.Diff.Approximate" xml:space="preserve"><value>The files are large; lines are shown side by side without line alignment.</value></data>
-  <data name="Versions.EnableTitle" xml:space="preserve"><value>Keep mod version history</value></data>
-  <data name="Versions.EnableWarning" xml:space="preserve"><value>When enabled, archive and online updates keep the complete previous files so you can switch local versions in mod details. Every version uses additional disk space, which grows with updates and is not cleaned automatically. After switching, review options and redeploy. Disabling only stops saving new versions; existing versions can still be switched or deleted manually. Enable this feature?</value></data>
   <data name="Versions.SwitchTitle" xml:space="preserve"><value>Switch local version</value></data>
-  <data name="Versions.SwitchWarning" xml:space="preserve"><value>Switching clears this mod’s deployed files and keeps the current version for switching back. Profile enablement and order are preserved. Review mod options and redeploy afterwards. Switch now?</value></data>
   <data name="Versions.DeleteTitle" xml:space="preserve"><value>Delete local version</value></data>
   <data name="Versions.DeleteWarning" xml:space="preserve"><value>Permanently delete the selected historical files to free disk space? The current version is unaffected.</value></data>
-  <data name="Versions.Changed" xml:space="preserve"><value>Version changed. Review mod options and redeploy.</value></data>
-  <data name="Versions.Cancelled" xml:space="preserve"><value>Operation cancelled.</value></data>
   <data name="Versions.Duplicate" xml:space="preserve"><value>Identical content already exists: {0}. Enable “Allow duplicate imports” in settings if you need a separate copy.</value></data>
   <data name="Versions.DuplicateHistory" xml:space="preserve"><value>This content is already saved in the local versions of {0}. Switch versions in mod details.</value></data>
   <data name="Versions.Empty" xml:space="preserve"><value>No saved versions yet. Enable version history in Library settings to keep previous versions on update.</value></data>
-  <data name="IAS.Title" xml:space="preserve"><value>HD2IAS management</value></data>
-  <data name="IAS.Description" xml:space="preserve"><value>Install a downloaded or local HD2IAS runtime package. Matching system data is added to the mod library, updating an existing entry automatically. Deploy it through a profile. Native is the default route.</value></data>
-  <data name="IAS.Package" xml:space="preserve"><value>HD2IAS package</value></data>
-  <data name="IAS.PackagePath" xml:space="preserve"><value>Select an HD2IAS update ZIP</value></data>
-  <data name="IAS.Browse" xml:space="preserve"><value>Select package</value></data>
-  <data name="IAS.GamePath" xml:space="preserve"><value>Game directory (from Settings)</value></data>
-  <data name="IAS.Route" xml:space="preserve"><value>Route to inspect</value></data>
-  <data name="IAS.InstallActions" xml:space="preserve"><value>Install actions</value></data>
-  <data name="IAS.Inspect" xml:space="preserve"><value>Inspect package and installation</value></data>
-  <data name="IAS.Working" xml:space="preserve"><value>Checking package files and game fingerprints…</value></data>
-  <data name="IAS.Failed" xml:space="preserve"><value>Operation failed: {0}</value></data>
-  <data name="IAS.Cancelled" xml:space="preserve"><value>Operation cancelled.</value></data>
-  <data name="IAS.Complete" xml:space="preserve"><value>Inspection complete. No game files were changed.</value></data>
-  <data name="IAS.PackageInvalid" xml:space="preserve"><value>Package verification failed: files are missing or do not match the manifest.</value></data>
-  <data name="IAS.SelectPackage" xml:space="preserve"><value>Select a package, then inspect it. Set the game directory in Settings to compare the installation.</value></data>
-  <data name="IAS.PackageSummary" xml:space="preserve"><value>Runtime: {0} · Foundation: {1} · Appearance source: {2}</value></data>
-  <data name="IAS.RuntimeMatches" xml:space="preserve"><value>Runtime matches {0} {1}.</value></data>
-  <data name="IAS.InstallationNotChecked" xml:space="preserve"><value>Installation: UNKNOWN (game directory not configured).</value></data>
-  <data name="IAS.InstallationAbsent" xml:space="preserve"><value>No manifest-listed runtime files found.</value></data>
-  <data name="IAS.InstallationIncompleteOrUnknown" xml:space="preserve"><value>Installation: UNKNOWN (incomplete, modified, or a different version).</value></data>
-  <data name="IAS.NoGame" xml:space="preserve"><value>Game compatibility has not been checked.</value></data>
-  <data name="IAS.Compatible" xml:space="preserve"><value>Game fingerprints match the selected runtime.</value></data>
-  <data name="IAS.Incompatible" xml:space="preserve"><value>Game fingerprints are missing or do not match. Automatic deployment is unavailable.</value></data>
-  <data name="IAS.DataNotVerified" xml:space="preserve"><value>Manage data as a normal mod: add it to profiles, enable or disable it, and adjust its order. Runtime installation does not deploy data. Keep one compatible MDL, BSL or Boot Mod Loader in the profile.</value></data>
-  <data name="IAS.GameChecks" xml:space="preserve"><value>Game compatibility fingerprints</value></data>
-  <data name="IAS.RuntimeChecks" xml:space="preserve"><value>Runtime files (selected route)</value></data>
-  <data name="IAS.FoundationChecks" xml:space="preserve"><value>Foundation files</value></data>
-  <data name="IAS.PackageChecks" xml:space="preserve"><value>Package SHA-256 verification</value></data>
-  <data name="IAS.Identity" xml:space="preserve"><value>Expected system Lua module and identity</value></data>
-  <data name="IAS.Notes" xml:space="preserve"><value>Package update notes and required actions</value></data>
   <data name="IAS.FileMissing" xml:space="preserve"><value>Missing</value></data>
-  <data name="IAS.FileMatch" xml:space="preserve"><value>Matches</value></data>
-  <data name="IAS.FileRecognizedPrevious" xml:space="preserve"><value>Recognized older hash</value></data>
-  <data name="IAS.FileUnknown" xml:space="preserve"><value>Unknown / mismatch</value></data>
-  <data name="IAS.LegacyTag" xml:space="preserve"><value>Legacy (pre-EAC) · Deprecated</value></data>
-  <data name="IasSystem.Title" xml:space="preserve"><value>HD2IAS system deployment</value></data>
-  <data name="IasSystem.NavItem" xml:space="preserve"><value>HD2IAS system</value></data>
-  <data name="IasSystem.Description" xml:space="preserve"><value>Regenerate the HD2IAS armor companion from currently deployed IAS mods with the upstream generator. Requires the HD2IAS system (HD2IntegratedArmorSystem) install location.</value></data>
-  <data name="IasSystem.Location" xml:space="preserve"><value>HD2IAS system install location</value></data>
-  <data name="IasSystem.LocationPlaceholder" xml:space="preserve"><value>e.g. D:\Games\HD2IntegratedArmorSystem</value></data>
-  <data name="IasSystem.Browse" xml:space="preserve"><value>Browse…</value></data>
-  <data name="IasSystem.RuntimeId" xml:space="preserve"><value>Runtime folder</value></data>
-  <data name="IasSystem.NoRuntime" xml:space="preserve"><value>Runtime folder not found. Make sure the HD2IAS system is installed.</value></data>
-  <data name="IasSystem.Models" xml:space="preserve"><value>HD2IAS model components</value></data>
-  <data name="IasSystem.NoModels" xml:space="preserve"><value>No deployable HD2IAS model components in the mod library.</value></data>
   <data name="IasSystem.FileCount" xml:space="preserve"><value>{0} files</value></data>
-  <data name="IasSystem.Refresh" xml:space="preserve"><value>Refresh</value></data>
-  <data name="IasSystem.OperationLog" xml:space="preserve"><value>Operation log</value></data>
-  <data name="IasSystem.ReadingLocation" xml:space="preserve"><value>Reading the HD2IAS system location…</value></data>
-  <data name="IasSystem.Failed" xml:space="preserve"><value>Operation failed: {0}</value></data>
-  <data name="IasSystem.Generate" xml:space="preserve"><value>Generate mod companion</value></data>
-  <data name="IasSystem.Generating" xml:space="preserve"><value>Generating the armor companion…</value></data>
-  <data name="IasSystem.Generated" xml:space="preserve"><value>Companion generated: {0} files written, {1} removed, {2} kept unchanged.</value></data>
-  <data name="IasSystem.SystemReady" xml:space="preserve"><value>Upstream armor component detected. The companion can be generated directly.</value></data>
-  <data name="IasSystem.SystemMissing" xml:space="preserve"><value>Upstream armor component not detected. Complete the system installation in the HD2IAS app first.</value></data>
-  <data name="IasSystem.SelectLocation" xml:space="preserve"><value>Fill in the HD2IAS system install location first.</value></data>
   <data name="IAS.LuaRoute" xml:space="preserve"><value>Lua route</value></data>
   <data name="IAS.NativeRoute" xml:space="preserve"><value>Native route</value></data>
-  <data name="IAS.Generate" xml:space="preserve"><value>Generate system data ZIP</value></data>
-  <data name="IAS.Generating" xml:space="preserve"><value>Building and validating the system Lua package…</value></data>
-  <data name="IAS.Generated" xml:space="preserve"><value>System data ZIP generated and verified: {0}</value></data>
-  <data name="IAS.OnlineUpdates" xml:space="preserve"><value>Official update packages</value></data>
-  <data name="IAS.UpdateSource" xml:space="preserve"><value>Official GitHub update history · Native is selected by default.</value></data>
-  <data name="IAS.RefreshVersions" xml:space="preserve"><value>Check versions</value></data>
-  <data name="IAS.DownloadUpdate" xml:space="preserve"><value>Download and inspect</value></data>
-  <data name="IAS.CheckReport" xml:space="preserve"><value>Check report</value></data>
-  <data name="IAS.CheckingUpdates" xml:space="preserve"><value>Reading the official update history…</value></data>
-  <data name="IAS.Downloading" xml:space="preserve"><value>Downloading and verifying the update package…</value></data>
-  <data name="IAS.VersionsReady" xml:space="preserve"><value>Found {0} versions. The highest version is selected; download it or choose another version.</value></data>
-  <data name="IAS.NoVersions" xml:space="preserve"><value>No version numbers were found in the official update history.</value></data>
-  <data name="IAS.DownloadProgress" xml:space="preserve"><value>Downloaded {0} / {1} MiB</value></data>
-  <data name="IAS.UpdateRateLimited" xml:space="preserve"><value>The update server received too many requests. Try again later or select a local update ZIP.</value></data>
-  <data name="IAS.RefreshInstallation" xml:space="preserve"><value>Refresh installed version</value></data>
-  <data name="IAS.ReadingInstallation" xml:space="preserve"><value>Reading the installed build record and configuration files…</value></data>
-  <data name="IAS.BuildRead" xml:space="preserve"><value>Build record: {0} · Route: {1}. File integrity is checked separately.</value></data>
-  <data name="IAS.BuildNotChecked" xml:space="preserve"><value>Set the game directory to read the installed build record.</value></data>
-  <data name="IAS.BuildMissing" xml:space="preserve"><value>bin/HD2IndependentRig.build.json was not found. Installed version is unknown.</value></data>
-  <data name="IAS.BuildInvalid" xml:space="preserve"><value>The installed build record is unreadable or unsupported. Installed version is unknown.</value></data>
-  <data name="IAS.BuildContents" xml:space="preserve"><value>Installed build record contents</value></data>
-  <data name="IAS.ConfigUserSettings" xml:space="preserve"><value>User settings · preserve</value></data>
-  <data name="IAS.ConfigSystemCatalog" xml:space="preserve"><value>System catalog · verify hashes</value></data>
-  <data name="IAS.ConfigUnclassified" xml:space="preserve"><value>Unclassified INI · preserve</value></data>
-  <data name="IAS.FilePlan" xml:space="preserve"><value>File handling plan (no files changed)</value></data>
-  <data name="IAS.ActionSkipUnchanged" xml:space="preserve"><value>Hash matches · skip</value></data>
-  <data name="IAS.ActionPreserveSettings" xml:space="preserve"><value>Preserve existing settings</value></data>
-  <data name="IAS.ActionCreate" xml:space="preserve"><value>Missing · installation needed</value></data>
-  <data name="IAS.ActionReplaceRecognized" xml:space="preserve"><value>Recognized older file · update needed</value></data>
-  <data name="IAS.ActionRemoveRecognized" xml:space="preserve"><value>Recognized retired file · removal needed</value></data>
-  <data name="IAS.ActionBlockUnknown" xml:space="preserve"><value>Unknown or invalid · automatic replacement blocked</value></data>
-  <data name="IAS.InstalledStatus" xml:space="preserve"><value>Installed build status</value></data>
   <data name="IAS.Install" xml:space="preserve"><value>Install runtime and update data mod</value></data>
-  <data name="IAS.Installing" xml:space="preserve"><value>Installing runtime and updating the data mod in the library…</value></data>
-  <data name="IAS.Installed" xml:space="preserve"><value>Runtime installed; data saved to the mod library: {0}. Deploy it through a profile.</value></data>
-  <data name="IAS.OperationLog" xml:space="preserve"><value>Installation progress and log</value></data>
-  <data name="IAS.Uninstall" xml:space="preserve"><value>Uninstall HD2IAS runtime</value></data>
-  <data name="IAS.UninstallConfirm" xml:space="preserve"><value>Remove the HD2IAS system files whose hashes match the manager's installation records? dxgi.dll, user settings and the library data mod will be kept. Font references to HD2IAS in ReShade.ini will be restored or cleared, leaving other settings unchanged. Externally modified files will also be kept and listed in the log.</value></data>
-  <data name="IAS.Uninstalling" xml:space="preserve"><value>Backing up and uninstalling the HD2IAS runtime…</value></data>
-  <data name="IAS.Uninstalled" xml:space="preserve"><value>The registered HD2IAS runtime files have been uninstalled. dxgi.dll, user settings and the data mod were kept.</value></data>
-  <data name="IAS.UninstalledModified" xml:space="preserve"><value>Removed the verified runtime files. These modified files were kept and need manual review: {0}. dxgi.dll, user settings and the data mod were kept.</value></data>
-  <data name="IAS.RuntimeRequired" xml:space="preserve"><value>The library contains HD2IAS data, but the HD2IAS runtime is missing or incomplete in the current game directory. Install the system runtime package, then deploy data through a profile.</value></data>
-  <data name="IAS.GoInstall" xml:space="preserve"><value>Install HD2IAS</value></data>
-  <data name="IAS.DataRequired" xml:space="preserve"><value>HD2IAS data is missing or invalid in the mod library. Select the matching runtime package and install or repair it to generate data in the library, then deploy it through a profile.</value></data>
-  <data name="IAS.GoRepairData" xml:space="preserve"><value>Repair HD2IAS data</value></data>
   <data name="Compatibility.Title" xml:space="preserve"><value>Model compatibility check &amp; repair</value></data>
   <data name="Compatibility.Open" xml:space="preserve"><value>Open compatibility check</value></data>
   <data name="Compatibility.LibraryScope" xml:space="preserve"><value>All library mods</value></data>
@@ -4441,8 +4094,6 @@ Main: {4:N0} B · stream: {5:N0} B · GPU: {6:N0} B</value></data>
   <data name="ModBinarySearch.ObserveHint" xml:space="preserve"><value>After reproducing the problem in-game, choose the matching result. Do not run another deployment while the game is running.</value></data>
   <data name="ModBinarySearch.ProblemRemains" xml:space="preserve"><value>Problem remains</value></data>
   <data name="ModBinarySearch.ProblemGone" xml:space="preserve"><value>Problem is gone</value></data>
-  <data name="ModBinarySearch.OutcomeRemains" xml:space="preserve"><value>Problem remains</value></data>
-  <data name="ModBinarySearch.OutcomeGone" xml:space="preserve"><value>Problem is gone</value></data>
   <data name="ModBinarySearch.History" xml:space="preserve"><value>Test history</value></data>
   <data name="ModBinarySearch.HistoryLine" xml:space="preserve"><value>Round {0}: {1}. Disabled: {2}. Remaining suspects: {3}.</value></data>
   <data name="ModBinarySearch.ResultConfirmed" xml:space="preserve"><value>Verified suspect: {0}. The problem disappeared when only this mod was disabled relative to the original enabled set.</value></data>
@@ -4461,7 +4112,6 @@ Main: {4:N0} B · stream: {5:N0} B · GPU: {6:N0} B</value></data>
   <data name="ModBinarySearch.Cancel" xml:space="preserve"><value>Cancel and clean up</value></data>
   <data name="ModBinarySearch.CancelConfirm" xml:space="preserve"><value>Cancel troubleshooting, restore the source profile deployment and delete the temporary profile?</value></data>
   <data name="ModBinarySearch.Cancelled" xml:space="preserve"><value>Operation cancelled.</value></data>
-  <data name="ModBinarySearch.Failed" xml:space="preserve"><value>Operation failed: {0}</value></data>
   <data name="ModBinarySearch.TaskName" xml:space="preserve"><value>Binary-search deployment</value></data>
   <data name="ModBinarySearch.ShutdownConfirm" xml:space="preserve"><value>A binary-search session is active. Exit will cancel it, restore the source profile deployment and delete the temporary profile. Continue?</value></data>
   <data name="SoundFix.Title" xml:space="preserve"><value>Sound repair</value></data>
@@ -4537,7 +4187,6 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="ModelPreview.Loading" xml:space="preserve"><value>Loading model and textures…</value></data>
   <data name="ModelPreview.Empty" xml:space="preserve"><value>No previewable models in the current selection.</value></data>
   <data name="ModelPreview.Summary" xml:space="preserve"><value>{0} meshes · {1:N0} triangles · {2} textures · {3} skipped streams</value></data>
-  <data name="ModelPreview.Options" xml:space="preserve"><value>Mod options</value></data>
   <data name="ModelPreview.OptionsHelp" xml:space="preserve"><value>Click Update preview after changing options. Preview changes never modify profiles or deployed files.</value></data>
   <data name="ModelPreview.GameParts" xml:space="preserve"><value>In-game parts</value></data>
   <data name="ModelPreview.GamePartsHelp" xml:space="preserve"><value>Matches the in-game panel and only affects this preview.</value></data>
@@ -4657,18 +4306,14 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.CurrentProfile" xml:space="preserve"><value>Selected profile</value></data>
   <data name="HellForge.NetworkBlock" xml:space="preserve"><value>Network block</value></data>
   <data name="HellForge.Category.Overview" xml:space="preserve"><value>Overview</value></data>
-  <data name="HellForge.Category.Session" xml:space="preserve"><value>Session</value></data>
   <data name="HellForge.Category.Profiles" xml:space="preserve"><value>Profiles</value></data>
   <data name="HellForge.Category.Mods" xml:space="preserve"><value>Mods</value></data>
-  <data name="HellForge.Category.Settings" xml:space="preserve"><value>Settings</value></data>
   <data name="HellForge.Category.Logs" xml:space="preserve"><value>Logs</value></data>
   <data name="HellForge.ProfilesTitle" xml:space="preserve"><value>Player profiles</value></data>
   <data name="HellForge.Create" xml:space="preserve"><value>New profile</value></data>
-  <data name="HellForge.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="HellForge.InUse" xml:space="preserve"><value>In use</value></data>
   <data name="HellForge.Switch" xml:space="preserve"><value>Switch</value></data>
   <data name="HellForge.NoProfiles" xml:space="preserve"><value>No profiles yet.</value></data>
-  <data name="HellForge.CreateTitle" xml:space="preserve"><value>New profile</value></data>
   <data name="HellForge.NameLabel" xml:space="preserve"><value>Profile name</value></data>
   <data name="HellForge.NamePlaceholder" xml:space="preserve"><value>1-32 lowercase letters, digits or hyphens</value></data>
   <data name="HellForge.TemplateLabel" xml:space="preserve"><value>Template</value></data>
@@ -4689,13 +4334,10 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.TemplateRequired" xml:space="preserve"><value>Pick a template for the new profile.</value></data>
   <data name="HellForge.SessionTitle" xml:space="preserve"><value>Session progress</value></data>
   <data name="HellForge.StartSession" xml:space="preserve"><value>Start session</value></data>
-  <data name="HellForge.StopSession" xml:space="preserve"><value>Stop</value></data>
   <data name="HellForge.Stopping" xml:space="preserve"><value>Stopping session…</value></data>
   <data name="HellForge.Step.BuildMods" xml:space="preserve"><value>Build mods</value></data>
   <data name="HellForge.Step.VerifyFiles" xml:space="preserve"><value>Verify files</value></data>
-  <data name="HellForge.Step.NetworkBlock" xml:space="preserve"><value>Network block</value></data>
   <data name="HellForge.Step.Launching" xml:space="preserve"><value>Launching</value></data>
-  <data name="HellForge.Step.Running" xml:space="preserve"><value>Running</value></data>
   <data name="HellForge.Phase.Idle" xml:space="preserve"><value>No session running.</value></data>
   <data name="HellForge.Phase.Preparing" xml:space="preserve"><value>Building mods and verifying the game copy…</value></data>
   <data name="HellForge.Phase.AwaitingNetworkBlock" xml:space="preserve"><value>Waiting for the network block (approve the Windows prompt if it appears)…</value></data>
@@ -4736,16 +4378,12 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.Sync.Hint" xml:space="preserve"><value>Use Deploy on the Profiles page to sync enabled mods; Clean deployment removes the mods this manager synced.</value></data>
   <data name="HellForge.Mods.Title" xml:space="preserve"><value>HellForge mods</value></data>
   <data name="HellForge.Mods.Hint" xml:space="preserve"><value>These are the mods in HellForge's own mods folder. Mods added here go there directly and skip this manager's profiles and deployment; switches, ordering, options and removal apply to HellForge too. The CLI refuses mod changes while a session runs.</value></data>
-  <data name="HellForge.Mods.Enable" xml:space="preserve"><value>Enable</value></data>
   <data name="HellForge.Mods.Disable" xml:space="preserve"><value>Disable</value></data>
   <data name="HellForge.Mods.Remove" xml:space="preserve"><value>Remove</value></data>
   <data name="HellForge.Mods.RemoveTitle" xml:space="preserve"><value>Remove mod</value></data>
   <data name="HellForge.Mods.RemoveConfirm" xml:space="preserve"><value>Remove "{0}" from HellForge's mods folder?</value></data>
   <data name="HellForge.Mods.Removed" xml:space="preserve"><value>{0} removed from HellForge's mods folder.</value></data>
-  <data name="HellForge.Mods.MoveUp" xml:space="preserve"><value>Move up</value></data>
-  <data name="HellForge.Mods.MoveDown" xml:space="preserve"><value>Move down</value></data>
   <data name="HellForge.Mods.Options" xml:space="preserve"><value>Options</value></data>
-  <data name="HellForge.Mods.Code" xml:space="preserve"><value>Co-op modlist code</value></data>
   <data name="HellForge.Mods.Switching" xml:space="preserve"><value>Switching the mod…</value></data>
   <data name="HellForge.Mods.Removing" xml:space="preserve"><value>Removing the mod…</value></data>
   <data name="HellForge.Mods.Reordering" xml:space="preserve"><value>Reordering mods…</value></data>
@@ -4757,7 +4395,6 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.Mods.SwitchHint" xml:space="preserve"><value>Turn the mod on or off; the CLI refuses changes while a session runs.</value></data>
   <data name="HellForge.Mods.Modlist" xml:space="preserve"><value>Modlist code {0}: friends need the same {1} gameplay mods; the order is up to you.</value></data>
   <data name="HellForge.Mods.ModlistEmpty" xml:space="preserve"><value>No gameplay mod is on: the co-op modlist code is empty.</value></data>
-  <data name="HellForge.Mods.Copy" xml:space="preserve"><value>Copy</value></data>
   <data name="HellForge.Mods.Copied" xml:space="preserve"><value>Co-op modlist code copied.</value></data>
   <data name="HellForge.Mods.Compare" xml:space="preserve"><value>Compare</value></data>
   <data name="HellForge.Mods.CompareWatermark" xml:space="preserve"><value>Paste a friend's co-op modlist code</value></data>
@@ -4773,15 +4410,12 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.Mods.Added" xml:space="preserve"><value>{0} added to HellForge's mods folder.</value></data>
   <data name="HellForge.Mods.ArchiveFile" xml:space="preserve"><value>Mod archive</value></data>
   <data name="HellForge.Mods.ManifestFile" xml:space="preserve"><value>Mod manifest</value></data>
-  <data name="HellForge.Mods.Enabled" xml:space="preserve"><value>Enabled</value></data>
   <data name="HellForge.Mods.Disabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="HellForge.Mods.Group.Gameplay" xml:space="preserve"><value>Gameplay</value></data>
   <data name="HellForge.Mods.Group.PerPlayer" xml:space="preserve"><value>Per-player</value></data>
   <data name="HellForge.Mods.Group.Cosmetic" xml:space="preserve"><value>Client-only</value></data>
   <data name="HellForge.Mods.Problems" xml:space="preserve"><value>HellForge reported problems with these mod folders:</value></data>
   <data name="HellForge.Category.Planets" xml:space="preserve"><value>Custom planets</value></data>
-  <data name="HellForge.Planets.Title" xml:space="preserve"><value>Custom planets</value></data>
-  <data name="HellForge.Planets.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="HellForge.Planets.ResetAll" xml:space="preserve"><value>Reset all</value></data>
   <data name="HellForge.Planets.Active" xml:space="preserve"><value>Custom planets are active for the next session.</value></data>
   <data name="HellForge.Planets.Inactive" xml:space="preserve"><value>These edits are saved, but only the Custom planets war uses them.</value></data>
@@ -4791,7 +4425,6 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.Planets.Problems" xml:space="preserve"><value>HellForge reported planet problems:</value></data>
   <data name="HellForge.Planets.Open" xml:space="preserve"><value>Open a planet</value></data>
   <data name="HellForge.Planets.QueryPlaceholder" xml:space="preserve"><value>Planet name or index</value></data>
-  <data name="HellForge.Planets.OpenButton" xml:space="preserve"><value>Open</value></data>
   <data name="HellForge.Planets.None" xml:space="preserve"><value>No planet is modified yet. Enter a name or index to start.</value></data>
   <data name="HellForge.Planets.EditorHint" xml:space="preserve"><value>Select a modified planet, or enter any planet name or index.</value></data>
   <data name="HellForge.Planets.Faction" xml:space="preserve"><value>Enemy faction</value></data>
@@ -4800,7 +4433,6 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.Planets.Faction.Automatons" xml:space="preserve"><value>Automatons</value></data>
   <data name="HellForge.Planets.Faction.Illuminate" xml:space="preserve"><value>Illuminate</value></data>
   <data name="HellForge.Planets.Subfactions" xml:space="preserve"><value>Subfactions</value></data>
-  <data name="HellForge.Planets.SubfactionsWar" xml:space="preserve"><value>As the war has it</value></data>
   <data name="HellForge.Planets.SubfactionsPick" xml:space="preserve"><value>Choose</value></data>
   <data name="HellForge.Planets.SubfactionsWarShort" xml:space="preserve"><value>War subfactions</value></data>
   <data name="HellForge.Planets.SubfactionCount" xml:space="preserve"><value>{0} subfactions</value></data>
@@ -4865,7 +4497,6 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="HellForge.Settings.ListPublic" xml:space="preserve"><value>List my public lobbies on the Galactic Map</value></data>
   <data name="HellForge.Settings.ShowEditedStats" xml:space="preserve"><value>Show public lobbies with host-enforced stat changes</value></data>
   <data name="HellForge.Settings.HostStats" xml:space="preserve"><value>Friends use my editor stat changes</value></data>
-  <data name="HellForge.Settings.Save" xml:space="preserve"><value>Save settings</value></data>
   <data name="HellForge.Settings.Saving" xml:space="preserve"><value>Saving settings…</value></data>
   <data name="HellForge.Settings.Saved" xml:space="preserve"><value>Settings saved for the next session.</value></data>
   <data name="HellForge.Logs.Title" xml:space="preserve"><value>Session logs</value></data>
@@ -4939,26 +4570,7 @@ Resources read: {3}</value>
   <data name="GpuUsage.ExactTotal" xml:space="preserve">
     <value>Exact payload total: {0} bytes</value>
   </data>
-  <data name="ArmorSwap.Title" xml:space="preserve"><value>Armor Swap</value></data>
-  <data name="ArmorSwap.Description" xml:space="preserve"><value>Migrate an armor appearance patch to another armor and generate an installable patch.</value></data>
-  <data name="ArmorSwap.Patch" xml:space="preserve"><value>Appearance patch</value></data>
-  <data name="ArmorSwap.Browse" xml:space="preserve"><value>Browse</value></data>
-  <data name="ArmorSwap.Target" xml:space="preserve"><value>Target armor</value></data>
-  <data name="ArmorSwap.Output" xml:space="preserve"><value>Output folder</value></data>
-  <data name="ArmorSwap.OutputHint" xml:space="preserve"><value>Leave empty to create a folder next to the patch.</value></data>
-  <data name="ArmorSwap.Pad" xml:space="preserve"><value>Fill target-only slots with empty meshes</value></data>
-  <data name="ArmorSwap.Run" xml:space="preserve"><value>Start swap</value></data>
-  <data name="ArmorSwap.Cancel" xml:space="preserve"><value>Cancel</value></data>
-  <data name="ArmorSwap.PatchPlaceholder" xml:space="preserve"><value>Select .patch_0 or type a path</value></data>
-  <data name="ArmorSwap.Running" xml:space="preserve"><value>Working…</value></data>
-  <data name="ArmorSwap.LibraryMod" xml:space="preserve"><value>Appearance mod</value></data>
-  <data name="ArmorSwap.LibraryModPlaceholder" xml:space="preserve"><value>Pick an appearance mod from the library</value></data>
-  <data name="ArmorSwap.FolderHint" xml:space="preserve"><value>Tick the mod's option folders (base / material / part toggles). Each folder is swapped separately and keeps its folder and patch name, so the imported result can still switch parts; for mutually exclusive variants tick only one.</value></data>
-  <data name="ArmorSwap.SelectAll" xml:space="preserve"><value>Select all</value></data>
-  <data name="ArmorSwap.Clear" xml:space="preserve"><value>Clear</value></data>
-  <data name="ArmorSwap.Refresh" xml:space="preserve"><value>Refresh</value></data>
-  <data name="ArmorSwap.Import" xml:space="preserve"><value>Import the result into the mod library</value></data>
-<data name="CpuScheduling.Title" xml:space="preserve"><value>CPU core scheduling</value></data>
+  <data name="CpuScheduling.Title" xml:space="preserve"><value>CPU core scheduling</value></data>
   <data name="CpuScheduling.Description" xml:space="preserve"><value>Prefer or restrict the game to performance cores while the manager is running.</value></data>
   <data name="CpuScheduling.Enable" xml:space="preserve"><value>Enable scheduling</value></data>
   <data name="CpuScheduling.Mode" xml:space="preserve"><value>Mode</value></data>
@@ -4978,7 +4590,6 @@ Resources read: {3}</value>
   <data name="CpuScheduling.Support.Supported" xml:space="preserve"><value>Heterogeneous cores detected</value></data>
   <data name="CpuScheduling.Support.NoHeterogeneous" xml:space="preserve"><value>No heterogeneous cores detected</value></data>
   <data name="CpuScheduling.Support.Unsupported" xml:space="preserve"><value>Unsupported CPU topology</value></data>
-  <data name="CpuScheduling.Unknown" xml:space="preserve"><value>Unknown</value></data>
   <data name="CpuScheduling.StatusLabel" xml:space="preserve"><value>Current status</value></data>
   <data name="CpuScheduling.Status.Disabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="CpuScheduling.Status.WaitingForGame" xml:space="preserve"><value>Waiting for the game</value></data>
@@ -4994,7 +4605,6 @@ Resources read: {3}</value>
   <data name="CpuScheduling.ReapplyOnRestart" xml:space="preserve"><value>Reapply after a game restart</value></data>
   <data name="CpuScheduling.MonitorChanges" xml:space="preserve"><value>Check for changes while running</value></data>
   <data name="CpuScheduling.RestoreOriginal" xml:space="preserve"><value>Restore original scheduling when disabled or exiting</value></data>
-  <data name="CpuScheduling.Refresh" xml:space="preserve"><value>Refresh</value></data>
   <data name="CpuScheduling.Restore" xml:space="preserve"><value>Restore now</value></data>
   <data name="CpuScheduling.RestoreDone" xml:space="preserve"><value>Original scheduling restored.</value></data>
   <data name="CpuScheduling.RestoreFailed" xml:space="preserve"><value>Could not restore the original scheduling; see the status detail.</value></data>
@@ -5036,9 +4646,6 @@ Resources read: {3}</value>
   </data>
   <data name="TutorialMaker.DeleteSelected" xml:space="preserve">
     <value>Delete selected</value>
-  </data>
-  <data name="TutorialMaker.RefreshLibrary" xml:space="preserve">
-    <value>Refresh list</value>
   </data>
   <data name="TutorialMaker.LibraryPathLabel" xml:space="preserve">
     <value>Config folder:</value>
@@ -5183,9 +4790,6 @@ Resources read: {3}</value>
   </data>
   <data name="TutorialMaker.Issue.InvalidDemoData" xml:space="preserve">
     <value>demo data is not a valid JSON object</value>
-  </data>
-  <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
-    <value>Mode:</value>
   </data>
   <data name="TutorialMaker.AnchorKeyLabel" xml:space="preserve">
     <value>Anchor key</value>

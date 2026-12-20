@@ -248,7 +248,7 @@
                               IsChecked="{Binding CpuSchedulingRestoreOriginal}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/>
               </Grid>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="CpuSchedulingRefreshButton" Content="{loc:Loc CpuScheduling.Refresh}"
+                <Button x:Name="CpuSchedulingRefreshButton" Content="{loc:Loc Settings.AiTranslation.Refresh}"
                         Command="{Binding RefreshCpuSchedulingCommand}"/>
                 <Button x:Name="CpuSchedulingRestoreButton" Content="{loc:Loc CpuScheduling.Restore}"
                         Command="{Binding RestoreCpuSchedulingCommand}"/>
@@ -339,7 +339,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="ForceManifestV1Toggle" IsChecked="{Binding ForceManifestV1}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="CreatorSettings" Header="{loc:Loc Settings.Creator.Title}" IconSource="Document" IsExpanded="False" IsVisible="{Binding IsCreatorCategoryVisible}">
+        <fa:FASettingsExpander x:Name="CreatorSettings" Header="{loc:Loc Creator.Title}" IconSource="Document" IsExpanded="False" IsVisible="{Binding IsCreatorCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Creator.JumpToSubOption}" Description="{loc:Loc Settings.Creator.JumpToSubOptionHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="CreatorJumpToSubOptionToggle" IsChecked="{Binding CreatorJumpToSubOption}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -353,7 +353,7 @@
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="CreatorAutoExpandOptionTreeToggle" IsChecked="{Binding CreatorAutoExpandOptionTree}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
-        <fa:FASettingsExpander x:Name="SearchSettingsExpander" Header="{loc:Loc Settings.Search.Title}" IconSource="Search" IsExpanded="False" IsVisible="{Binding IsSearchCategoryVisible}">
+        <fa:FASettingsExpander x:Name="SearchSettingsExpander" Header="{loc:Loc Browse.Search}" IconSource="Search" IsExpanded="False" IsVisible="{Binding IsSearchCategoryVisible}">
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Search.Fuzzy}" Description="{loc:Loc Settings.Search.FuzzyHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="SearchFuzzyToggle" IsChecked="{Binding SearchFuzzy}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>

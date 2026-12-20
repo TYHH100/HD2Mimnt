@@ -18,29 +18,14 @@
   <data name="Common.Cancel" xml:space="preserve">
     <value>取消</value>
   </data>
-  <data name="Common.Apply" xml:space="preserve">
-    <value>应用</value>
-  </data>
   <data name="Common.Close" xml:space="preserve">
     <value>关闭</value>
   </data>
   <data name="Common.Confirm" xml:space="preserve">
     <value>确认</value>
   </data>
-  <data name="Common.Reset" xml:space="preserve">
-    <value>重置</value>
-  </data>
   <data name="Common.Delete" xml:space="preserve">
     <value>删除</value>
-  </data>
-  <data name="Common.Yes" xml:space="preserve">
-    <value>是</value>
-  </data>
-  <data name="Common.No" xml:space="preserve">
-    <value>否</value>
-  </data>
-  <data name="Common.Loading" xml:space="preserve">
-    <value>加载中…</value>
   </data>
   <data name="Common.ItemCount" xml:space="preserve">
     <value>{0:N0} 项</value>
@@ -50,9 +35,6 @@
   </data>
   <data name="Settings.Language" xml:space="preserve">
     <value>语言</value>
-  </data>
-  <data name="Settings.Language.Automatic" xml:space="preserve">
-    <value>跟随系统</value>
   </data>
   <data name="Settings.Language.Current" xml:space="preserve">
     <value>当前语言：{0}</value>
@@ -107,9 +89,6 @@
   </data>
   <data name="UI.Category" xml:space="preserve">
     <value>分类</value>
-  </data>
-  <data name="UI.Description" xml:space="preserve">
-    <value>描述</value>
   </data>
   <data name="UI.Tags" xml:space="preserve">
     <value>来源标签</value>
@@ -183,9 +162,6 @@
   <data name="UI.Done" xml:space="preserve">
     <value>完成</value>
   </data>
-  <data name="UI.Notifications" xml:space="preserve">
-    <value>通知</value>
-  </data>
   <data name="UI.CloseNotifications" xml:space="preserve">
     <value>关闭通知</value>
   </data>
@@ -236,9 +212,6 @@
   </data>
   <data name="UI.McpSupportDescription" xml:space="preserve">
     <value>把管理器可命令化的功能开放给 MCP 客户端。服务随客户端启动，不需要常驻运行。</value>
-  </data>
-  <data name="UI.McpSupportStatus" xml:space="preserve">
-    <value>状态</value>
   </data>
   <data name="UI.McpSupportAvailable" xml:space="preserve">
     <value>服务已就绪</value>
@@ -564,9 +537,6 @@
   <data name="UI.CheckUpdates" xml:space="preserve">
     <value>检查更新</value>
   </data>
-  <data name="UI.DownloadArchive" xml:space="preserve">
-    <value>下载压缩包…</value>
-  </data>
   <data name="UI.DownloadAndUpdate" xml:space="preserve">
     <value>下载并更新</value>
   </data>
@@ -599,12 +569,6 @@
   </data>
   <data name="UI.LogsAndDiagnostics" xml:space="preserve">
     <value>日志与诊断</value>
-  </data>
-  <data name="UI.OnlyTheLatestEntriesAreReadToLimitMemoryUse" xml:space="preserve">
-    <value>仅读取最近 500 条记录，避免打开日志时持续占用内存。</value>
-  </data>
-  <data name="UI.ErrorsOnly" xml:space="preserve">
-    <value>仅显示错误</value>
   </data>
   <data name="UI.Copy" xml:space="preserve">
     <value>复制</value>
@@ -947,9 +911,6 @@
   <data name="UI.EnterAPosition" xml:space="preserve">
     <value>输入位置数字</value>
   </data>
-  <data name="UI.Move" xml:space="preserve">
-    <value>移动</value>
-  </data>
   <data name="UI.CleanUpCurrentlyDeployedModFiles" xml:space="preserve">
     <value>清理当前已部署的模组文件</value>
   </data>
@@ -958,9 +919,6 @@
   </data>
   <data name="UI.LaunchHelldiversThroughSteam" xml:space="preserve">
     <value>通过 Steam（官方）或 HellForge（离线服）启动游戏</value>
-  </data>
-  <data name="UI.DeploymentActions" xml:space="preserve">
-    <value>部署操作</value>
   </data>
   <data name="UI.Back" xml:space="preserve">
     <value>返回</value>
@@ -1253,15 +1211,6 @@
   <data name="UI.AllFiles" xml:space="preserve">
     <value>所有文件</value>
   </data>
-  <data name="UI.Success" xml:space="preserve">
-    <value>成功</value>
-  </data>
-  <data name="UI.Notice" xml:space="preserve">
-    <value>提醒</value>
-  </data>
-  <data name="UI.Error" xml:space="preserve">
-    <value>错误</value>
-  </data>
   <data name="UI.Server" xml:space="preserve">
     <value>服务器</value>
   </data>
@@ -1273,9 +1222,6 @@
   </data>
   <data name="UI.BrowserDownloadAuthorizationExpiredClickModManagerDownloadOnTheNexusMo" xml:space="preserve">
     <value>网页临时下载授权已过期。请到 N 网文件页面重新点击“Mod manager download”，粘贴新的 nxm:// 链接后重试。</value>
-  </data>
-  <data name="UI.NexusModsReportsAnAccountOrFileMismatchSignInWithTheAccountThatOwnsThe" xml:space="preserve">
-    <value>N 网认为临时授权与账户或文件不匹配。请使用同一 N 网账户登录网页，并完整复制所选文件的 nxm:// 链接。</value>
   </data>
   <data name="UI.NexusModsRejectedThisAuthorizationUseTheSameAccountToRequestANewModMan" xml:space="preserve">
     <value>N 网拒绝当前网页授权。请使用同一账户在文件页面重新点击“Mod manager download”获取临时链接后重试。</value>
@@ -1306,10 +1252,6 @@
   </data>
   <data name="UI.TheServerCouldNotCompleteTheRequestTryAgainLaterRetainTheStatusCodeAnd" xml:space="preserve">
     <value>服务器未能完成请求。请稍后重试；若持续失败，请保留此状态码和服务器说明。</value>
-  </data>
-  <data name="UI.Reported" xml:space="preserve">
-    <value>
-{0} 返回的原因：{1}</value>
   </data>
   <data name="UI.TheServerDidNotProvideASpecificReason" xml:space="preserve">
     <value>
@@ -1345,17 +1287,11 @@
   <data name="UI.RestoringOverwritesTheCurrentLibraryProfilesAndSettingsThenRefreshesTh" xml:space="preserve">
     <value>恢复“{0}”会覆盖当前模组库、配置文件和设置，并刷新当前页面。确定继续吗？</value>
   </data>
-  <data name="UI.BackupRestoredPageDataWillUpdateAfterRefreshing" xml:space="preserve">
-    <value>备份已恢复，页面数据将在刷新后同步</value>
-  </data>
   <data name="UI.BackupRestored" xml:space="preserve">
     <value>备份已恢复</value>
   </data>
   <data name="UI.FailedToRestoreBackup" xml:space="preserve">
     <value>恢复备份失败：{0}</value>
-  </data>
-  <data name="UI.DeleteBackup" xml:space="preserve">
-    <value>删除备份</value>
   </data>
   <data name="UI.Delete" xml:space="preserve">
     <value>确定删除“{0}”吗？</value>
@@ -1497,9 +1433,6 @@
   </data>
   <data name="UI.LaunchFailed" xml:space="preserve">
     <value>启动失败：{0}</value>
-  </data>
-  <data name="UI.CouldNotLaunchHDCheckThatSteamIsInstalled" xml:space="preserve">
-    <value>无法启动 HD2，请确认已安装 Steam：{0}</value>
   </data>
   <data name="UI.LaunchFailed.0cf642cf" xml:space="preserve">
     <value>启动失败</value>
@@ -1657,12 +1590,6 @@
   <data name="UI.OpenSettings" xml:space="preserve">
     <value>打开设置</value>
   </data>
-  <data name="UI.HardLink" xml:space="preserve">
-    <value>硬链接</value>
-  </data>
-  <data name="UI.SymbolicLink" xml:space="preserve">
-    <value>符号链接</value>
-  </data>
   <data name="UI.CopyFiles" xml:space="preserve">
     <value>文件复制</value>
   </data>
@@ -1729,9 +1656,6 @@
   </data>
   <data name="UI.RemovedFromTheCurrentProfileLibraryFilesRetained" xml:space="preserve">
     <value>已从当前 Profile 移除 {0}，Library 资产已保留</value>
-  </data>
-  <data name="UI.LoadedTheLatestLogEntries" xml:space="preserve">
-    <value>已加载最近 {0} 条日志</value>
   </data>
   <data name="UI.FailedToReadLogs" xml:space="preserve">
     <value>读取日志失败：{0}</value>
@@ -1876,19 +1800,8 @@
   <data name="UI.Disabled.f95ea7f4" xml:space="preserve">
     <value>未启用</value>
   </data>
-  <data name="UI.PlatformNexusModsGameModIDNameLatestAvailableVersion" xml:space="preserve">
-    <value>平台：Nexus Mods（N 网）
-游戏：{0}
-模组编号：{1}
-名称：{2}
-最新可用版本：{3}
-{4}</value>
-  </data>
   <data name="UI.NexusModsHelldiversModRecognizedFetchItsInformation" xml:space="preserve">
     <value>已识别 N 网 · Helldivers 2 · 模组 {0}，点击获取信息。</value>
-  </data>
-  <data name="UI.FetchingModInformationFromNexusMods" xml:space="preserve">
-    <value>正在从 N 网获取模组信息…</value>
   </data>
   <data name="UI.InformationFetchedSaveToLinkItToTheCurrentMod" xml:space="preserve">
     <value>信息已获取，保存后将与当前模组绑定。</value>
@@ -1916,12 +1829,6 @@
   </data>
   <data name="UI.TheSelectedVersionDiffersFromTheLocalVersionDownloadToReplaceIt" xml:space="preserve">
     <value>所选版本与本地不同，可下载并替换。</value>
-  </data>
-  <data name="UI.CheckingNexusModsFileVersions" xml:space="preserve">
-    <value>正在检查 N 网文件版本…</value>
-  </data>
-  <data name="UI.NoActiveDownloadableFilesFoundOnNexusMods" xml:space="preserve">
-    <value>N 网没有可下载的活动文件。</value>
   </data>
   <data name="UI.ChooseAFileAndClickDownloadOrUpdateToOpenItsNexusModsPage" xml:space="preserve">
     <value>选择文件后点击下载或更新，将自动打开该文件的 N 网网页。</value>
@@ -1960,9 +1867,6 @@
   <data name="UI.ModReplacedCheckItsOptions" xml:space="preserve">
     <value>模组已替换，请检查模组选项。</value>
   </data>
-  <data name="UI.PreviousDeploymentCleanedUpDeployAgain" xml:space="preserve">
-    <value>旧部署已清理，请重新部署。</value>
-  </data>
   <data name="UI.DownloadArchive.3d1ec642" xml:space="preserve">
     <value>下载压缩包</value>
   </data>
@@ -1974,9 +1878,6 @@
   </data>
   <data name="UI.DownloadingMB" xml:space="preserve">
     <value>下载中 · {0} / {1} MB</value>
-  </data>
-  <data name="UI.DownloadingMB.59f4e85e" xml:space="preserve">
-    <value>下载中 · {0} MB</value>
   </data>
   <data name="UI.OperationCancelledTheOriginalModWasNotReplaced" xml:space="preserve">
     <value>操作已取消，原模组未替换。</value>
@@ -2022,9 +1923,6 @@
   </data>
   <data name="UI.FailedToEnable" xml:space="preserve">
     <value>启用 {0} 失败：{1}</value>
-  </data>
-  <data name="UI.OperationFailed.5bc4c481" xml:space="preserve">
-    <value>操作失败：{0}</value>
   </data>
   <data name="UI.Disabling" xml:space="preserve">
     <value>正在停用 {0}...</value>
@@ -2254,9 +2152,6 @@
   <data name="UI.DeletedProfile" xml:space="preserve">
     <value>已删除配置文件“{0}”</value>
   </data>
-  <data name="UI.EnterANewNameInTheFieldAboveThenClickRename" xml:space="preserve">
-    <value>请先在上方输入框填写新名称，再点击重命名</value>
-  </data>
   <data name="UI.RenameProfile" xml:space="preserve">
     <value>重命名配置文件</value>
   </data>
@@ -2327,17 +2222,11 @@
   <data name="UI.SettingsLoaded" xml:space="preserve">
     <value>设置已加载</value>
   </data>
-  <data name="UI.SegmentSizeMustBeMiB" xml:space="preserve">
-    <value>分段大小应为 1–256 MiB。</value>
-  </data>
   <data name="UI.DownloadSettingsSavedAppliesToTheNextDownload" xml:space="preserve">
     <value>下载设置已保存，下次下载生效</value>
   </data>
   <data name="UI.ProfileSettingsSaved" xml:space="preserve">
     <value>配置文件设置已保存</value>
-  </data>
-  <data name="UI.FailedToSaveSettings" xml:space="preserve">
-    <value>保存设置失败: {0}</value>
   </data>
   <data name="UI.GameNotDetected" xml:space="preserve">
     <value>未检测到游戏</value>
@@ -2381,98 +2270,11 @@
   <data name="UI.FailedToCancelTask.2bb7ec1a" xml:space="preserve">
     <value>取消任务失败</value>
   </data>
-  <data name="UI.CheckTheGameDirectoryFirst" xml:space="preserve">
-    <value>先确认游戏目录</value>
-  </data>
-  <data name="UI.SelectTheHelldiversInstallationRootContainingBinDataAndToolsOrUseAutoD" xml:space="preserve">
-    <value>选择 Helldivers 2 安装根目录（包含 bin、data、tools），也可以使用自动识别。验证后点击“保存设置”，模组会部署到游戏的 data 子目录。</value>
-  </data>
-  <data name="UI.ChooseADeploymentMethod" xml:space="preserve">
-    <value>选择部署方式</value>
-  </data>
-  <data name="UI.CopyCreatesIndependentFilesHardLinksRequireTheLibraryAndGameOnTheSameV" xml:space="preserve">
-    <value>复制会生成独立文件；硬链接要求模组库与游戏位于同一磁盘卷；符号链接通常需要管理员权限。选择适合你的方式，保存后应用于下一次部署。</value>
-  </data>
-  <data name="UI.ImportModsIntoTheLibrary" xml:space="preserve">
-    <value>把模组导入模组库</value>
-  </data>
-  <data name="UI.UseAddModsToImportArchivesOrDropFilesIntoTheWindowToImportMultipleMods" xml:space="preserve">
-    <value>“添加模组”用于导入模组压缩包。也可以把文件拖入窗口批量导入。模组库保存模组资产，导入本身不会修改游戏文件。</value>
-  </data>
-  <data name="UI.FindAndSelectMods" xml:space="preserve">
-    <value>查找与选择模组</value>
-  </data>
-  <data name="UI.SearchMatchesNameAuthorAndDescriptionAndSupportsTagFiltersClickToFocus" xml:space="preserve">
-    <value>搜索可匹配名称、作者、描述，也支持 @标签。单击聚焦；Ctrl 点击增减选择，Shift 选择范围，Ctrl+A 全选。选中后可使用批量操作加入配置文件。</value>
-  </data>
-  <data name="UI.CreateModCombinations" xml:space="preserve">
-    <value>创建模组组合</value>
-  </data>
-  <data name="UI.EachProfileStoresAnIndependentModCombinationAndOptionsEnterANameToCrea" xml:space="preserve">
-    <value>配置文件保存一套独立的模组组合和选项。输入名称后新建；默认配置固定在第一位。右键已有配置可以复制、重命名或设为当前。</value>
-  </data>
-  <data name="UI.ChooseLibraryModsOrUseAddModsHereToAddThemToTheProfileBeingViewedAddin" xml:space="preserve">
-    <value>从模组库选好模组后，也可以在这里打开“添加模组”，把库中的模组加入正在查看的配置文件。加入配置文件不等于部署到游戏。</value>
-  </data>
-  <data name="UI.EnabledStateOptionsAndOrder" xml:space="preserve">
-    <value>启用、选项与顺序</value>
-  </data>
-  <data name="UI.CardSwitchesControlDeploymentModsWithOptionsLetYouSelectVariantsTheNum" xml:space="preserve">
-    <value>卡片开关决定是否参与部署。“含选项”的模组可打开选项按钮调整变体；版本号前的数字是位置。拖动排序，或选中后右键输入目标位置。Lua Mods 会特别标记，Lua 依赖与加载器位于固定分组。配置中暂无模组时，添加后即可看到卡片。</value>
-  </data>
-  <data name="UI.CheckConflictsBeforeDeployment" xml:space="preserve">
-    <value>部署前检查冲突</value>
-  </data>
-  <data name="UI.CheckResourceOverlapsInEnabledModsYellowWarningIconsMarkAffectedCardsH" xml:space="preserve">
-    <value>点击即可检查当前配置中已启用模组的覆盖关系，结果直接以卡片上的黄色感叹号提示。悬停可查看关联模组，点击感叹号可自动定位；有多个关联模组时先选择目标。详细信息可在“冲突”页查看。修改模组、选项或顺序后应重新检查。教程只介绍按钮，不会自动执行扫描。</value>
-  </data>
-  <data name="UI.DeployTheCurrentProfile" xml:space="preserve">
-    <value>部署当前配置</value>
-  </data>
-  <data name="UI.DeployEnabledModsFromTheProfileBeingViewedWithTheSavedDeploymentMethod" xml:space="preserve">
-    <value>将正在查看的配置中已启用模组部署到游戏，使用设置中保存的部署方式。列表默认从上到下部署，靠后的模组覆盖同名资源；反向部署时顺序相反。教程不会执行部署。</value>
-  </data>
-  <data name="UI.CleanUpDeployedFiles" xml:space="preserve">
-    <value>清理已部署文件</value>
-  </data>
-  <data name="UI.RemoveTrackedDeployedFilesFromTheGameWhileKeepingLibraryAssetsCleanupR" xml:space="preserve">
-    <value>移除管理器追踪的已部署游戏文件，模组库中的原始资产仍保留。清理用于撤下当前部署；删除库里的模组是另一个操作。</value>
-  </data>
   <data name="UI.LaunchHD" xml:space="preserve">
     <value>启动 HD2</value>
   </data>
-  <data name="UI.LaunchHelldiversThroughSteamAfterDeploymentWhileRetainingSteamLaunchOp" xml:space="preserve">
-    <value>完成部署后可通过 Steam 启动 Helldivers 2，保留 Steam 的启动选项。这个按钮也可以独立启动游戏，教程不会替你启动。</value>
-  </data>
-  <data name="UI.ViewTaskProgress" xml:space="preserve">
-    <value>查看任务进度</value>
-  </data>
-  <data name="UI.TheTaskCenterShowsImportDeploymentAndScanProgressAndResultsAndSupports" xml:space="preserve">
-    <value>任务中心集中显示导入、部署、扫描等任务的进度和结果，支持取消可取消的任务。教程结束后，你可以从这个入口打开任务中心。</value>
-  </data>
-  <data name="UI.ViewNotifications" xml:space="preserve">
-    <value>查看通知</value>
-  </data>
-  <data name="UI.NotificationsRetainResultsAndErrorsAfterBannersDisappearReadTheMessage" xml:space="preserve">
-    <value>通知保存操作结果和错误提示，横幅消失后仍可在历史中查看。遇到失败时先查看提示，再决定是否重试。</value>
-  </data>
-  <data name="UI.BackUpManagementData" xml:space="preserve">
-    <value>备份管理数据</value>
-  </data>
-  <data name="UI.CreateDatabaseAndSettingsBackupsOnTheToolsPageRestoringRequiresConfirm" xml:space="preserve">
-    <value>在工具页创建数据库和设置备份。恢复前会要求确认；这里介绍的是管理器数据备份，不是游戏安装文件的完整备份。</value>
-  </data>
-  <data name="UI.Next" xml:space="preserve">
-    <value>下一步</value>
-  </data>
-  <data name="UI.ViewDetails" xml:space="preserve">
-    <value>查看详情</value>
-  </data>
   <data name="UI.ModLink.fac95c1d" xml:space="preserve">
     <value>模组链接…</value>
-  </data>
-  <data name="UI.CheckAndUpdateMod" xml:space="preserve">
-    <value>检查和更新模组…</value>
   </data>
   <data name="UI.DisableInCurrentProfile.81c717c0" xml:space="preserve">
     <value>在当前 Profile 禁用</value>
@@ -2642,9 +2444,6 @@
   <data name="Shell.Title" xml:space="preserve">
     <value>HD2Mimnt - Helldivers 2 模组管理器</value>
   </data>
-  <data name="Shell.Ready" xml:space="preserve">
-    <value>就绪</value>
-  </data>
   <data name="Shell.NoProfile" xml:space="preserve">
     <value>无配置文件</value>
   </data>
@@ -2765,9 +2564,6 @@
   </data>
   <data name="Conflicts.SummaryWarnings" xml:space="preserve">
     <value>已扫描 {0} 个启用模组、{1} 个补丁、{2} 条资源；发现 {3} 组覆盖，其中 {4} 组有明确差异（{5} 项未能读取，检测不完整）</value>
-  </data>
-  <data name="Conflicts.CardWarnings" xml:space="preserve">
-    <value>发现 {0} 组资源覆盖，已标记相关卡片；{1} 项未能读取，检测不完整</value>
   </data>
   <data name="ResourceType.UnknownId" xml:space="preserve">
     <value>未知资源 0x{0}</value>
@@ -2916,9 +2712,6 @@
   <data name="ResourceType.ragdoll_profile" xml:space="preserve">
     <value>布娃娃配置</value>
   </data>
-  <data name="ResourceType.ah_bin" xml:space="preserve">
-    <value>AH Bin</value>
-  </data>
   <data name="ResourceType.ik_skeleton" xml:space="preserve">
     <value>IK 骨架</value>
   </data>
@@ -2982,15 +2775,6 @@
   <data name="Deployment.LatestSession" xml:space="preserve">
     <value>找到最近部署会话: {0}</value>
   </data>
-  <data name="Deployment.EmptySession" xml:space="preserve">
-    <value>部署会话中没有部署记录</value>
-  </data>
-  <data name="Deployment.RecordCount" xml:space="preserve">
-    <value>找到 {0} 个部署记录</value>
-  </data>
-  <data name="Deployment.CleanupComplete" xml:space="preserve">
-    <value>Pre-Deployment Cleanup 完成: 会话 {0}，删除 {1} 个文件, {2} 个记录</value>
-  </data>
   <data name="Deployment.CleanMod" xml:space="preserve">
     <value>清理 Mod {0}: {1} 个文件</value>
   </data>
@@ -2999,15 +2783,6 @@
   </data>
   <data name="Deployment.Compatibility" xml:space="preserve">
     <value>检查部署兼容性：{0}</value>
-  </data>
-  <data name="Deployment.CleanPrevious" xml:space="preserve">
-    <value>清理之前的部署...</value>
-  </data>
-  <data name="Deployment.FileProgress" xml:space="preserve">
-    <value>正在部署 {0}：{1}/{2}，{3}</value>
-  </data>
-  <data name="Deployment.Result" xml:space="preserve">
-    <value>配置“{0}”：已部署 {1}/{2} 个模组，失败 {3} 个，跳过 {4} 个。位置：{5}</value>
   </data>
   <data name="Deployment.CancelledCleanup" xml:space="preserve">
     <value>部署已取消，已写入的文件可通过清理部署移除</value>
@@ -3228,9 +3003,6 @@
   <data name="Browse.DownloadComplete" xml:space="preserve">
     <value>压缩包已保存，可拖入窗口添加到模组库。</value>
   </data>
-  <data name="Browse.Cancelled" xml:space="preserve">
-    <value>操作已取消。</value>
-  </data>
   <data name="Browse.DownloadAndImport" xml:space="preserve">
     <value>下载并导入</value>
   </data>
@@ -3342,9 +3114,6 @@
   <data name="Browse.AccountOperation" xml:space="preserve">
     <value>验证临时授权所属账户</value>
   </data>
-  <data name="Browse.NotRegistered" xml:space="preserve">
-    <value>N 网平台未注册。</value>
-  </data>
   <data name="Browse.NotSupported" xml:space="preserve">
     <value>此平台不支持模组浏览。</value>
   </data>
@@ -3390,9 +3159,6 @@
   <data name="Browse.FileUnavailable" xml:space="preserve">
     <value>临时链接对应文件已删除、归档或返回的编号不一致，请从网页重新选择。</value>
   </data>
-  <data name="Browse.SaveArchive" xml:space="preserve">
-    <value>保存模组压缩包</value>
-  </data>
   <data name="Browse.NxmInvalidLink" xml:space="preserve">
     <value>收到的链接不是 N 网 Helldivers 2 临时下载链接。</value>
   </data>
@@ -3410,9 +3176,6 @@
   </data>
   <data name="Browse.NxmExpired" xml:space="preserve">
     <value>临时下载链接已过期，请在 N 网网页重新点击“Mod manager download”。</value>
-  </data>
-  <data name="Browse.UnsupportedLink" xml:space="preserve">
-    <value>当前仅支持 Nexus Mods 的模组页面链接；A 网待文档恢复后接入。</value>
   </data>
   <data name="Browse.InvalidLink" xml:space="preserve">
     <value>请输入 Helldivers 2 模组页面链接，例如 https://www.nexusmods.com/helldivers2/mods/16633。</value>
@@ -3459,14 +3222,8 @@
   <data name="DirectDownload.Save" xml:space="preserve">
     <value>保存位置与代理</value>
   </data>
-  <data name="DirectDownload.Import" xml:space="preserve">
-    <value>下载并导入</value>
-  </data>
   <data name="DirectDownload.Only" xml:space="preserve">
     <value>仅下载到指定位置</value>
-  </data>
-  <data name="DirectDownload.Cancel" xml:space="preserve">
-    <value>取消</value>
   </data>
   <data name="DirectDownload.Retry" xml:space="preserve">
     <value>重试上次下载</value>
@@ -3501,12 +3258,6 @@
   <data name="DirectDownload.Saved" xml:space="preserve">
     <value>下载位置与代理设置已保存；代理账号和密码仅本次会话有效。</value>
   </data>
-  <data name="DirectDownload.Failed" xml:space="preserve">
-    <value>下载失败：{0}</value>
-  </data>
-  <data name="DirectDownload.SaveFailed" xml:space="preserve">
-    <value>保存失败：{0}</value>
-  </data>
   <data name="DirectDownload.InvalidLink" xml:space="preserve">
     <value>请输入有效的 HTTP 或 HTTPS 下载链接。</value>
   </data>
@@ -3521,9 +3272,6 @@
   </data>
   <data name="DirectDownload.ImportUnavailable" xml:space="preserve">
     <value>模组导入不可用。</value>
-  </data>
-  <data name="DirectDownload.HtmlResponse" xml:space="preserve">
-    <value>链接返回了网页而不是文件，请复制实际下载直链（登录页、JavaScript 跳转或验证码需先在浏览器中完成）。</value>
   </data>
   <data name="DirectDownload.ErrorTitle" xml:space="preserve"><value>下载失败。</value></data>
   <data name="DirectDownload.SaveErrorTitle" xml:space="preserve"><value>保存失败。</value></data>
@@ -3662,12 +3410,6 @@
   <data name="Nexus.LoginRequired" xml:space="preserve">
     <value>请先在“设置 → 账号”中登录 N 网。</value>
   </data>
-  <data name="Nexus.RestoreFailed" xml:space="preserve">
-    <value>无法读取已保存的 N 网凭据，请在“设置 → 账号”重新登录。</value>
-  </data>
-  <data name="Nexus.ApiUnauthorized" xml:space="preserve">
-    <value>服务器未接受当前认证。请在“设置 → 账号”重新登录 N 网。</value>
-  </data>
   <data name="Nexus.NxmAccountMismatch" xml:space="preserve">
     <value>临时链接的 N 网账户与当前认证账户不同。请用同一账户登录网页并重新获取链接，或重新登录 N 网。</value>
   </data>
@@ -3758,12 +3500,10 @@
   <data name="Logs.SaveFailed" xml:space="preserve"><value>保存日志设置失败：{0}</value></data>
   <data name="Logs.Reset" xml:space="preserve"><value>日志设置已恢复默认值</value></data>
   <data name="Logs.Count" xml:space="preserve"><value>显示 {0} / {1} 条日志（最新在前）</value></data>
-  <data name="Logs.Category" xml:space="preserve"><value>日志</value></data>
   <data name="Logs.Level.Trace" xml:space="preserve"><value>跟踪（Trace）</value></data>
   <data name="Logs.Level.Debug" xml:space="preserve"><value>调试（Debug）</value></data>
   <data name="Logs.Level.Information" xml:space="preserve"><value>信息（Information）</value></data>
   <data name="Logs.Level.Warning" xml:space="preserve"><value>警告（Warning）</value></data>
-  <data name="Logs.Level.Error" xml:space="preserve"><value>错误（Error）</value></data>
   <data name="Logs.Level.Critical" xml:space="preserve"><value>严重（Critical）</value></data>
   <data name="Logs.Level.None" xml:space="preserve"><value>关闭（None）</value></data>
   <data name="Ayaka.KeyTitle" xml:space="preserve">
@@ -3840,19 +3580,6 @@
   </data>
   <data name="Platforms.NoHostedFiles" xml:space="preserve">
     <value>没有可下载的托管文件，请查看来源网页。</value>
-  </data>
-  <data name="Platforms.LinkPreview" xml:space="preserve">
-    <value>平台：{0}
-游戏：{1}
-模组编号：{2}
-名称：{3}
-最新可用版本：{4}
-{5}</value>
-  </data>
-  <data name="Platforms.LinkSummary" xml:space="preserve">
-    <value>{0} · {1} · {2}
-{3}
-最新可用版本：{4}</value>
   </data>
   <data name="Ayaka.DownloadHint" xml:space="preserve">
     <value>A 网文件需在浏览器登录 A 网账号后下载；接口未提供文件名或大小时，下载完成后请点击“选择已下载的文件…”。原文件保留。</value>
@@ -3931,15 +3658,6 @@
   </data>
   <data name="BrowserDownload.Unavailable" xml:space="preserve">
     <value>浏览器下载接管不可用。</value>
-  </data>
-  <data name="BrowserDownload.WaitImport" xml:space="preserve">
-    <value>请在浏览器下载所选附件：{0}。完成后将自动导入；也可以选择已下载的文件。</value>
-  </data>
-  <data name="BrowserDownload.WaitUpdate" xml:space="preserve">
-    <value>请在浏览器下载所选附件：{0}。完成后将自动更新；也可以选择已下载的文件。</value>
-  </data>
-  <data name="BrowserDownload.OpenHint" xml:space="preserve">
-    <value>请在浏览器下载所选附件：{0}。</value>
   </data>
   <data name="Ayaka.BrowserUpdateHint" xml:space="preserve">
     <value>A 网文件需在浏览器登录 A 网账号后下载；点击“下载并更新”，下载完成后选择已下载的文件以替换原模组。</value>
@@ -4038,7 +3756,6 @@
   <data name="Creator.Browse" xml:space="preserve"><value>浏览</value></data>
   <data name="Creator.SourceHint" xml:space="preserve"><value>选择或粘贴模组根目录，自动填入文件夹名称、第一张图片及选项结构；手动输入路径后可按回车识别。压缩包请导出到此目录之外。</value></data>
   <data name="Creator.Name" xml:space="preserve"><value>模组名称 *</value></data>
-  <data name="Creator.Author" xml:space="preserve"><value>作者</value></data>
   <data name="Creator.Version" xml:space="preserve"><value>模组版本</value></data>
   <data name="Creator.Cover" xml:space="preserve"><value>封面图片（相对路径）</value></data>
   <data name="Creator.Description" xml:space="preserve"><value>描述</value></data>
@@ -4058,7 +3775,6 @@
   <data name="Creator.SubOptionName" xml:space="preserve"><value>子选项名称 *</value></data>
   <data name="Creator.SubOptionOrderHint" xml:space="preserve"><value>在左侧树或右侧卡片上拖动手柄调整子选项顺序，只能在所属选项内排序。</value></data>
   <data name="Creator.Preview" xml:space="preserve"><value>JSON 预览</value></data>
-  <data name="Creator.Cancel" xml:space="preserve"><value>取消</value></data>
   <data name="Creator.Ready" xml:space="preserve"><value>选择源目录并填写模组信息。</value></data>
   <data name="Creator.Discard" xml:space="preserve"><value>当前有未保存或导出的修改，是否放弃？</value></data>
   <data name="Creator.Opened" xml:space="preserve"><value>已打开：{0}</value></data>
@@ -4066,7 +3782,6 @@
   <data name="Creator.Exported" xml:space="preserve"><value>模组包已导出：{0}</value></data>
   <data name="Creator.Working" xml:space="preserve"><value>正在处理…</value></data>
   <data name="Creator.Cancelled" xml:space="preserve"><value>已取消，临时文件已清理。</value></data>
-  <data name="Creator.Failed" xml:space="preserve"><value>操作失败：{0}</value></data>
   <data name="Creator.InvalidManifest" xml:space="preserve"><value>清单不是有效的 JSON。</value></data>
   <data name="Creator.NameRequired" xml:space="preserve"><value>请填写模组名称。</value></data>
   <data name="Creator.DirectoryRequired" xml:space="preserve"><value>请选择存在的模组源目录。</value></data>
@@ -4104,13 +3819,10 @@
   <data name="Hd2Ir.ConfirmStep" xml:space="preserve"><value>确认 HD2IAS 组件组合</value></data>
   <data name="Hd2Ir.DetectStep" xml:space="preserve"><value>识别 HD2IAS 组件</value></data>
   <data name="Hd2Ir.DetectDetail" xml:space="preserve"><value>检查嵌套压缩包和部署映射</value></data>
-  <data name="Settings.Search.Title" xml:space="preserve"><value>搜索</value></data>
   <data name="Settings.Search.Fuzzy" xml:space="preserve"><value>模糊搜索</value></data>
   <data name="Settings.Search.FuzzyHelp" xml:space="preserve"><value>允许匹配不连续的字符，例如输入“hdv”可找到“Helldivers”。关闭时仅匹配连续文本。适用于所有本地搜索框，保存后生效。</value></data>
   <data name="Settings.Search.Pinyin" xml:space="preserve"><value>拼音搜索</value></data>
   <data name="Settings.Search.PinyinHelp" xml:space="preserve"><value>中文内容支持全拼或首字母匹配，例如输入“zhongwen”或“zw”可找到“中文”。适用于所有本地搜索框，保存后生效。</value></data>
-  <data name="Settings.Search.Saved" xml:space="preserve"><value>搜索设置已保存</value></data>
-  <data name="Settings.Search.Reset" xml:space="preserve"><value>搜索设置已恢复默认值</value></data>
   <data name="Settings.Library.KeepVersions" xml:space="preserve"><value>保留模组历史版本</value></data>
   <data name="Settings.Library.KeepVersionsHelp" xml:space="preserve"><value>更新时保留之前的完整版本，可在详情中切换；会额外占用磁盘空间。保存后生效。</value></data>
   <data name="Settings.Library.AllowDuplicates" xml:space="preserve"><value>允许重复导入</value></data>
@@ -4131,11 +3843,16 @@
   <data name="Settings.Appearance.FontPreviewText" xml:space="preserve"><value>界面字体预览 AaBbCc 0123</value></data>
   <data name="Library.Notice.New" xml:space="preserve"><value>新增</value></data>
   <data name="Library.Notice.Updated" xml:space="preserve"><value>更新</value></data>
+  <data name="Library.ContentMatch.Effective" xml:space="preserve"><value>内容匹配 · {0} 项 · 生效</value></data>
+  <data name="Library.ContentMatch.Overridden" xml:space="preserve"><value>内容匹配 · {0} 项 · 被覆盖</value></data>
+  <data name="Library.ContentMatch.NotInProfile" xml:space="preserve"><value>内容匹配 · {0} 项 · 未加入当前配置</value></data>
+  <data name="Library.ContentMatch.Disabled" xml:space="preserve"><value>内容匹配 · {0} 项 · 已停用</value></data>
+  <data name="Library.ContentMatch.Unknown" xml:space="preserve"><value>内容匹配 · {0} 项</value></data>
+  <data name="Library.Search.ContentTip" xml:space="preserve"><value>输入 #资源ID前缀、#类型名 或 #路径片段 可搜索模组内容</value></data>
   <data name="Settings.Library.ForceManifestV1" xml:space="preserve"><value>强制新导入模组为 V1 清单格式</value></data>
   <data name="Settings.Library.ForceManifestV1Help" xml:space="preserve"><value>导入无清单的模组时，自动生成 V1 清单格式而非旧版 Legacy 格式。启用后，库中没有清单的模组也可自动升级为 V1。</value></data>
   <data name="Settings.Library.ShowGpuUsage" xml:space="preserve"><value>显示 GPU 资源量</value></data>
   <data name="Settings.Library.ShowGpuUsageHelp" xml:space="preserve"><value>在模组库和配置页卡片上显示静态 GPU 资源量。统计需要后台读取模组资源文件，可能短暂影响界面流畅度，默认关闭。</value></data>
-  <data name="Settings.Creator.Title" xml:space="preserve"><value>模组创建</value></data>
   <data name="Settings.Creator.JumpToSubOption" xml:space="preserve"><value>点击子选项跳转到对应卡片</value></data>
   <data name="Settings.Creator.JumpToSubOptionHelp" xml:space="preserve"><value>点击左侧树中的子选项时，右侧编辑器滚动到对应卡片并聚焦名称输入框，长选项组内编辑更省事。</value></data>
   <data name="Settings.Creator.DoubleClickScrollTop" xml:space="preserve"><value>双击选项回到顶部</value></data>
@@ -4166,120 +3883,17 @@
   <data name="Versions.Diff.TooLarge" xml:space="preserve"><value>文件超过 4 MB，未加载内容对比。</value></data>
   <data name="Versions.Diff.Truncated" xml:space="preserve"><value>差异较多，仅显示前 {0} 行。</value></data>
   <data name="Versions.Diff.Approximate" xml:space="preserve"><value>文件较大，已按行号并列显示，未做逐行对齐。</value></data>
-  <data name="Versions.EnableTitle" xml:space="preserve"><value>保留模组历史版本</value></data>
-  <data name="Versions.EnableWarning" xml:space="preserve"><value>开启后，使用压缩包或在线更新模组会保留之前的完整文件，可在模组详情中切换本地版本。每个版本都会额外占用磁盘空间，更新越多占用越大，且不会自动清理。切换后需检查模组选项并重新部署。关闭只停止保留新版本，已有版本仍可切换或手动删除。确定开启吗？</value></data>
   <data name="Versions.SwitchTitle" xml:space="preserve"><value>切换本地版本</value></data>
-  <data name="Versions.SwitchWarning" xml:space="preserve"><value>切换将清理此模组的旧部署，保留当前版本供再次切换。配置中的启用状态和顺序保持不变；请检查模组选项并重新部署。确定切换吗？</value></data>
   <data name="Versions.DeleteTitle" xml:space="preserve"><value>删除本地版本</value></data>
   <data name="Versions.DeleteWarning" xml:space="preserve"><value>将永久删除所选历史版本的文件以释放空间，当前版本不受影响。确定删除吗？</value></data>
-  <data name="Versions.Changed" xml:space="preserve"><value>版本已切换，请检查模组选项并重新部署。</value></data>
-  <data name="Versions.Cancelled" xml:space="preserve"><value>操作已取消。</value></data>
   <data name="Versions.Duplicate" xml:space="preserve"><value>模组库中已存在相同内容：{0}。如需独立副本，请在设置中开启“允许重复导入”。</value></data>
   <data name="Versions.DuplicateHistory" xml:space="preserve"><value>此内容已保存在 {0} 的本地版本中，请在模组详情中切换版本。</value></data>
   <data name="Versions.Empty" xml:space="preserve"><value>暂无历史版本。在“设置 → 模组库”开启版本保留后，更新时即可保存旧版本。</value></data>
-  <data name="IAS.Title" xml:space="preserve"><value>HD2IAS 管理</value></data>
-  <data name="IAS.Description" xml:space="preserve"><value>下载或选择 HD2IAS 运行包后安装。匹配路线的系统 data 会自动加入模组库；已有条目自动更新，之后通过配置文件正常部署。默认 Native 路线。</value></data>
-  <data name="IAS.Package" xml:space="preserve"><value>HD2IAS 运行包</value></data>
-  <data name="IAS.PackagePath" xml:space="preserve"><value>选择 HD2IAS 更新 ZIP</value></data>
-  <data name="IAS.Browse" xml:space="preserve"><value>选择运行包</value></data>
-  <data name="IAS.GamePath" xml:space="preserve"><value>游戏目录（来自设置）</value></data>
-  <data name="IAS.Route" xml:space="preserve"><value>检查的路线</value></data>
-  <data name="IAS.InstallActions" xml:space="preserve"><value>安装操作</value></data>
-  <data name="IAS.Inspect" xml:space="preserve"><value>检查运行包与安装状态</value></data>
-  <data name="IAS.Working" xml:space="preserve"><value>正在校验运行包文件与游戏指纹…</value></data>
-  <data name="IAS.Failed" xml:space="preserve"><value>操作失败：{0}</value></data>
-  <data name="IAS.Cancelled" xml:space="preserve"><value>操作已取消。</value></data>
-  <data name="IAS.Complete" xml:space="preserve"><value>检查完成，未修改游戏文件。</value></data>
-  <data name="IAS.PackageInvalid" xml:space="preserve"><value>运行包校验失败：文件缺失或与清单不匹配。</value></data>
-  <data name="IAS.SelectPackage" xml:space="preserve"><value>选择运行包后开始检查。在设置中配置游戏目录即可比对安装状态。</value></data>
-  <data name="IAS.PackageSummary" xml:space="preserve"><value>运行包：{0} · Foundation：{1} · 外观能力：{2}</value></data>
-  <data name="IAS.RuntimeMatches" xml:space="preserve"><value>运行时文件匹配 {0} {1}。</value></data>
-  <data name="IAS.InstallationNotChecked" xml:space="preserve"><value>安装状态：UNKNOWN（未配置游戏目录）。</value></data>
-  <data name="IAS.InstallationAbsent" xml:space="preserve"><value>未找到清单列出的运行时文件。</value></data>
-  <data name="IAS.InstallationIncompleteOrUnknown" xml:space="preserve"><value>安装状态：UNKNOWN（文件不完整、已修改或版本不同）。</value></data>
-  <data name="IAS.NoGame" xml:space="preserve"><value>尚未检查游戏兼容性。</value></data>
-  <data name="IAS.Compatible" xml:space="preserve"><value>游戏指纹与所选运行包匹配。</value></data>
-  <data name="IAS.Incompatible" xml:space="preserve"><value>游戏指纹缺失或不匹配，不能自动部署。</value></data>
-  <data name="IAS.DataNotVerified" xml:space="preserve"><value>data 按普通模组管理，可加入配置、启用或停用并排序。安装运行包不会直接部署 data；请在配置中保留一份兼容的 MDL、BSL 或 Boot Mod Loader 加载器。</value></data>
-  <data name="IAS.GameChecks" xml:space="preserve"><value>游戏兼容性指纹</value></data>
-  <data name="IAS.RuntimeChecks" xml:space="preserve"><value>运行时文件（所选路线）</value></data>
-  <data name="IAS.FoundationChecks" xml:space="preserve"><value>Foundation 文件</value></data>
-  <data name="IAS.PackageChecks" xml:space="preserve"><value>运行包 SHA-256 校验</value></data>
-  <data name="IAS.Identity" xml:space="preserve"><value>预期系统 Lua 模块与身份</value></data>
-  <data name="IAS.Notes" xml:space="preserve"><value>运行包更新说明与必要操作</value></data>
   <data name="IAS.FileMissing" xml:space="preserve"><value>缺失</value></data>
-  <data name="IAS.FileMatch" xml:space="preserve"><value>匹配</value></data>
-  <data name="IAS.FileRecognizedPrevious" xml:space="preserve"><value>认可的旧哈希</value></data>
-  <data name="IAS.FileUnknown" xml:space="preserve"><value>未知／不匹配</value></data>
-  <data name="IAS.LegacyTag" xml:space="preserve"><value>EAC 之前旧版 · 已废弃</value></data>
-  <data name="IasSystem.Title" xml:space="preserve"><value>HD2IAS 系统部署</value></data>
-  <data name="IasSystem.NavItem" xml:space="preserve"><value>HD2IAS 系统</value></data>
-  <data name="IasSystem.Description" xml:space="preserve"><value>调用上游生成器，把当前部署的 IAS 模组重新生成为 HD2IAS armor 配套。需要先填写 HD2IAS 系统（HD2IntegratedArmorSystem）安装位置。</value></data>
-  <data name="IasSystem.Location" xml:space="preserve"><value>HD2IAS 系统安装位置</value></data>
-  <data name="IasSystem.LocationPlaceholder" xml:space="preserve"><value>例如 D:\Games\HD2IntegratedArmorSystem</value></data>
-  <data name="IasSystem.Browse" xml:space="preserve"><value>浏览…</value></data>
-  <data name="IasSystem.RuntimeId" xml:space="preserve"><value>运行时目录（Runtime）</value></data>
-  <data name="IasSystem.NoRuntime" xml:space="preserve"><value>未找到 Runtime 目录，请确认 HD2IAS 系统已安装。</value></data>
-  <data name="IasSystem.Models" xml:space="preserve"><value>HD2IAS 模型组件</value></data>
-  <data name="IasSystem.NoModels" xml:space="preserve"><value>模组库中没有可部署的 HD2IAS 模型组件。</value></data>
   <data name="IasSystem.FileCount" xml:space="preserve"><value>{0} 个文件</value></data>
-  <data name="IasSystem.Refresh" xml:space="preserve"><value>刷新</value></data>
-  <data name="IasSystem.OperationLog" xml:space="preserve"><value>操作日志</value></data>
-  <data name="IasSystem.ReadingLocation" xml:space="preserve"><value>正在读取 HD2IAS 系统位置…</value></data>
-  <data name="IasSystem.Failed" xml:space="preserve"><value>操作失败：{0}</value></data>
-  <data name="IasSystem.Generate" xml:space="preserve"><value>生成 Mod 配套</value></data>
-  <data name="IasSystem.Generating" xml:space="preserve"><value>正在生成 armor 配套…</value></data>
-  <data name="IasSystem.Generated" xml:space="preserve"><value>配套已生成：写入 {0} 个文件，删除 {1} 个，保留 {2} 个未变。</value></data>
-  <data name="IasSystem.SystemReady" xml:space="preserve"><value>已检测到上游 armor 组件，可直接生成配套。</value></data>
-  <data name="IasSystem.SystemMissing" xml:space="preserve"><value>未检测到上游 armor 组件；请先在 HD2IAS 应用内完成系统安装。</value></data>
-  <data name="IasSystem.SelectLocation" xml:space="preserve"><value>请先填写 HD2IAS 系统安装位置。</value></data>
   <data name="IAS.LuaRoute" xml:space="preserve"><value>Lua 路线</value></data>
   <data name="IAS.NativeRoute" xml:space="preserve"><value>Native 路线</value></data>
-  <data name="IAS.Generate" xml:space="preserve"><value>生成系统 data ZIP</value></data>
-  <data name="IAS.Generating" xml:space="preserve"><value>正在生成并验证系统 Lua 包…</value></data>
-  <data name="IAS.Generated" xml:space="preserve"><value>系统 data ZIP 已生成并通过验证：{0}</value></data>
-  <data name="IAS.OnlineUpdates" xml:space="preserve"><value>官方更新包</value></data>
-  <data name="IAS.UpdateSource" xml:space="preserve"><value>官方 GitHub 更新记录 · 默认选择 Native 路线。</value></data>
-  <data name="IAS.RefreshVersions" xml:space="preserve"><value>检查版本</value></data>
-  <data name="IAS.DownloadUpdate" xml:space="preserve"><value>下载并检查</value></data>
-  <data name="IAS.CheckReport" xml:space="preserve"><value>检查报告</value></data>
-  <data name="IAS.CheckingUpdates" xml:space="preserve"><value>正在读取官方更新记录…</value></data>
-  <data name="IAS.Downloading" xml:space="preserve"><value>正在下载并校验更新包…</value></data>
-  <data name="IAS.VersionsReady" xml:space="preserve"><value>找到 {0} 个版本，已选择最高版本；可下载或选择其他版本。</value></data>
-  <data name="IAS.NoVersions" xml:space="preserve"><value>官方更新记录中未找到版本号。</value></data>
-  <data name="IAS.DownloadProgress" xml:space="preserve"><value>已下载 {0} / {1} MiB</value></data>
-  <data name="IAS.UpdateRateLimited" xml:space="preserve"><value>更新服务器请求过于频繁，请稍后重试，或选择本地更新 ZIP。</value></data>
-  <data name="IAS.RefreshInstallation" xml:space="preserve"><value>刷新本机版本</value></data>
-  <data name="IAS.ReadingInstallation" xml:space="preserve"><value>正在读取本机构建记录与配置文件…</value></data>
-  <data name="IAS.BuildRead" xml:space="preserve"><value>构建记录：{0} · 路线：{1}。文件完整性另行校验。</value></data>
-  <data name="IAS.BuildNotChecked" xml:space="preserve"><value>配置游戏目录后即可读取本机构建记录。</value></data>
-  <data name="IAS.BuildMissing" xml:space="preserve"><value>未找到 bin/HD2IndependentRig.build.json，已安装版本未知。</value></data>
-  <data name="IAS.BuildInvalid" xml:space="preserve"><value>本机构建记录无法读取或格式不受支持，已安装版本未知。</value></data>
-  <data name="IAS.BuildContents" xml:space="preserve"><value>本机构建记录内容</value></data>
-  <data name="IAS.ConfigUserSettings" xml:space="preserve"><value>用户设置 · 保留</value></data>
-  <data name="IAS.ConfigSystemCatalog" xml:space="preserve"><value>系统目录清单 · 校验哈希</value></data>
-  <data name="IAS.ConfigUnclassified" xml:space="preserve"><value>未分类 INI · 保留</value></data>
-  <data name="IAS.FilePlan" xml:space="preserve"><value>文件处理计划（尚未修改文件）</value></data>
-  <data name="IAS.ActionSkipUnchanged" xml:space="preserve"><value>哈希一致 · 跳过</value></data>
-  <data name="IAS.ActionPreserveSettings" xml:space="preserve"><value>保留现有设置</value></data>
-  <data name="IAS.ActionCreate" xml:space="preserve"><value>缺失 · 需要安装</value></data>
-  <data name="IAS.ActionReplaceRecognized" xml:space="preserve"><value>认可的旧文件 · 需要更新</value></data>
-  <data name="IAS.ActionRemoveRecognized" xml:space="preserve"><value>认可的退役文件 · 需要清理</value></data>
-  <data name="IAS.ActionBlockUnknown" xml:space="preserve"><value>来源未知或校验失败 · 阻止自动替换</value></data>
-  <data name="IAS.InstalledStatus" xml:space="preserve"><value>本机安装状态</value></data>
   <data name="IAS.Install" xml:space="preserve"><value>安装运行包并更新 data 模组</value></data>
-  <data name="IAS.Installing" xml:space="preserve"><value>正在安装运行包并更新模组库中的 data…</value></data>
-  <data name="IAS.Installed" xml:space="preserve"><value>运行包已安装，data 已保存到模组库：{0}。请通过配置文件部署。</value></data>
-  <data name="IAS.OperationLog" xml:space="preserve"><value>安装进度与日志</value></data>
-  <data name="IAS.Uninstall" xml:space="preserve"><value>卸载 HD2IAS 运行时</value></data>
-  <data name="IAS.UninstallConfirm" xml:space="preserve"><value>确定卸载管理器已登记且哈希匹配的 HD2IAS 系统文件吗？dxgi.dll、用户设置及模组库中的 data 会保留。ReShade.ini 中指向 HD2IAS 的字体引用将恢复或清空，其他设置不变。已被外部修改的文件也会保留并列入日志。</value></data>
-  <data name="IAS.Uninstalling" xml:space="preserve"><value>正在备份并卸载 HD2IAS 运行时…</value></data>
-  <data name="IAS.Uninstalled" xml:space="preserve"><value>HD2IAS 已登记的运行时文件已卸载。dxgi.dll、用户设置和 data 模组已保留。</value></data>
-  <data name="IAS.UninstalledModified" xml:space="preserve"><value>已卸载确认归属的运行时文件；以下文件被修改，已保留，请手动检查：{0}。dxgi.dll、用户设置和 data 模组已保留。</value></data>
-  <data name="IAS.RuntimeRequired" xml:space="preserve"><value>模组库中存在 HD2IAS data，但当前游戏目录的 HD2IAS 运行时缺失或不完整。请安装系统运行包，再通过配置文件部署 data。</value></data>
-  <data name="IAS.GoInstall" xml:space="preserve"><value>前往安装 HD2IAS</value></data>
-  <data name="IAS.DataRequired" xml:space="preserve"><value>模组库中的 HD2IAS data 缺失或无效。请选择匹配的运行包，执行安装或修复以生成库内 data，再通过配置文件部署。</value></data>
-  <data name="IAS.GoRepairData" xml:space="preserve"><value>前往修复 HD2IAS data</value></data>
   <data name="Compatibility.Title" xml:space="preserve"><value>模型兼容性检查与修复</value></data>
   <data name="Compatibility.Open" xml:space="preserve"><value>打开兼容性检查</value></data>
   <data name="Compatibility.LibraryScope" xml:space="preserve"><value>模组库全部模组</value></data>
@@ -4441,8 +4055,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModBinarySearch.ObserveHint" xml:space="preserve"><value>请在游戏中实际复现后选择结果。游戏运行期间不要再次部署。</value></data>
   <data name="ModBinarySearch.ProblemRemains" xml:space="preserve"><value>问题仍然存在</value></data>
   <data name="ModBinarySearch.ProblemGone" xml:space="preserve"><value>问题已消失</value></data>
-  <data name="ModBinarySearch.OutcomeRemains" xml:space="preserve"><value>问题仍然存在</value></data>
-  <data name="ModBinarySearch.OutcomeGone" xml:space="preserve"><value>问题已消失</value></data>
   <data name="ModBinarySearch.History" xml:space="preserve"><value>测试记录</value></data>
   <data name="ModBinarySearch.HistoryLine" xml:space="preserve"><value>第 {0} 轮：{1}。禁用：{2}。剩余嫌疑：{3}。</value></data>
   <data name="ModBinarySearch.ResultConfirmed" xml:space="preserve"><value>已验证的嫌疑模组：{0}。在其它原本启用的普通模组全部保持启用时，仅禁用此模组后问题消失。</value></data>
@@ -4461,7 +4073,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModBinarySearch.Cancel" xml:space="preserve"><value>取消并清理</value></data>
   <data name="ModBinarySearch.CancelConfirm" xml:space="preserve"><value>确定取消排查、恢复源配置部署并删除临时配置吗？</value></data>
   <data name="ModBinarySearch.Cancelled" xml:space="preserve"><value>操作已取消。</value></data>
-  <data name="ModBinarySearch.Failed" xml:space="preserve"><value>操作失败：{0}</value></data>
   <data name="ModBinarySearch.TaskName" xml:space="preserve"><value>二分排查部署</value></data>
   <data name="ModBinarySearch.ShutdownConfirm" xml:space="preserve"><value>当前正在进行模组二分排查。退出将取消排查、恢复源配置部署并删除临时配置，是否继续？</value></data>
   <data name="SoundFix.Title" xml:space="preserve"><value>音效修复</value></data>
@@ -4537,7 +4148,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModelPreview.Loading" xml:space="preserve"><value>正在读取模型与贴图…</value></data>
   <data name="ModelPreview.Empty" xml:space="preserve"><value>当前选项没有可预览的模型。</value></data>
   <data name="ModelPreview.Summary" xml:space="preserve"><value>{0} 个网格 · {1:N0} 个三角形 · {2} 张贴图 · {3} 个流未加载</value></data>
-  <data name="ModelPreview.Options" xml:space="preserve"><value>模组选项</value></data>
   <data name="ModelPreview.OptionsHelp" xml:space="preserve"><value>修改后点击“更新预览”。这里只调整预览，不会修改配置或部署文件。</value></data>
   <data name="ModelPreview.GameParts" xml:space="preserve"><value>游戏内部件</value></data>
   <data name="ModelPreview.GamePartsHelp" xml:space="preserve"><value>与游戏内面板一致，仅影响当前预览。</value></data>
@@ -4657,18 +4267,14 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.CurrentProfile" xml:space="preserve"><value>当前档案</value></data>
   <data name="HellForge.NetworkBlock" xml:space="preserve"><value>网络隔离</value></data>
   <data name="HellForge.Category.Overview" xml:space="preserve"><value>概览</value></data>
-  <data name="HellForge.Category.Session" xml:space="preserve"><value>会话</value></data>
   <data name="HellForge.Category.Profiles" xml:space="preserve"><value>档案</value></data>
   <data name="HellForge.Category.Mods" xml:space="preserve"><value>模组</value></data>
-  <data name="HellForge.Category.Settings" xml:space="preserve"><value>设置</value></data>
   <data name="HellForge.Category.Logs" xml:space="preserve"><value>日志</value></data>
   <data name="HellForge.ProfilesTitle" xml:space="preserve"><value>玩家档案</value></data>
   <data name="HellForge.Create" xml:space="preserve"><value>新建档案</value></data>
-  <data name="HellForge.Refresh" xml:space="preserve"><value>刷新</value></data>
   <data name="HellForge.InUse" xml:space="preserve"><value>使用中</value></data>
   <data name="HellForge.Switch" xml:space="preserve"><value>切换</value></data>
   <data name="HellForge.NoProfiles" xml:space="preserve"><value>暂无档案。</value></data>
-  <data name="HellForge.CreateTitle" xml:space="preserve"><value>新建档案</value></data>
   <data name="HellForge.NameLabel" xml:space="preserve"><value>档案名称</value></data>
   <data name="HellForge.NamePlaceholder" xml:space="preserve"><value>1-32 位小写字母、数字或连字符</value></data>
   <data name="HellForge.TemplateLabel" xml:space="preserve"><value>模板</value></data>
@@ -4689,13 +4295,10 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.TemplateRequired" xml:space="preserve"><value>请为新档案选择一个模板。</value></data>
   <data name="HellForge.SessionTitle" xml:space="preserve"><value>会话进度</value></data>
   <data name="HellForge.StartSession" xml:space="preserve"><value>启动会话</value></data>
-  <data name="HellForge.StopSession" xml:space="preserve"><value>停止</value></data>
   <data name="HellForge.Stopping" xml:space="preserve"><value>正在停止会话…</value></data>
   <data name="HellForge.Step.BuildMods" xml:space="preserve"><value>构建模组</value></data>
   <data name="HellForge.Step.VerifyFiles" xml:space="preserve"><value>校验文件</value></data>
-  <data name="HellForge.Step.NetworkBlock" xml:space="preserve"><value>网络隔离</value></data>
   <data name="HellForge.Step.Launching" xml:space="preserve"><value>启动中</value></data>
-  <data name="HellForge.Step.Running" xml:space="preserve"><value>运行中</value></data>
   <data name="HellForge.Phase.Idle" xml:space="preserve"><value>没有运行中的会话。</value></data>
   <data name="HellForge.Phase.Preparing" xml:space="preserve"><value>正在构建模组并校验游戏副本…</value></data>
   <data name="HellForge.Phase.AwaitingNetworkBlock" xml:space="preserve"><value>等待安装网络隔离（如出现 Windows 提示请确认）…</value></data>
@@ -4736,16 +4339,12 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.Sync.Hint" xml:space="preserve"><value>在配置文件页点击“部署”同步启用的模组；“清理部署”会移除本管理器同步的模组。</value></data>
   <data name="HellForge.Mods.Title" xml:space="preserve"><value>HellForge 模组</value></data>
   <data name="HellForge.Mods.Hint" xml:space="preserve"><value>这里列出 HellForge 自己 mods 目录中的模组。在此添加的模组直接写入该目录，不经过本管理器的档案与部署流程；开关、排序、选项与删除也会直接改到 HellForge。会话运行中 CLI 会拒绝修改模组。</value></data>
-  <data name="HellForge.Mods.Enable" xml:space="preserve"><value>启用</value></data>
   <data name="HellForge.Mods.Disable" xml:space="preserve"><value>禁用</value></data>
   <data name="HellForge.Mods.Remove" xml:space="preserve"><value>移除</value></data>
   <data name="HellForge.Mods.RemoveTitle" xml:space="preserve"><value>移除模组</value></data>
   <data name="HellForge.Mods.RemoveConfirm" xml:space="preserve"><value>确定要从 HellForge 的 mods 目录移除「{0}」吗？</value></data>
   <data name="HellForge.Mods.Removed" xml:space="preserve"><value>已从 HellForge 的 mods 目录移除「{0}」。</value></data>
-  <data name="HellForge.Mods.MoveUp" xml:space="preserve"><value>上移</value></data>
-  <data name="HellForge.Mods.MoveDown" xml:space="preserve"><value>下移</value></data>
   <data name="HellForge.Mods.Options" xml:space="preserve"><value>选项</value></data>
-  <data name="HellForge.Mods.Code" xml:space="preserve"><value>联机模组码</value></data>
   <data name="HellForge.Mods.Switching" xml:space="preserve"><value>正在切换模组…</value></data>
   <data name="HellForge.Mods.Removing" xml:space="preserve"><value>正在移除模组…</value></data>
   <data name="HellForge.Mods.Reordering" xml:space="preserve"><value>正在调整模组顺序…</value></data>
@@ -4757,7 +4356,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.Mods.SwitchHint" xml:space="preserve"><value>开关模组；会话运行中 CLI 会拒绝修改。</value></data>
   <data name="HellForge.Mods.Modlist" xml:space="preserve"><value>联机模组码 {0}：好友需要相同的 {1} 个游戏性模组，顺序不限。</value></data>
   <data name="HellForge.Mods.ModlistEmpty" xml:space="preserve"><value>本机没有启用的游戏性模组，联机模组码为空。</value></data>
-  <data name="HellForge.Mods.Copy" xml:space="preserve"><value>复制</value></data>
   <data name="HellForge.Mods.Copied" xml:space="preserve"><value>已复制联机模组码。</value></data>
   <data name="HellForge.Mods.Compare" xml:space="preserve"><value>比对</value></data>
   <data name="HellForge.Mods.CompareWatermark" xml:space="preserve"><value>粘贴好友的联机模组码</value></data>
@@ -4773,15 +4371,12 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.Mods.Added" xml:space="preserve"><value>已添加「{0}」到 HellForge 的 mods 目录。</value></data>
   <data name="HellForge.Mods.ArchiveFile" xml:space="preserve"><value>模组压缩包</value></data>
   <data name="HellForge.Mods.ManifestFile" xml:space="preserve"><value>模组清单</value></data>
-  <data name="HellForge.Mods.Enabled" xml:space="preserve"><value>已启用</value></data>
   <data name="HellForge.Mods.Disabled" xml:space="preserve"><value>已禁用</value></data>
   <data name="HellForge.Mods.Group.Gameplay" xml:space="preserve"><value>游戏性</value></data>
   <data name="HellForge.Mods.Group.PerPlayer" xml:space="preserve"><value>每玩家</value></data>
   <data name="HellForge.Mods.Group.Cosmetic" xml:space="preserve"><value>仅本机</value></data>
   <data name="HellForge.Mods.Problems" xml:space="preserve"><value>HellForge 报告以下模组目录有问题：</value></data>
   <data name="HellForge.Category.Planets" xml:space="preserve"><value>自定义星球</value></data>
-  <data name="HellForge.Planets.Title" xml:space="preserve"><value>自定义星球</value></data>
-  <data name="HellForge.Planets.Refresh" xml:space="preserve"><value>刷新</value></data>
   <data name="HellForge.Planets.ResetAll" xml:space="preserve"><value>全部重置</value></data>
   <data name="HellForge.Planets.Active" xml:space="preserve"><value>下次会话将使用自定义星球。</value></data>
   <data name="HellForge.Planets.Inactive" xml:space="preserve"><value>编辑已保存，但只有“自定义星球”战争会使用。</value></data>
@@ -4791,7 +4386,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.Planets.Problems" xml:space="preserve"><value>HellForge 报告以下星球问题：</value></data>
   <data name="HellForge.Planets.Open" xml:space="preserve"><value>打开星球</value></data>
   <data name="HellForge.Planets.QueryPlaceholder" xml:space="preserve"><value>星球名称或编号</value></data>
-  <data name="HellForge.Planets.OpenButton" xml:space="preserve"><value>打开</value></data>
   <data name="HellForge.Planets.None" xml:space="preserve"><value>还没有修改过星球。输入名称或编号即可开始。</value></data>
   <data name="HellForge.Planets.EditorHint" xml:space="preserve"><value>选择已修改的星球，或输入任意星球名称/编号。</value></data>
   <data name="HellForge.Planets.Faction" xml:space="preserve"><value>敌人阵营</value></data>
@@ -4800,7 +4394,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.Planets.Faction.Automatons" xml:space="preserve"><value>自动机</value></data>
   <data name="HellForge.Planets.Faction.Illuminate" xml:space="preserve"><value>Illuminate</value></data>
   <data name="HellForge.Planets.Subfactions" xml:space="preserve"><value>子阵营</value></data>
-  <data name="HellForge.Planets.SubfactionsWar" xml:space="preserve"><value>沿用战争</value></data>
   <data name="HellForge.Planets.SubfactionsPick" xml:space="preserve"><value>自行选择</value></data>
   <data name="HellForge.Planets.SubfactionsWarShort" xml:space="preserve"><value>战争子阵营</value></data>
   <data name="HellForge.Planets.SubfactionCount" xml:space="preserve"><value>{0} 个子阵营</value></data>
@@ -4865,7 +4458,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="HellForge.Settings.ListPublic" xml:space="preserve"><value>在银河地图列出我的公开大厅</value></data>
   <data name="HellForge.Settings.ShowEditedStats" xml:space="preserve"><value>显示房主强制应用数值修改的公开大厅</value></data>
   <data name="HellForge.Settings.HostStats" xml:space="preserve"><value>好友使用我的编辑器数值修改</value></data>
-  <data name="HellForge.Settings.Save" xml:space="preserve"><value>保存设置</value></data>
   <data name="HellForge.Settings.Saving" xml:space="preserve"><value>正在保存设置…</value></data>
   <data name="HellForge.Settings.Saved" xml:space="preserve"><value>设置已保存，下次会话生效。</value></data>
   <data name="HellForge.Logs.Title" xml:space="preserve"><value>会话日志</value></data>
@@ -4939,25 +4531,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="GpuUsage.ExactTotal" xml:space="preserve">
     <value>载荷精确合计：{0} 字节</value>
   </data>
-  <data name="ArmorSwap.Title" xml:space="preserve"><value>换甲</value></data>
-  <data name="ArmorSwap.Description" xml:space="preserve"><value>把护甲外观补丁迁移到其它护甲并生成可安装补丁。</value></data>
-  <data name="ArmorSwap.Patch" xml:space="preserve"><value>外观补丁</value></data>
-  <data name="ArmorSwap.Browse" xml:space="preserve"><value>浏览</value></data>
-  <data name="ArmorSwap.Target" xml:space="preserve"><value>目标护甲</value></data>
-  <data name="ArmorSwap.Output" xml:space="preserve"><value>输出目录</value></data>
-  <data name="ArmorSwap.OutputHint" xml:space="preserve"><value>留空则在补丁旁生成目录。</value></data>
-  <data name="ArmorSwap.Pad" xml:space="preserve"><value>用空网格补齐目标多出的槽位</value></data>
-  <data name="ArmorSwap.Run" xml:space="preserve"><value>开始换甲</value></data>
-  <data name="ArmorSwap.Cancel" xml:space="preserve"><value>取消</value></data>
-  <data name="ArmorSwap.PatchPlaceholder" xml:space="preserve"><value>选择 .patch_0 或输入路径</value></data>
-  <data name="ArmorSwap.Running" xml:space="preserve"><value>处理中…</value></data>
-  <data name="ArmorSwap.LibraryMod" xml:space="preserve"><value>外观模组</value></data>
-  <data name="ArmorSwap.LibraryModPlaceholder" xml:space="preserve"><value>从模组库选择外观模组</value></data>
-  <data name="ArmorSwap.FolderHint" xml:space="preserve"><value>勾选该模组的选项目录（本体 / 材质 / 部件开关）。每个目录单独换甲并保留原目录与补丁名，导入后仍可按选项切换部件；互斥变体只勾其一。</value></data>
-  <data name="ArmorSwap.SelectAll" xml:space="preserve"><value>全选</value></data>
-  <data name="ArmorSwap.Clear" xml:space="preserve"><value>清空</value></data>
-  <data name="ArmorSwap.Refresh" xml:space="preserve"><value>刷新</value></data>
-  <data name="ArmorSwap.Import" xml:space="preserve"><value>生成后导入模组库</value></data>
 <data name="CpuScheduling.Title" xml:space="preserve"><value>游戏 CPU 核心调度</value></data>
   <data name="CpuScheduling.Description" xml:space="preserve"><value>管理器运行期间优先或限制游戏使用性能核。</value></data>
   <data name="CpuScheduling.Enable" xml:space="preserve"><value>启用调度</value></data>
@@ -4978,7 +4551,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="CpuScheduling.Support.Supported" xml:space="preserve"><value>已识别异构核心</value></data>
   <data name="CpuScheduling.Support.NoHeterogeneous" xml:space="preserve"><value>未检测到异构核心</value></data>
   <data name="CpuScheduling.Support.Unsupported" xml:space="preserve"><value>不支持当前 CPU 拓扑</value></data>
-  <data name="CpuScheduling.Unknown" xml:space="preserve"><value>未知</value></data>
   <data name="CpuScheduling.StatusLabel" xml:space="preserve"><value>当前状态</value></data>
   <data name="CpuScheduling.Status.Disabled" xml:space="preserve"><value>已关闭</value></data>
   <data name="CpuScheduling.Status.WaitingForGame" xml:space="preserve"><value>等待游戏启动</value></data>
@@ -4994,7 +4566,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="CpuScheduling.ReapplyOnRestart" xml:space="preserve"><value>游戏重启后自动重新应用</value></data>
   <data name="CpuScheduling.MonitorChanges" xml:space="preserve"><value>运行过程中检查设置变化</value></data>
   <data name="CpuScheduling.RestoreOriginal" xml:space="preserve"><value>关闭或退出时恢复原始调度</value></data>
-  <data name="CpuScheduling.Refresh" xml:space="preserve"><value>刷新</value></data>
   <data name="CpuScheduling.Restore" xml:space="preserve"><value>立即恢复</value></data>
   <data name="CpuScheduling.RestoreDone" xml:space="preserve"><value>已恢复原始调度。</value></data>
   <data name="CpuScheduling.RestoreFailed" xml:space="preserve"><value>无法恢复原始调度，请查看状态详情。</value></data>
@@ -5036,9 +4607,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   </data>
   <data name="TutorialMaker.DeleteSelected" xml:space="preserve">
     <value>删除选中</value>
-  </data>
-  <data name="TutorialMaker.RefreshLibrary" xml:space="preserve">
-    <value>刷新列表</value>
   </data>
   <data name="TutorialMaker.LibraryPathLabel" xml:space="preserve">
     <value>配置目录：</value>
@@ -5183,9 +4751,6 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   </data>
   <data name="TutorialMaker.Issue.InvalidDemoData" xml:space="preserve">
     <value>演示数据不是有效的 JSON 对象</value>
-  </data>
-  <data name="TutorialMaker.TargetKindLabel" xml:space="preserve">
-    <value>方式：</value>
   </data>
   <data name="TutorialMaker.AnchorKeyLabel" xml:space="preserve">
     <value>锚点键</value>

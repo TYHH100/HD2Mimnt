@@ -61,7 +61,7 @@
             <WrapPanel>
               <Button Content="{loc:Loc TutorialMaker.LoadSelected}" Command="{Binding LoadSavedCommand}" Margin="0,0,8,8"/>
               <Button Content="{loc:Loc TutorialMaker.DeleteSelected}" Classes="danger" Command="{Binding DeleteSavedCommand}" Margin="0,0,8,8"/>
-              <Button Content="{loc:Loc TutorialMaker.RefreshLibrary}" Command="{Binding RefreshLibraryCommand}" Margin="0,0,8,8"/>
+              <Button Content="{loc:Loc HellForge.Mods.Refresh}" Command="{Binding RefreshLibraryCommand}" Margin="0,0,8,8"/>
             </WrapPanel>
             <TextBlock Text="{loc:Loc TutorialMaker.LibraryPathLabel}" Classes="caption-text"/>
             <SelectableTextBlock Text="{Binding LibraryPath}" Classes="caption-text" TextWrapping="Wrap"/>

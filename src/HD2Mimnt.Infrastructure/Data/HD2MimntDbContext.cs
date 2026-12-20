@@ -802,6 +802,26 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
                 BytecodeCount INTEGER NOT NULL,
                 ContentStamp TEXT NOT NULL
             );
+
+            -- 库内内容索引：补丁 TOC 资源条目与目录普通文件路径，按模组增量替换；不存载荷。
+            -- 这两张表不设外键：模组删除后的孤儿行由读取/写入时清理；其余关联表仍受外键约束，删除顺序必须满足约束。
+            CREATE TABLE IF NOT EXISTS ModContentEntries (
+                ModId TEXT NOT NULL,
+                Kind INTEGER NOT NULL,
+                TypeId TEXT COLLATE NOCASE,
+                ResourceId TEXT COLLATE NOCASE,
+                RelativePath TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_modcontententries_mod ON ModContentEntries(ModId);
+            CREATE INDEX IF NOT EXISTS idx_modcontententries_resource ON ModContentEntries(ResourceId);
+            CREATE INDEX IF NOT EXISTS idx_modcontententries_type ON ModContentEntries(TypeId);
+
+            CREATE TABLE IF NOT EXISTS ModContentIndexStates (
+                ModId TEXT PRIMARY KEY,
+                Stamp TEXT NOT NULL,
+                IndexedAtUtc TEXT NOT NULL,
+                Warning TEXT
+            );
         ";
 
         using var command = connection.CreateCommand();

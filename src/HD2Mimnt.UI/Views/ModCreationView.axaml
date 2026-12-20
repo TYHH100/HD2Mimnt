@@ -68,7 +68,7 @@
                 <TextBlock Text="{loc:Loc Creator.SourceHint}" Classes="muted" TextWrapping="Wrap"/>
                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="16" RowSpacing="8">
                   <TextBlock Text="{loc:Loc Creator.Name}"/>
-                  <TextBlock Grid.Column="1" Text="{loc:Loc Creator.Author}"/>
+                  <TextBlock Grid.Column="1" Text="{loc:Loc UI.Author}"/>
                   <TextBox Name="CreationNameInput" Grid.Row="1" Text="{Binding ModName}"/>
                   <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Author}"/>
                   <TextBlock Grid.Row="2" Text="{loc:Loc Creator.Version}"/>
@@ -291,7 +291,7 @@
       <ProgressBar IsVisible="{Binding IsBusy}" IsIndeterminate="True"/>
       <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
         <TextBlock Name="CreationStatusText" Text="{loc:LocalizedBinding StatusMessage}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-        <Button Grid.Column="1" Content="{loc:Loc Creator.Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
+        <Button Grid.Column="1" Content="{loc:Loc Common.Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
       </Grid>
     </StackPanel>
     <Canvas Name="CreationSortLayer" Grid.RowSpan="3" IsHitTestVisible="False" ClipToBounds="True">

@@ -191,6 +191,35 @@ public partial class ModItemViewModel : ObservableObject
     public List<string> UserTags => _mod.UserTags;
     /// <summary>@ 搜索可命中的标签：来源/用户标签 + 全部系统虚拟标签。</summary>
     public IEnumerable<string> SearchableTags => HD2Mimnt.Application.Search.TagQuery.EnumerateModTags(_mod);
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasContentMatch))]
+    private string _contentMatchSummary = string.Empty;
+    [ObservableProperty]
+    private string _contentMatchTip = string.Empty;
+    /// <summary>内容搜索（# 语法）命中时在卡片上显示匹配摘要与生效状态。</summary>
+    public bool HasContentMatch => !string.IsNullOrEmpty(ContentMatchSummary);
+
+    public void ApplyContentMatch(ModContentSearchHit? hit)
+    {
+        if (hit == null)
+        {
+            if (ContentMatchSummary.Length == 0 && ContentMatchTip.Length == 0) return;
+            ContentMatchSummary = string.Empty;
+            ContentMatchTip = string.Empty;
+            return;
+        }
+        var localization = UiLocalization.Current;
+        var key = hit.State switch
+        {
+            ModContentMatchState.Effective => "Library.ContentMatch.Effective",
+            ModContentMatchState.Overridden => "Library.ContentMatch.Overridden",
+            ModContentMatchState.NotInProfile => "Library.ContentMatch.NotInProfile",
+            ModContentMatchState.Disabled => "Library.ContentMatch.Disabled",
+            _ => "Library.ContentMatch.Unknown"
+        };
+        ContentMatchSummary = string.Format(localization.Culture, localization[key], hit.MatchedCount);
+        ContentMatchTip = hit.Sample;
+    }
     public bool HasUserTags => UserTags.Count > 0;
     /// <summary>库卡片与配置文件行最多露 2 个标签，其余折叠为 +N。</summary>
     public IReadOnlyList<UserTagChipViewModel> UserTagPreviewChips => UserTags.Take(2)

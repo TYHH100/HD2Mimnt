@@ -57,6 +57,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     private readonly LuaExtractionService? _luaExtraction;
     private readonly IPluginService? _pluginService;
     private readonly TaskService? _taskService;
+    private readonly ModContentSearchService? _contentSearchService;
     private CancellationTokenSource? _luaExtractionCts;
 
     /// <summary>插件贡献到模组右键菜单的命令（已启用插件、按授权状态标注）。</summary>
@@ -464,8 +465,10 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         PlatformDownloadTaskRunner? downloadTasks = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null,
         LuaExtractionService? luaExtraction = null, IPluginService? pluginService = null,
         TaskService? taskService = null, ModGpuUsageService? gpuUsageService = null,
-        HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null)
+        HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null,
+        ModContentSearchService? contentSearchService = null)
     {
+        _contentSearchService = contentSearchService;
         _gpuUsageService = gpuUsageService;
         _taskService = taskService;
         _pluginService = pluginService;
@@ -829,6 +832,9 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
             }
             DeploymentStateChanged?.Invoke(deployedModIds);
 
+            // 库列表重建时内容可能已变化（导入/删除/更新），下次内容搜索按内容戳增量重检。
+            _contentSearchService?.Invalidate();
+
             // 应用筛选和排序
             await ApplyFiltersAsync();
 
@@ -873,7 +879,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     [RelayCommand]
     private async Task ExecuteSearchAsync()
     {
-        CloseTagSuggestions();
+        // 提示框只由搜索文本内容控制：自动防抖搜索/列表刷新不得关闭正在输入的 @ 补全。
         // 取消之前的搜索
         _searchCts?.Cancel();
         _searchCts = new CancellationTokenSource();
@@ -908,6 +914,27 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
                 }
                 return;
             }
+            // 内容搜索（# 前缀）：按内容索引命中，并按当前配置标注生效状态。
+            if (_contentSearchService != null && ModContentSearchService.IsContentQuery(searchText))
+            {
+                var content = await _contentSearchService.SearchAsync(searchText, _currentProfile?.Id,
+                    ensureIndex: true, cancellationToken);
+                if (content.Recognized)
+                {
+                    var contentIds = new HashSet<Guid>(content.Hits.Select(hit => hit.Mod.Id));
+                    var contentFiltered = _allMods.Where(m => contentIds.Contains(m.Id));
+                    contentFiltered = ApplyFilter(contentFiltered, filter, category);
+                    contentFiltered = ApplySort(contentFiltered, sortMode);
+                    if (generation != Volatile.Read(ref _filterGeneration)) return;
+                    ApplyContentMatchState(content.Hits);
+                    FilteredMods = new ObservableCollection<ModItemViewModel>(contentFiltered);
+                    FilteredModCount = FilteredMods.Count;
+                    IsAllSelected = FilteredMods.Count > 0 && FilteredMods.All(mod => mod.IsSelected);
+                    UpdateResultState();
+                    return;
+                }
+            }
+
             // 执行搜索
             var results = await _searchService.SearchAsync(searchText, searchOptions, cancellationToken);
             var resultIds = new HashSet<Guid>(results.Select(m => m.Id));
@@ -923,6 +950,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
 
             if (generation != Volatile.Read(ref _filterGeneration)) return;
 
+            ClearContentMatchState();
             FilteredMods = new ObservableCollection<ModItemViewModel>(filtered);
             FilteredModCount = FilteredMods.Count;
             IsAllSelected = FilteredMods.Count > 0 && FilteredMods.All(mod => mod.IsSelected);
@@ -1149,12 +1177,30 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         var category = SelectedCategory;
         var sortMode = CurrentSortMode;
         var searchOptions = SearchMatchOptions.FromSettings(_settingsService);
+
+        // 内容搜索（# 前缀）：排序/筛选/刷新重走同一查询口径，不自动触发索引重扫。
+        Dictionary<Guid, ModContentSearchHit>? contentHits = null;
+        if (_contentSearchService != null && ModContentSearchService.IsContentQuery(searchText))
+        {
+            var content = await _contentSearchService.SearchAsync(searchText, _currentProfile?.Id);
+            if (content.Recognized)
+            {
+                contentHits = new Dictionary<Guid, ModContentSearchHit>();
+                foreach (var hit in content.Hits) contentHits[hit.Mod.Id] = hit;
+            }
+        }
+        var isContentSearch = contentHits != null;
+
         var filtered = await Task.Run(() =>
         {
             var filtered = _allMods.AsEnumerable();
 
             // 应用搜索（如果有）
-            if (!string.IsNullOrWhiteSpace(searchText))
+            if (isContentSearch)
+            {
+                filtered = filtered.Where(m => contentHits!.ContainsKey(m.Id));
+            }
+            else if (!string.IsNullOrWhiteSpace(searchText))
             {
                 filtered = filtered.Where(m =>
                     SearchMatcher.MatchAny(searchText, searchOptions, m.Name, m.Description, m.Author)
@@ -1173,10 +1219,32 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
 
         if (generation != Volatile.Read(ref _filterGeneration)) return;
 
+        if (contentHits != null)
+        {
+            var byId = contentHits;
+            foreach (var mod in _allMods) mod.ApplyContentMatch(byId.GetValueOrDefault(mod.Id));
+        }
+        else
+        {
+            ClearContentMatchState();
+        }
+
         FilteredMods = new ObservableCollection<ModItemViewModel>(filtered);
         FilteredModCount = filtered.Count;
         IsAllSelected = FilteredMods.Count > 0 && FilteredMods.All(mod => mod.IsSelected);
         UpdateResultState();
+    }
+
+    private void ApplyContentMatchState(IReadOnlyList<ModContentSearchHit> hits)
+    {
+        var byId = new Dictionary<Guid, ModContentSearchHit>();
+        foreach (var hit in hits) byId[hit.Mod.Id] = hit;
+        foreach (var mod in _allMods) mod.ApplyContentMatch(byId.GetValueOrDefault(mod.Id));
+    }
+
+    private void ClearContentMatchState()
+    {
+        foreach (var mod in _allMods) mod.ApplyContentMatch(null);
     }
 
     /// <summary>

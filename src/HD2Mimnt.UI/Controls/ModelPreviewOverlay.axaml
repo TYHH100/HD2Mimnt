@@ -18,7 +18,7 @@
         </Grid>
         <Grid Grid.Row="1" ColumnDefinitions="330,*" ColumnSpacing="12">
           <TabControl HorizontalContentAlignment="Stretch">
-            <TabItem Header="{loc:Loc ModelPreview.Options}">
+            <TabItem Header="{loc:Loc UI.ModOptions}">
               <Grid RowDefinitions="Auto,*,Auto" RowSpacing="8">
                 <TextBlock Text="{loc:Loc ModelPreview.OptionsHelp}" Classes="caption-text" TextWrapping="Wrap"/>
                 <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">

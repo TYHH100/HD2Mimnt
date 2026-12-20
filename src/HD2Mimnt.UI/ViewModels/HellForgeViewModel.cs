@@ -999,12 +999,12 @@ public partial class HellForgeViewModel : ObservableObject, IDisposable
         var categories = new List<(string Key, string Resource)>
         {
             ("Overview", "HellForge.Category.Overview"),
-            ("Session", "HellForge.Category.Session"),
+            ("Session", "HellForge.Session"),
             ("Profiles", "HellForge.Category.Profiles"),
             ("Mods", "HellForge.Category.Mods")
         };
         if (_supportsPlanets) categories.Add(("Planets", "HellForge.Category.Planets"));
-        categories.Add(("Settings", "HellForge.Category.Settings"));
+        categories.Add(("Settings", "Settings.Title"));
         categories.Add(("Logs", "HellForge.Category.Logs"));
         foreach (var (categoryKey, resource) in categories)
             Categories.Add(new HellForgeCategoryItem(categoryKey, _localization[resource]));
@@ -1417,9 +1417,9 @@ public partial class HellForgeViewModel : ObservableObject, IDisposable
     {
         1 => "HellForge.Step.BuildMods",
         2 => "HellForge.Step.VerifyFiles",
-        3 => "HellForge.Step.NetworkBlock",
+        3 => "HellForge.NetworkBlock",
         4 => "HellForge.Step.Launching",
-        _ => "HellForge.Step.Running"
+        _ => "HellForge.SessionRunning"
     };
 
     private async Task OperateAsync(string workingKey, Func<CancellationToken, Task> action)

@@ -311,7 +311,7 @@ public partial class ModBinarySearchViewModel : ObservableObject, IDisposable
         {
             if (Stage != ModBinarySearchStage.CleanupFailed) SetStatus("ModBinarySearch.Cancelled");
         }
-        catch (Exception ex) { SetStatus("ModBinarySearch.Failed", ex.Message); }
+        catch (Exception ex) { SetStatus("SoundFix.Failed", ex.Message); }
         finally
         {
             _operationCancellation = null;
@@ -461,7 +461,7 @@ public sealed class ModBinarySearchHistoryItem(ModBinarySearchHistory history, U
 {
     public int Round => history.Round;
     public string Summary => localization.Format("ModBinarySearch.HistoryLine", history.Round,
-        localization[history.ProblemRemains ? "ModBinarySearch.OutcomeRemains" : "ModBinarySearch.OutcomeGone"],
+        localization[history.ProblemRemains ? "ModBinarySearch.ProblemRemains" : "ModBinarySearch.ProblemGone"],
         string.Join("、", history.DisabledNames), string.Join("、", history.RemainingSuspectNames));
     public void RefreshLanguage() => OnPropertyChanged(nameof(Summary));
 }

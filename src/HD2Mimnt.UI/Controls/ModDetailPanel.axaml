@@ -189,7 +189,7 @@
             <TextBlock Text="{loc:Loc UI.Category}" Classes="detail-label"/>
             <TextBlock Text="{loc:LocalizedBinding CategoryDisplay, TranslateParts=True}" Classes="detail-value" TextWrapping="Wrap" ToolTip.Tip="{loc:LocalizedBinding ResourceTypeDetails, TranslateParts=True}"/>
 
-            <TextBlock Text="{loc:Loc UI.Description}" Classes="detail-label"/>
+            <TextBlock Text="{loc:Loc Creator.Description}" Classes="detail-label"/>
             <TextBlock Text="{Binding Description}"
                        Classes="detail-value"
                        IsVisible="{Binding !IsEditingMetadata}"/>
@@ -200,7 +200,7 @@
                      MinHeight="72"
                      MaxHeight="160"
                      IsVisible="{Binding IsEditingMetadata}"
-                     PlaceholderText="{loc:Loc UI.Description}"
+                     PlaceholderText="{loc:Loc Creator.Description}"
                      Margin="0,0,0,12"/>
             <StackPanel IsVisible="{Binding IsHd2Ir}" Spacing="6" Margin="0,0,0,16">
               <TextBlock Text="{loc:Loc Hd2Ir.Components}" Classes="detail-label"/>

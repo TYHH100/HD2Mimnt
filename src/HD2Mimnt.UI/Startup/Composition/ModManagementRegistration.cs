@@ -78,6 +78,13 @@ internal static class ModManagementRegistration
         services.AddSingleton<ModGpuUsageService>();
         services.AddSingleton<IModCompatibilityAnalyzer, ModCompatibilityAnalyzer>();
         services.AddSingleton<ICompatibilityResultStore, CompatibilityResultRepository>();
+        services.AddSingleton<IModContentIndexRepository, ModContentIndexRepository>();
+        services.AddSingleton(sp => new ModContentSearchService(
+            sp.GetRequiredService<IModRepository>(),
+            sp.GetRequiredService<IModContentIndexRepository>(),
+            sp.GetRequiredService<IProfileRepository>(),
+            sp.GetService<SettingsService>(),
+            sp.GetService<ILogger<ModContentSearchService>>()));
         services.AddKeyedSingleton<System.Net.Http.HttpClient>("compatibility-names", (_, _) => new System.Net.Http.HttpClient
             { Timeout = TimeSpan.FromSeconds(15) });
         services.AddSingleton<ICompatibilityResourceNames>(sp => new CompatibilityResourceNameProvider(

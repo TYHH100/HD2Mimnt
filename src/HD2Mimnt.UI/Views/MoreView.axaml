@@ -21,7 +21,7 @@
           <Border Classes="card" Padding="16">
             <StackPanel Spacing="10">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                <TextBlock Grid.Column="0" Text="{loc:Loc UI.McpSupportStatus}" Classes="muted" />
+                <TextBlock Grid.Column="0" Text="{loc:Loc UI.Status}" Classes="muted" />
                 <TextBlock Grid.Column="1" Text="{loc:Loc UI.McpSupportAvailable}" IsVisible="{Binding McpSupportViewModel.IsAvailable}" />
                 <TextBlock Grid.Column="1" Text="{loc:Loc UI.McpSupportUnavailable}" IsVisible="{Binding !McpSupportViewModel.IsAvailable}" />
               </Grid>

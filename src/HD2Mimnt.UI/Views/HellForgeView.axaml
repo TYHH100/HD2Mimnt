@@ -85,7 +85,7 @@
             <TextBlock Text="{Binding SelectedCategoryLabel}" FontWeight="SemiBold" FontSize="16" VerticalAlignment="Center"
                        TextTrimming="CharacterEllipsis"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-              <Button x:Name="RefreshHellForgeButton" Content="{loc:Loc HellForge.Refresh}" Command="{Binding RefreshCommand}"/>
+              <Button x:Name="RefreshHellForgeButton" Content="{loc:Loc Settings.AiTranslation.Refresh}" Command="{Binding RefreshCommand}"/>
               <Button Content="{loc:Loc Common.Cancel}" Command="{Binding CancelCommand}" IsVisible="{Binding IsBusy}"/>
             </StackPanel>
           </Grid>
@@ -167,7 +167,7 @@
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="StartSessionButton" Content="{loc:Loc HellForge.StartSession}" Classes="accent"
                             Command="{Binding StartSessionCommand}"/>
-                    <Button x:Name="StopSessionButton" Content="{loc:Loc HellForge.StopSession}"
+                    <Button x:Name="StopSessionButton" Content="{loc:Loc AudioPreview.Stop}"
                             Command="{Binding StopSessionCommand}"/>
                   </StackPanel>
                 </Grid>
@@ -302,7 +302,7 @@
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                       <SelectableTextBlock x:Name="HellForgeModlistCode" Text="{Binding ModlistText}" Classes="caption-text"
                                            TextWrapping="Wrap" VerticalAlignment="Center"/>
-                      <Button Grid.Column="1" x:Name="CopyModlistCodeButton" Content="{loc:Loc HellForge.Mods.Copy}"
+                      <Button Grid.Column="1" x:Name="CopyModlistCodeButton" Content="{loc:Loc UI.Copy}"
                               IsEnabled="{Binding HasModlistCode}" Click="OnCopyModlistCodeClick"/>
                     </Grid>
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -367,11 +367,11 @@
                               <ToggleSwitch IsChecked="{Binding Enabled, Mode=TwoWay}" OnContent="" OffContent=""
                                             IsEnabled="{Binding CanToggle}" VerticalAlignment="Center"
                                             ToolTip.Tip="{loc:Loc HellForge.Mods.SwitchHint}"/>
-                              <Button Content="{loc:Loc HellForge.Mods.MoveUp}" IsEnabled="{Binding CanMoveUp}"
+                              <Button Content="{loc:Loc TutorialMaker.MoveUp}" IsEnabled="{Binding CanMoveUp}"
                                       ToolTip.Tip="{loc:Loc HellForge.Mods.OrderHint}"
                                       Command="{Binding $parent[ItemsControl].((vm:HellForgeViewModel)DataContext).MoveModUpCommand}"
                                       CommandParameter="{Binding}"/>
-                              <Button Content="{loc:Loc HellForge.Mods.MoveDown}" IsEnabled="{Binding CanMoveDown}"
+                              <Button Content="{loc:Loc TutorialMaker.MoveDown}" IsEnabled="{Binding CanMoveDown}"
                                       ToolTip.Tip="{loc:Loc HellForge.Mods.OrderHint}"
                                       Command="{Binding $parent[ItemsControl].((vm:HellForgeViewModel)DataContext).MoveModDownCommand}"
                                       CommandParameter="{Binding}"/>
@@ -413,9 +413,9 @@
             <Border Classes="card" Padding="16" IsVisible="{Binding IsPlanetsCategoryVisible}">
               <StackPanel Spacing="12">
                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                  <TextBlock Text="{loc:Loc HellForge.Planets.Title}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  <TextBlock Text="{loc:Loc HellForge.Category.Planets}" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="RefreshPlanetsButton" Content="{loc:Loc HellForge.Planets.Refresh}"
+                    <Button x:Name="RefreshPlanetsButton" Content="{loc:Loc Settings.AiTranslation.Refresh}"
                             Command="{Binding RefreshPlanetsCommand}"/>
                     <Button x:Name="ResetAllPlanetsButton" Content="{loc:Loc HellForge.Planets.ResetAll}"
                             Command="{Binding ResetAllPlanetsCommand}"/>
@@ -432,7 +432,7 @@
                       <TextBlock Text="{loc:Loc HellForge.Planets.Open}" FontWeight="SemiBold"/>
                       <TextBox x:Name="PlanetQueryInput" Text="{Binding PlanetQuery, UpdateSourceTrigger=PropertyChanged}"
                                PlaceholderText="{loc:Loc HellForge.Planets.QueryPlaceholder}"/>
-                      <Button x:Name="OpenPlanetButton" Content="{loc:Loc HellForge.Planets.OpenButton}"
+                      <Button x:Name="OpenPlanetButton" Content="{loc:Loc Browse.OpenLink}"
                               Command="{Binding OpenPlanetCommand}" HorizontalAlignment="Stretch"/>
                       <TextBlock Text="{loc:Loc HellForge.Planets.None}" Classes="muted" TextWrapping="Wrap"
                                  IsVisible="{Binding !HasPlanets}"/>
@@ -472,7 +472,7 @@
                         <ToggleSwitch Grid.Column="1" x:Name="PlanetWarSubfactionsToggle"
                                       IsChecked="{Binding UseWarSubfactions, Mode=TwoWay}"
                                       IsEnabled="{Binding CanEditSubfactions}"
-                                      OnContent="{loc:Loc HellForge.Planets.SubfactionsWar}" OffContent="{loc:Loc HellForge.Planets.SubfactionsPick}"/>
+                                      OnContent="{loc:Loc HellForge.Planets.Faction.War}" OffContent="{loc:Loc HellForge.Planets.SubfactionsPick}"/>
                       </Grid>
                       <TextBlock Text="{loc:Loc HellForge.Planets.ChooseFaction}" Classes="muted" TextWrapping="Wrap"
                                  IsVisible="{Binding ShowChooseFactionHint}"/>
@@ -625,7 +625,7 @@
                     </Grid>
                   </StackPanel>
                 </Expander>
-                <Button x:Name="SaveHellForgeSettingsButton" Content="{loc:Loc HellForge.Settings.Save}" Classes="accent"
+                <Button x:Name="SaveHellForgeSettingsButton" Content="{loc:Loc UI.SaveSettings}" Classes="accent"
                         Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Right"/>
               </StackPanel>
             </Border>
@@ -673,7 +673,7 @@
               CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="24" Margin="24"
               MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="14">
-          <TextBlock Text="{loc:Loc HellForge.CreateTitle}" Classes="section-title"/>
+          <TextBlock Text="{loc:Loc HellForge.Create}" Classes="section-title"/>
           <StackPanel Spacing="6">
             <TextBlock Text="{loc:Loc HellForge.NameLabel}"/>
             <TextBox x:Name="NewProfileNameInput" Text="{Binding NewProfileName, UpdateSourceTrigger=PropertyChanged}"

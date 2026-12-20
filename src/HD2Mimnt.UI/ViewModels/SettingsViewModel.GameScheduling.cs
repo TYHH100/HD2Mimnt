@@ -39,7 +39,7 @@ public partial class SettingsViewModel
     }
 
     public string CpuSchedulingCpuName =>
-        _cpuSchedulingTopology?.CpuName is { Length: > 0 } name ? name : Localize("CpuScheduling.Unknown");
+        _cpuSchedulingTopology?.CpuName is { Length: > 0 } name ? name : Localize("Shell.Unknown");
 
     public string CpuSchedulingPCoreText => _cpuSchedulingTopology is { } topology
         ? $"{topology.PerformanceCoreCount} / {topology.PerformanceLogicalProcessorCount}"

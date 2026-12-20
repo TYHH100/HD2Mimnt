@@ -204,7 +204,7 @@ public partial class ModCreationViewModel : ObservableObject
 
     public void ShowError(Exception error)
     {
-        _statusKey = "Creator.Failed"; _statusArguments = [error.Message];
+        _statusKey = "SoundFix.Failed"; _statusArguments = [error.Message];
         _errorKey = error.Message.StartsWith("Creator.", StringComparison.Ordinal)
             || error.Message.StartsWith("ArchivePasswords.", StringComparison.Ordinal) ? error.Message : null;
         OnPropertyChanged(nameof(StatusMessage));

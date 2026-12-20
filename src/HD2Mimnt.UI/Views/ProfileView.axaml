@@ -527,7 +527,7 @@
                      IsVisible="{Binding HasMoveToPositionError}"/>
           <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
             <Button Content="{loc:Loc Common.Cancel}" Command="{Binding CancelMoveToPositionCommand}" Classes="secondary"/>
-            <Button Content="{loc:Loc UI.Move}" Command="{Binding ConfirmMoveToPositionCommand}" Classes="accent"/>
+            <Button Content="{loc:Loc TutorialMaker.Action.Move}" Command="{Binding ConfirmMoveToPositionCommand}" Classes="accent"/>
           </StackPanel>
         </StackPanel>
       </Border>

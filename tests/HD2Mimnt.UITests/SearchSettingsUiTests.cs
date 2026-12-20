@@ -48,7 +48,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.False(vm.SearchPinyin);
             Assert.False(fuzzy.IsChecked);
             Assert.False(pinyin.IsChecked);
-            Assert.Equal(language["Settings.Search.Title"], expander.Header);
+            Assert.Equal(language["Browse.Search"], expander.Header);
 
             fuzzy.BringIntoView();
             ClickVersionControl(window, fuzzy);
@@ -68,7 +68,7 @@ public sealed partial class FluentAvaloniaUiTests
                 await language.SetLanguageAsync(code);
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
-                Assert.Equal(language["Settings.Search.Title"], expander.Header);
+                Assert.Equal(language["Browse.Search"], expander.Header);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),
                     text => text.Text == language["Settings.Search.Fuzzy"]);
                 Assert.Contains(view.GetVisualDescendants().OfType<TextBlock>(),

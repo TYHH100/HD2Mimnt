@@ -64,7 +64,8 @@ internal static class UiViewModelRegistration
             sp.GetRequiredService<PlatformDownloadTaskRunner>(), sp.GetRequiredService<ModelPreviewViewModel>(), sp.GetRequiredService<AudioPreviewViewModel>(),
             sp.GetRequiredService<LuaExtractionService>(), sp.GetRequiredService<IPluginService>(),
             sp.GetRequiredService<TaskService>(), sp.GetRequiredService<ModGpuUsageService>(),
-            sp.GetRequiredService<HellForgeModSyncService>(), sp.GetRequiredService<TextureDownscaleViewModel>()));
+            sp.GetRequiredService<HellForgeModSyncService>(), sp.GetRequiredService<TextureDownscaleViewModel>(),
+            sp.GetRequiredService<ModContentSearchService>()));
 
         services.AddTransient(sp => new ProfileViewModel(
             sp.GetRequiredService<ProfileService>(),

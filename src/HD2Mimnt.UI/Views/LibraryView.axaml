@@ -106,7 +106,7 @@
                 <Grid ColumnDefinitions="*,Auto">
                     <Grid>
                         <controls:UtilityIcon Kind="Search" ZIndex="1" Width="16" Height="16" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False" Foreground="{DynamicResource TextControlForeground}"/>
-                        <TextBox x:Name="SearchBox" PlaceholderText="{loc:Loc UI.SearchNameAuthorOrDescriptionSupportsTagFilters}" Text="{Binding SearchText}" Padding="34,6,12,6" VerticalAlignment="Center" KeyDown="OnSearchBoxKeyDown" KeyUp="OnSearchBoxKeyUp" TextChanged="OnSearchBoxTextChanged"/>
+                        <TextBox x:Name="SearchBox" PlaceholderText="{loc:Loc UI.SearchNameAuthorOrDescriptionSupportsTagFilters}" ToolTip.Tip="{loc:Loc Library.Search.ContentTip}" Text="{Binding SearchText}" Padding="34,6,12,6" VerticalAlignment="Center" KeyDown="OnSearchBoxKeyDown" KeyUp="OnSearchBoxKeyUp" TextChanged="OnSearchBoxTextChanged"/>
                         <Popup x:Name="SearchTagPopup" IsOpen="{Binding IsTagSuggestionOpen, Mode=TwoWay}"
                                PlacementTarget="{Binding #SearchBox}" Placement="BottomEdgeAlignedLeft" VerticalOffset="4"
                                IsLightDismissEnabled="True">
@@ -209,6 +209,9 @@
                                         <Border Classes="chip" IsVisible="{Binding IsIas2}"><TextBlock Text="IAS 2.0" FontSize="12" Classes="accent-text"/></Border>
                                         <Border Classes="chip" IsVisible="{Binding HasHellForgeMark}" ToolTip.Tip="{Binding HellForgeMarkTip}">
                                             <TextBlock Text="{Binding HellForgeMarkText}" FontSize="12" Classes="accent-text"/>
+                                        </Border>
+                                        <Border Classes="chip" IsVisible="{Binding HasContentMatch}" ToolTip.Tip="{Binding ContentMatchTip}">
+                                            <TextBlock Text="{Binding ContentMatchSummary}" FontSize="12" Classes="accent-text"/>
                                         </Border>
                                         <Button Classes="chip" Command="{Binding OpenSourcePageCommand}"
                                                 IsVisible="{Binding HasPlatformLink}" ToolTip.Tip="{loc:LocalizedBinding PlatformLink}">
