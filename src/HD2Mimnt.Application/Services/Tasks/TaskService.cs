@@ -1,5 +1,6 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 
@@ -17,6 +18,7 @@ public class TaskService
 
     private readonly ITaskRepository _taskRepository;
     private readonly IWorkerHostManager? _workerHostManager;
+    private readonly ILogger<TaskService>? _logger;
     private readonly ConcurrentDictionary<Guid, Task> _executions = new();
     private readonly ConcurrentDictionary<Guid, CancellationTokenSource> _runningTasks;
     private readonly ConcurrentDictionary<string, IWorker> _workers;
@@ -35,10 +37,12 @@ public class TaskService
     public TaskService(
         ITaskRepository taskRepository,
         IServiceProvider serviceProvider,
-        IWorkerHostManager? workerHostManager = null)
+        IWorkerHostManager? workerHostManager = null,
+        ILogger<TaskService>? logger = null)
     {
         _taskRepository = taskRepository;
         _workerHostManager = workerHostManager;
+        _logger = logger;
         _runningTasks = new ConcurrentDictionary<Guid, CancellationTokenSource>();
         _workers = new ConcurrentDictionary<string, IWorker>();
         _taskStateGates = new ConcurrentDictionary<Guid, SemaphoreSlim>();
@@ -242,7 +246,8 @@ public class TaskService
                     // UI 浮层等调用方观察者只做展示，异常不能影响任务执行与落库
                     if (_taskProgressObservers.TryGetValue(taskId, out var observer))
                     {
-                        try { observer.Report(p); } catch { }
+                        try { observer.Report(p); }
+                        catch (Exception ex) { _logger?.LogDebug(ex, "任务进度观察者处理失败: TaskId={TaskId}", taskId); }
                     }
                     progressInbox.Enqueue(p);
                     if (Interlocked.CompareExchange(ref progressWriteScheduled, 1, 0) == 0)
@@ -278,9 +283,11 @@ public class TaskService
                             await Task.Delay(slowWrite ? ProgressWriteIntervalUnderPressure : ProgressWriteInterval);
                         }
                     }
-                    catch
+                    catch (Exception ex)
                     {
                         // 进度落库失败不影响任务执行；终态仍由 finally 统一写入
+                        _logger?.LogWarning(ex, "任务进度落库失败: TaskId={TaskId}，Type={Type}，Name={Name}",
+                            taskId, task.Type, task.Name);
                     }
                     finally
                     {
@@ -318,6 +325,7 @@ public class TaskService
             catch (OperationCanceledException)
             {
                 // 任务被取消；已强制终止时保留终止终态，执行体不得覆盖
+                _logger?.LogInformation("任务已取消: TaskId={TaskId}，Type={Type}，Name={Name}", taskId, task.Type, task.Name);
                 if (!_forceTerminatedTasks.ContainsKey(taskId))
                 {
                     task.Status = Core.Entities.TaskStatus.Cancelled;
@@ -329,6 +337,8 @@ public class TaskService
             catch (Exception ex)
             {
                 // 任务失败；已强制终止时保留终止终态
+                _logger?.LogError(ex, "任务执行失败: TaskId={TaskId}，Type={Type}，Name={Name}",
+                    taskId, task.Type, task.Name);
                 if (!_forceTerminatedTasks.ContainsKey(taskId))
                 {
                     task.Status = Core.Entities.TaskStatus.Failed;

@@ -126,6 +126,8 @@ public sealed class SameGuidImportUpdateTests : IDisposable
         var second = await mods.ImportModWithResultAsync(CreateArchive("2", requiresLoader: true));
 
         Assert.True(second.Updated);
+        Assert.False(second.DeploymentIsWarning);
+        Assert.Contains("已自动增量部署：新增 0、更新 1、移动 0、删除 0 个文件。", second.DeploymentMessage);
         Assert.Equal("content-2", await File.ReadAllTextAsync(Path.Combine(gameRoot, "data", Patch)));
         Assert.Contains(await deployments.GetByModIdAsync(first.Id), record => record.ModVersion == "1.1.0");
     }

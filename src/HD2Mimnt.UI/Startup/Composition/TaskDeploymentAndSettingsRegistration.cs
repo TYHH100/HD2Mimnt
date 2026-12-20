@@ -41,7 +41,8 @@ internal static class TaskDeploymentAndSettingsRegistration
             var taskService = new TaskService(
                 sp.GetRequiredService<ITaskRepository>(),
                 sp,
-                sp.GetRequiredService<IWorkerHostManager>());
+                sp.GetRequiredService<IWorkerHostManager>(),
+                sp.GetService<ILogger<TaskService>>());
             // 重 IO 任务在 HD2Mimnt.Worker 独立进程执行，崩溃/卡死不影响主 UI。
             // 注册放在 DI 工厂里，UI 测试只构建服务容器也能拿到完整任务图。
             taskService.RegisterProcessWorker("Validation");

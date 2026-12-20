@@ -19,7 +19,7 @@ public class DeploymentService
     private readonly Dictionary<DeploymentMethod, IDeploymentMethod> _deploymentMethods;
     private readonly SettingsService? _settingsService;
     private readonly IDeploymentStateMigration? _stateMigration;
-    private readonly DeploymentPlanBuilder _planBuilder = new();
+    private readonly DeploymentPlanBuilder _planBuilder;
     private readonly DeploymentReconciler _reconciler;
     private readonly SemaphoreSlim _applyGate = new(1, 1);
     public event EventHandler? DeploymentsChanged;
@@ -49,7 +49,8 @@ public class DeploymentService
                 _deploymentMethods[deploymentMethod] = method;
             }
         }
-        _reconciler = new DeploymentReconciler(deploymentRepository, deploymentMethods);
+        _planBuilder = new DeploymentPlanBuilder(logger);
+        _reconciler = new DeploymentReconciler(deploymentRepository, deploymentMethods, logger);
     }
 
     /// <summary>
@@ -245,6 +246,7 @@ public class DeploymentService
                 var latest = await GetLatestDeploymentSessionIdAsync(cancellationToken);
                 if (latest == null)
                 {
+                    _logger?.LogInformation("清理部署跳过：没有找到当前安装的部署记录，GamePath={GamePath}", gamePath);
                     progress?.Report("没有找到当前安装的部署记录");
                     return (0, 0);
                 }
@@ -252,6 +254,8 @@ public class DeploymentService
                     .Where(record => string.IsNullOrWhiteSpace(record.GamePath)).ToList();
                 if (legacy.Count == 0)
                 {
+                    _logger?.LogInformation("清理部署跳过：当前安装没有可清理的部署记录，GamePath={GamePath}，LatestSessionId={SessionId}",
+                        gamePath, latest.Value);
                     progress?.Report("没有找到当前安装的部署记录");
                     return (0, 0);
                 }
@@ -264,6 +268,7 @@ public class DeploymentService
             legacySessionId = await GetLatestDeploymentSessionIdAsync(cancellationToken);
             if (legacySessionId == null)
             {
+                _logger?.LogInformation("清理部署跳过：没有游戏目录且没有历史部署会话");
                 progress?.Report("没有找到之前的部署记录");
                 return (0, 0);
             }
@@ -304,15 +309,22 @@ public class DeploymentService
 
         var preservedSummary = preserved > 0 ? $"，保留未变更 {preserved} 个" : string.Empty;
         var unmanagedSummary = string.Empty;
+        var unmanagedDeleted = 0;
+        var unmanagedFailed = 0;
         if (gamePath != null)
         {
             var unmanaged = await DeleteUnmanagedPatchFilesAsync(gamePath,
                 message => progress?.Report(message), cancellationToken);
+            unmanagedDeleted = unmanaged.Deleted;
+            unmanagedFailed = unmanaged.Failed;
             if (unmanaged.Deleted > 0 || unmanaged.Failed > 0)
                 unmanagedSummary = $"，删除 {unmanaged.Deleted} 个未托管补丁"
                     + (unmanaged.Failed > 0 ? $"（{unmanaged.Failed} 个未能删除）" : string.Empty);
         }
         var location = legacySessionId.HasValue ? $"会话 {legacySessionId}" : $"安装 {gamePath}";
+        _logger?.LogInformation(
+            "清理部署完成: Location={Location}，删除文件={FilesDeleted}，保留未变更={Preserved}，删除记录={RecordsDeleted}，删除未托管补丁={UnmanagedDeleted}，未托管失败={UnmanagedFailed}",
+            location, filesDeleted, preserved, recordsDeleted, unmanagedDeleted, unmanagedFailed);
         progress?.Report($"Pre-Deployment Cleanup 完成: {location}，删除 {filesDeleted} 个文件{preservedSummary}, {recordsDeleted} 个记录{unmanagedSummary}");
         return (filesDeleted, recordsDeleted);
     }
@@ -429,6 +441,14 @@ public class DeploymentService
             await _deploymentRepository.DeleteAsync(deploymentId, cancellationToken);
         }
 
+        _logger?.LogInformation(
+            "清理部署记录文件完成: DeploymentId={DeploymentId}，ModId={ModId}，GamePath={GamePath}，删除文件={FilesDeleted}/{TotalFiles}，保留={Preserved}，记录已删除={RecordDeleted}",
+            deploymentId, deployment.ModId, deployment.GamePath, filesDeleted, fileList.Count, filesPreserved,
+            allFilesCleaned && deleteRecord);
+        if (!allFilesCleaned)
+            _logger?.LogWarning(
+                "部署记录仍有文件未能清理，已保留记录供重试: DeploymentId={DeploymentId}，ModId={ModId}，GamePath={GamePath}",
+                deploymentId, deployment.ModId, deployment.GamePath);
         progress?.Report($"已清理 {filesDeleted}/{fileList.Count} 个文件");
         return (filesDeleted, allFilesCleaned, filesPreserved);
     }
@@ -494,6 +514,9 @@ public class DeploymentService
             .SelectMany(record => record.Files).ToList();
         var renames = BuildCompactionRenames(remaining);
         cancellationToken.ThrowIfCancellationRequested();
+        if (renames.Count > 0)
+            _logger?.LogInformation("删除模组后压缩补丁编号: GamePath={GamePath}，待移动文件={RenameCount}",
+                gamePath, renames.Count);
         var moved = new List<(string Original, string Target)>();
         try
         {
@@ -506,17 +529,30 @@ public class DeploymentService
                     throw new InvalidDataException($"编号压缩目标越出游戏目录，已中止：{rename.TargetPath}");
                 // 目标已被外部删除时跳过物理移动但仍同步记录编号，缺失内容由下次部署对账按内容不匹配重写。
                 if (!DeploymentTargetExists(rename.File.TargetPath))
+                {
+                    _logger?.LogDebug("编号压缩跳过缺失目标（仍同步记录编号）: {Original} -> {Target}",
+                        rename.File.TargetPath, rename.TargetPath);
                     continue;
+                }
                 MoveCompactedFile(rename.File.TargetPath, rename.TargetPath);
                 moved.Add((rename.File.TargetPath, rename.TargetPath));
+                _logger?.LogDebug("编号压缩移动: {Original} -> {Target}", rename.File.TargetPath, rename.TargetPath);
             }
             await _deploymentRepository.CommitModDeploymentRemovalAsync(removedIds,
                 renames.Select(item => (item.File.Id, item.TargetPath)).ToList(), CancellationToken.None);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger?.LogWarning(ex, "编号压缩提交失败，回滚已移动文件: GamePath={GamePath}，已移动={Moved}",
+                gamePath, moved.Count);
             foreach (var move in moved.AsEnumerable().Reverse())
-                File.Move(move.Target, move.Original);
+            {
+                try { File.Move(move.Target, move.Original); }
+                catch (Exception rollback)
+                {
+                    _logger?.LogError(rollback, "编号压缩回滚移动失败: {Target} -> {Original}", move.Target, move.Original);
+                }
+            }
             throw;
         }
     }
@@ -607,6 +643,9 @@ public class DeploymentService
 
         var renames = BuildCompactionRenames(remaining);
         cancellationToken.ThrowIfCancellationRequested();
+        if (renames.Count > 0)
+            _logger?.LogInformation("删除模组后压缩历史会话补丁编号: SessionCount={SessionCount}，待移动文件={RenameCount}",
+                removed.Select(record => record.SessionId).Distinct().Count(), renames.Count);
         var moved = new List<(string Original, string Target)>();
         try
         {
@@ -614,17 +653,29 @@ public class DeploymentService
             {
                 // 目标已被外部删除时跳过物理移动但仍同步记录编号，缺失内容由下次部署对账按内容不匹配重写。
                 if (!DeploymentTargetExists(rename.File.TargetPath))
+                {
+                    _logger?.LogDebug("编号压缩跳过缺失目标（仍同步记录编号）: {Original} -> {Target}",
+                        rename.File.TargetPath, rename.TargetPath);
                     continue;
+                }
                 MoveCompactedFile(rename.File.TargetPath, rename.TargetPath);
                 moved.Add((rename.File.TargetPath, rename.TargetPath));
+                _logger?.LogDebug("编号压缩移动: {Original} -> {Target}", rename.File.TargetPath, rename.TargetPath);
             }
             await _deploymentRepository.CommitModDeploymentRemovalAsync(removedIds,
                 renames.Select(item => (item.File.Id, item.TargetPath)).ToList(), CancellationToken.None);
         }
-        catch
+        catch (Exception ex)
         {
+            _logger?.LogWarning(ex, "历史会话补丁编号压缩提交失败，回滚已移动文件: 已移动={Moved}", moved.Count);
             foreach (var move in moved.AsEnumerable().Reverse())
-                File.Move(move.Target, move.Original);
+            {
+                try { File.Move(move.Target, move.Original); }
+                catch (Exception rollback)
+                {
+                    _logger?.LogError(rollback, "历史会话编号压缩回滚移动失败: {Target} -> {Original}", move.Target, move.Original);
+                }
+            }
             throw;
         }
     }
@@ -640,6 +691,8 @@ public class DeploymentService
         IProgress<DeploymentProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        _logger?.LogInformation("开始部署配置: ProfileId={ProfileId}，Method={Method}，Order={Order}，GameDirectory={GameDirectory}",
+            profileId, method, order, gameDirectory);
         await _applyGate.WaitAsync(cancellationToken);
         try
         {
@@ -666,11 +719,14 @@ public class DeploymentService
         }
         catch (OperationCanceledException)
         {
+            _logger?.LogWarning("部署配置已取消: ProfileId={ProfileId}，Method={Method}，Order={Order}，GameDirectory={GameDirectory}",
+                profileId, method, order, gameDirectory);
             return CancelledResult(profileId, method, order);
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "部署配置失败");
+            _logger?.LogError(ex, "部署配置失败: ProfileId={ProfileId}，Method={Method}，Order={Order}，GameDirectory={GameDirectory}",
+                profileId, method, order, gameDirectory);
             return FailedResult(profileId, method, order, ex.Message);
         }
         finally
@@ -687,26 +743,55 @@ public class DeploymentService
     public async Task<DeploymentResult?> ReconcileAfterModUpdateAsync(Guid modId, string? gamePath = null,
         IProgress<DeploymentProgress>? progress = null, CancellationToken cancellationToken = default)
     {
+        _logger?.LogInformation("开始自动增量部署: ModId={ModId}，指定游戏目录={GamePath}", modId, gamePath ?? "<使用当前游戏来源>");
         await _applyGate.WaitAsync(cancellationToken);
         try
         {
             var effective = gamePath == null
                 ? EffectiveGamePath()
                 : DeploymentPlanBuilder.NormalizeGamePath(gamePath);
-            if (string.IsNullOrWhiteSpace(effective) || !Directory.Exists(effective)) return null;
+            if (string.IsNullOrWhiteSpace(effective) || !Directory.Exists(effective))
+            {
+                _logger?.LogInformation(
+                    "跳过自动增量部署：没有有效的游戏目录，ModId={ModId}，EffectiveGamePath={EffectiveGamePath}",
+                    modId, effective ?? "<空>");
+                return null;
+            }
             await EnsureMigratedAsync(effective, cancellationToken);
 
             var current = await _deploymentRepository.GetCurrentDeploymentsAsync(effective, cancellationToken);
             var record = current.FirstOrDefault(item => item.ModId == modId);
-            if (record == null) return null;
+            if (record == null)
+            {
+                _logger?.LogInformation(
+                    "跳过自动增量部署：当前安装没有该模组的部署记录，ModId={ModId}，GamePath={GamePath}，当前部署模组数={CurrentModCount}",
+                    modId, effective, current.Count);
+                return null;
+            }
             var profile = await _profileRepository.GetByIdAsync(record.ProfileId, cancellationToken);
-            if (profile == null) return null;
+            if (profile == null)
+            {
+                _logger?.LogInformation(
+                    "跳过自动增量部署：部署记录所属配置不存在，ModId={ModId}，ProfileId={ProfileId}",
+                    modId, record.ProfileId);
+                return null;
+            }
             var profileMod = profile.Mods.FirstOrDefault(item => item.ModId == modId);
-            if (profileMod is not { Enabled: true }) return null;
+            if (profileMod is not { Enabled: true })
+            {
+                _logger?.LogInformation(
+                    "跳过自动增量部署：模组在已部署配置中未启用或已移除，ModId={ModId}，Profile={ProfileName} ({ProfileId})，配置条目存在={HasProfileMod}，Enabled={Enabled}",
+                    modId, profile.Name, profile.Id, profileMod != null, profileMod?.Enabled ?? false);
+                return null;
+            }
 
             var modsById = (await _modRepository.GetByIdsAsync(current.Select(item => item.ModId).Distinct(),
                 cancellationToken)).ToDictionary(mod => mod.Id);
-            if (!modsById.ContainsKey(modId)) return null;
+            if (!modsById.ContainsKey(modId))
+            {
+                _logger?.LogInformation("跳过自动增量部署：模组记录已不在模组库，ModId={ModId}", modId);
+                return null;
+            }
 
             var fallbackMethod = DeploymentPlanBuilder.ParseMethod(record.DeploymentMethod) ?? DeploymentMethod.Copy;
             var fallbackOrder = DeploymentPlanBuilder.ParseOrder(record.DeploymentOrder)
@@ -721,6 +806,7 @@ public class DeploymentService
         }
         catch (OperationCanceledException)
         {
+            _logger?.LogWarning("自动增量部署已取消: ModId={ModId}，GamePath={GamePath}", modId, gamePath ?? "<当前游戏来源>");
             return new DeploymentResult
             {
                 SessionId = Guid.NewGuid(), Status = DeploymentStatus.Cancelled,
@@ -730,7 +816,8 @@ public class DeploymentService
         }
         catch (Exception ex)
         {
-            _logger?.LogWarning(ex, "模组更新后的自动增量部署失败: {ModId}", modId);
+            _logger?.LogWarning(ex, "模组更新后的自动增量部署失败: ModId={ModId}，GamePath={GamePath}",
+                modId, gamePath ?? "<当前游戏来源>");
             return new DeploymentResult
             {
                 SessionId = Guid.NewGuid(), Status = DeploymentStatus.Failed,
@@ -754,6 +841,11 @@ public class DeploymentService
             Order = plan.Order, StartTime = DateTime.UtcNow, TotalMods = plan.TotalMods,
             SkippedMods = plan.SkippedModNames.Count
         };
+        var mode = targeted ? "自动增量部署" : "配置部署";
+        _logger?.LogInformation(
+            "开始{Mode}: SessionId={SessionId}，Profile={ProfileName} ({ProfileId})，Method={Method}，Order={Order}，Mods={ModCount}/{TotalMods}，Files={FileCount}，Skipped={SkippedCount}，GamePath={GamePath}",
+            mode, plan.SessionId, profile.Name, profile.Id, plan.Method, plan.Order, plan.Mods.Count, plan.TotalMods,
+            plan.Files.Count, plan.SkippedModNames.Count, plan.GamePath);
         try
         {
             await CheckPlanCompatibilityAsync(plan, cancellationToken);
@@ -795,6 +887,11 @@ public class DeploymentService
                     result.Message += $"；已删除 {unmanaged.Deleted} 个未托管的补丁文件";
                 if (unmanaged.Failed > 0)
                     result.Message += $"；{unmanaged.Failed} 个未托管补丁文件未能删除";
+                _logger?.LogInformation(
+                    "{Mode}完成: SessionId={SessionId}，Status={Status}，AlreadyCurrent={AlreadyCurrent}，新增={Added}，更新={Updated}，移动={Moved}，删除={Removed}，未变={Unchanged}，未托管删除={UnmanagedDeleted}/{UnmanagedFailed}，Message={Message}",
+                    mode, outcome.SessionId, result.Status, outcome.AlreadyCurrent, outcome.AddedFiles,
+                    outcome.UpdatedFiles, outcome.MovedFiles, outcome.RemovedFiles, outcome.UnchangedFiles,
+                    unmanaged.Deleted, unmanaged.Failed, result.Message);
                 progress?.Report(new DeploymentProgress
                 {
                     Stage = "Completed", Message = result.Message, TotalMods = result.TotalMods,
@@ -804,20 +901,29 @@ public class DeploymentService
             else if (outcome.Status == DeploymentStatus.Cancelled)
             {
                 result.ErrorMessage = outcome.ErrorMessage ?? "部署已取消";
+                _logger?.LogWarning(
+                    "{Mode}已取消: SessionId={SessionId}，Message={ErrorMessage}",
+                    mode, outcome.SessionId, result.ErrorMessage);
             }
             else
             {
                 result.ErrorMessage = outcome.ErrorMessage ?? "部署失败";
+                _logger?.LogWarning(
+                    "{Mode}失败: SessionId={SessionId}，ErrorMessage={ErrorMessage}",
+                    mode, outcome.SessionId, result.ErrorMessage);
             }
         }
         catch (OperationCanceledException)
         {
             result.Status = DeploymentStatus.Cancelled;
             result.ErrorMessage = "部署已取消，已写入的文件可通过清理部署移除";
+            _logger?.LogWarning("{Mode}已取消: SessionId={SessionId}，ProfileId={ProfileId}",
+                mode, result.SessionId, profile.Id);
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "部署对账失败");
+            _logger?.LogError(ex, "{Mode}对账失败: SessionId={SessionId}，ProfileId={ProfileId}，GamePath={GamePath}",
+                mode, result.SessionId, profile.Id, plan.GamePath);
             result.Status = DeploymentStatus.Failed;
             result.ErrorMessage = ex.Message;
         }
@@ -922,6 +1028,7 @@ public class DeploymentService
             {
                 File.Delete(file);
                 deleted++;
+                _logger?.LogDebug("已删除未托管补丁文件: {Path}", file);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -935,8 +1042,12 @@ public class DeploymentService
         }
 
         if (deleted > 0 || failed > 0)
+        {
+            _logger?.LogInformation("未托管补丁清理完成: GamePath={GamePath}，删除={Deleted}，失败={Failed}",
+                gamePath, deleted, failed);
             report?.Invoke($"已删除 {deleted} 个未托管的补丁文件"
                 + (failed > 0 ? $"，{failed} 个未能删除" : string.Empty));
+        }
         return (deleted, failed);
     }
 

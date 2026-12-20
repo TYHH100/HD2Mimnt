@@ -222,16 +222,24 @@ public class NotificationService
 
     private void WriteLog(Notification notification)
     {
-        if (_logger == null || notification.Level is not (NotificationLevel.Warning or NotificationLevel.Error))
-            return;
+        if (_logger == null) return;
 
         var title = string.IsNullOrWhiteSpace(notification.Title) ? string.Empty : $"{notification.Title}：";
         try
         {
-            if (notification.Level == NotificationLevel.Error)
-                _logger.LogError("{Title}{Message}", title, notification.Message);
-            else
-                _logger.LogWarning("{Title}{Message}", title, notification.Message);
+            // 通知面板只在内存里，重启即丢失；所有级别的通知都落日志，便于事后核对哪些消息实际发出。
+            switch (notification.Level)
+            {
+                case NotificationLevel.Error:
+                    _logger.LogError("{Title}{Message}", title, notification.Message);
+                    break;
+                case NotificationLevel.Warning:
+                    _logger.LogWarning("{Title}{Message}", title, notification.Message);
+                    break;
+                default:
+                    _logger.LogInformation("{Title}{Message}", title, notification.Message);
+                    break;
+            }
         }
         catch
         {
@@ -241,30 +249,36 @@ public class NotificationService
 
     private void AddNotificationInternal(Notification notification)
     {
-        // 检查是否为重复消息
-        var messageKey = $"{notification.Level}:{notification.Message}";
+        // 只对 Warning/Error 做短时间去重，避免重复报错刷屏；Success/Info 代表每次操作的结果，
+        // 连续更新多个模组时即使文案相同（如“已自动增量部署：新增 0、更新 1…”）也必须逐条保留。
+        // 标题也纳入去重键，同一正文在不同标题下属于不同事件。
+        var dedupe = notification.Level is NotificationLevel.Warning or NotificationLevel.Error;
+        var messageKey = $"{notification.Level}:{notification.Title}:{notification.Message}";
 
-        lock (_lock)
+        if (dedupe)
         {
-            if (_recentMessages.Contains(messageKey))
+            lock (_lock)
             {
-                // 重复消息，忽略
-                return;
-            }
-
-            _recentMessages.Add(messageKey);
-
-            // 启动定时器清理重复消息记录
-            _ = Task.Delay(DuplicateWindowMs).ContinueWith(_ =>
-            {
-                lock (_lock)
+                if (_recentMessages.Contains(messageKey))
                 {
-                    _recentMessages.Remove(messageKey);
+                    // 重复消息，忽略
+                    return;
                 }
-            });
+
+                _recentMessages.Add(messageKey);
+
+                // 启动定时器清理重复消息记录
+                _ = Task.Delay(DuplicateWindowMs).ContinueWith(_ =>
+                {
+                    lock (_lock)
+                    {
+                        _recentMessages.Remove(messageKey);
+                    }
+                });
+            }
         }
 
-        // 警告/错误通知同步落日志：通知面板只在内存里，应用重启即丢失，
+        // 所有通知同步落日志：通知面板只在内存里，应用重启即丢失，
         // 不落日志的话这类问题无法通过日志提交给开发者。
         WriteLog(notification);
 

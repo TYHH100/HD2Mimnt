@@ -19,7 +19,7 @@ public class ModImportService
 {
     private readonly IModRepository _modRepository;
     private readonly string _modsStoragePath;
-    private readonly ILogger<ModImportService>? _logger;
+    private readonly ILogger? _logger;
     private readonly IArchiveExtractor _archiveExtractor;
     private readonly string _tempDirectory;
     private readonly ManifestParser _manifestParser = new();
@@ -30,8 +30,11 @@ public class ModImportService
     /// 导入内容与库内模组的清单 GUID 相同时，把已复制入库的副本交给 ModService 走现有更新流程。
     /// 未设置（独立构造的导入服务）时保持只新增的行为。
     /// </summary>
-    internal Func<Guid, Mod, ModPlatformLink?, IProgress<ModImportProgress>?, CancellationToken, Task<Guid>>?
+    internal Func<Guid, Mod, ModPlatformLink?, IProgress<ModImportProgress>?, CancellationToken, Task<ModReplacementResult>>?
         PreparedImportUpdateSink { get; set; }
+
+    /// <summary>导入结果；同 GUID 更新时附带替换结果，供调用方获取自动增量部署结果。</summary>
+    internal sealed record ImportModCoreResult(Guid Id, bool Updated, ModReplacementResult? Replacement);
 
     // 进度区间：30 分析源内容 → 32-37 暂存树哈希 → 38 复制前判重 → 40-80 复制入库
     // → 80 资源类型 → 84-89 库内身份重算与复检 → 90 保存
@@ -43,7 +46,7 @@ public class ModImportService
         IModRepository modRepository,
         string modsStoragePath,
         IArchiveExtractor archiveExtractor,
-        ILogger<ModImportService>? logger = null,
+        ILogger? logger = null,
         string? tempDirectory = null, SettingsService? settingsService = null)
     {
         _modRepository = modRepository;
@@ -92,7 +95,7 @@ public class ModImportService
         => (await ImportModCoreAsync(sourcePath, cancellationToken, progress, sourceLink, confirmHd2Ir)).Id;
 
     /// <summary>导入并返回是否更新了同 GUID 的已有模组，供调用方区分新增与更新。</summary>
-    internal async Task<(Guid Id, bool Updated)> ImportModCoreAsync(string sourcePath,
+    internal async Task<ImportModCoreResult> ImportModCoreAsync(string sourcePath,
         CancellationToken cancellationToken = default, IProgress<ModImportProgress>? progress = null,
         ModPlatformLink? sourceLink = null, Func<Hd2IrImportPreview, CancellationToken, Task>? confirmHd2Ir = null)
     {
@@ -109,7 +112,8 @@ public class ModImportService
             {
                 progress?.Report(new(88, "更新已有模组", target.Name, true));
                 var prepared = await StoreStagedModAsync(staged, cancellationToken, progress);
-                return (await PreparedImportUpdateSink(target.Id, prepared, sourceLink, progress, cancellationToken), true);
+                var replacement = await PreparedImportUpdateSink(target.Id, prepared, sourceLink, progress, cancellationToken);
+                return new ImportModCoreResult(target.Id, true, replacement);
             }
         }
         if (rejectDuplicates)
@@ -150,7 +154,7 @@ public class ModImportService
             await _modRepository.AddAsync(mod, cancellationToken);
             saved = true;
             progress?.Report(new(95, "模组已保存", mod.Name));
-            return (mod.Id, false);
+            return new ImportModCoreResult(mod.Id, false, null);
         }
         finally
         {

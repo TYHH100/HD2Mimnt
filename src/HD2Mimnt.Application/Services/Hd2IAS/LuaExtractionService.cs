@@ -1,6 +1,7 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Services;
+using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -15,7 +16,8 @@ public sealed class LuaExtractionService(
     IModRepository modRepository,
     ILuaExtractionStore store,
     SettingsService settings,
-    ILuaExtractor extractor)
+    ILuaExtractor extractor,
+    ILogger<LuaExtractionService>? logger = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -70,23 +72,30 @@ public sealed class LuaExtractionService(
                     bytecodeTotal += summary.BytecodeCount;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     // 单个模组损坏不中断整批；不写记录，下次开启或导入时重试。
+                    logger?.LogWarning(ex, "自动拆包 Lua 失败，已跳过该模组: Mod={ModName} ({ModId})，Path={ModPath}",
+                        mod.Name, modId, mod.Path);
                 }
             }
+            if (processed > 0)
+                logger?.LogInformation("自动拆包 Lua 完成: 处理模组={Processed}，源码={Source}，字节码={Bytecode}",
+                    processed, sourceTotal, bytecodeTotal);
             return new LuaExtractionBatchSummary(processed, sourceTotal, bytecodeTotal);
         }
         finally { _gate.Release(); }
     }
 
-    private static void SafeDelete(string directory)
+    private void SafeDelete(string directory)
     {
         try
         {
             if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
         }
-        catch (IOException) { }
-        catch (UnauthorizedAccessException) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            logger?.LogWarning(ex, "清理旧 Lua 提取目录失败: {Directory}", directory);
+        }
     }
 }

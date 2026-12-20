@@ -40,6 +40,22 @@ public sealed class NotificationServiceTests
     }
 
     [Fact]
+    public void SuccessAndInfoMessages_WithSameText_ShouldNotBeCoalesced()
+    {
+        var service = new NotificationService();
+        var added = 0;
+        service.NotificationAdded += (_, _) => added++;
+
+        service.ShowSuccess("已自动增量部署：新增 0、更新 1、移动 0、删除 0 个文件。", "自动增量部署");
+        service.ShowSuccess("已自动增量部署：新增 0、更新 1、移动 0、删除 0 个文件。", "自动增量部署");
+        service.ShowInfo("same info", "info");
+        service.ShowInfo("same info", "info");
+
+        Assert.Equal(4, added);
+        Assert.Equal(4, service.GetRecentNotifications().Count());
+    }
+
+    [Fact]
     public void ShowWithNavigation_ShouldExposeTargetAndAction()
     {
         var service = new NotificationService();
@@ -50,9 +66,9 @@ public sealed class NotificationServiceTests
         Assert.Equal(NotificationNavigationTarget.Settings, notification.NavigationTarget);
     }
 
-    /// <summary>通知只有内存面板，警告/错误必须同步写日志，否则重启后无法提交问题给开发者。</summary>
+    /// <summary>通知只有内存面板，重启后丢失；所有级别都写日志，便于核对消息是否实际发出。</summary>
     [Fact]
-    public void WarningAndErrorNotifications_Should_Be_Logged()
+    public void AllNotifications_Should_Be_Logged()
     {
         var logger = new RecordingLogger();
         var service = new NotificationService(logger);
@@ -68,8 +84,8 @@ public sealed class NotificationServiceTests
         var error = Assert.Single(logger.Entries, e => e.Level == LogLevel.Error);
         Assert.Contains("err：", error.Message);
         Assert.Contains("boom", error.Message);
-        Assert.DoesNotContain(logger.Entries, e => e.Message.Contains("info"));
-        Assert.DoesNotContain(logger.Entries, e => e.Message.Contains("success"));
+        Assert.Contains(logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("i：info"));
+        Assert.Contains(logger.Entries, e => e.Level == LogLevel.Information && e.Message.Contains("s：success"));
     }
 
     private sealed class RecordingLogger : ILogger<NotificationService>

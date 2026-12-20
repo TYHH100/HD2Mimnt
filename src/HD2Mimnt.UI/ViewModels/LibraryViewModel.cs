@@ -480,7 +480,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         {
             await LoadModsAsync();
             await searchService.BuildIndexAsync();
-        });
+        }, notificationService);
         Import = new ModImportViewModel(modService, settingsService, taskService);
         ModLink = modLinkService == null ? null : new ModLinkViewModel(modLinkService);
         ModOnline = modOnlineService == null ? null : new ModOnlineViewModel(modOnlineService, async () =>
@@ -489,7 +489,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
             if (SelectedModDetail is { } detail && await _modService.GetModByIdAsync(detail.Id) is { } saved)
                 detail.ApplyContent(saved);
             await searchService.BuildIndexAsync();
-        }, websiteLauncher, browserDownloads, downloadTasks);
+        }, websiteLauncher, browserDownloads, downloadTasks, notificationService);
         _searchService = searchService;
         _profileService = profileService;
         _notificationService = notificationService;
@@ -1716,6 +1716,17 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         finally
         {
             IsLoading = false;
+        }
+        // 同 GUID 导入更新已部署模组时会触发自动增量部署；导入摘要之外逐条补发部署结果通知，
+        // 否则用户只看到“已导入 N 个模组”，部署成功/失败/跳过都看不到。
+        foreach (var result in Import.DeploymentResults)
+        {
+            var message = result.DeploymentMessage;
+            if (string.IsNullOrWhiteSpace(message)) continue;
+            if (result.DeploymentIsWarning)
+                _notificationService.ShowWarning(message, AutoDeploymentOutcome.NotificationTitle);
+            else
+                _notificationService.ShowSuccess(message, AutoDeploymentOutcome.NotificationTitle);
         }
         // Worker 进程写库不产生主进程事件，这里补发一次：成功、部分成功与取消（已导入的部分保留）都要联动刷新。
         if (Import.ImportedIds.Count > 0) ImportedModsChanged?.Invoke(this, EventArgs.Empty);

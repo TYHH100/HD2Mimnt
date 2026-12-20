@@ -30,10 +30,10 @@ internal sealed class DeploymentReconciler
 
     private readonly IDeploymentRepository _repository;
     private readonly IReadOnlyDictionary<DeploymentMethod, IDeploymentMethod> _methods;
-    private readonly ILogger<DeploymentReconciler>? _logger;
+    private readonly ILogger? _logger;
 
     public DeploymentReconciler(IDeploymentRepository repository, IEnumerable<IDeploymentMethod> methods,
-        ILogger<DeploymentReconciler>? logger = null)
+        ILogger? logger = null)
     {
         _repository = repository;
         _logger = logger;
@@ -131,14 +131,28 @@ internal sealed class DeploymentReconciler
             {
                 var kind = await ClassifyAsync(desired, current, cancellationToken);
                 operations.Add(new FileOperation(desired, current, kind));
+                if (kind != OperationKind.Keep)
+                {
+                    _logger?.LogDebug(
+                        "对账操作 {Kind}: Target={TargetPath}，Source={SourcePath}，Method={Method}，ModId={ModId}，SourceKey={SourceKey}，原目标={PreviousTarget}",
+                        kind, desired.TargetPath, desired.SourcePath, desired.Method, desired.ModId, desired.SourceKey,
+                        current?.TargetPath ?? "<无>");
+                }
             }
 
             var removed = currentFiles.Where(file => !consumed.Contains(file.Id)).ToList();
             var removedMods = currentRecords.Where(record => plan.Mods.All(mod => mod.Mod.Id != record.ModId)).ToList();
             var metadataChanged = RecordsNeedSave(plan, currentRecords);
             var fileChanged = operations.Any(operation => operation.Kind != OperationKind.Keep);
+            var operationSummary = $"Keep={operations.Count(op => op.Kind == OperationKind.Keep)}，Add={operations.Count(op => op.Kind is OperationKind.Add or OperationKind.Adopt)}，Replace={operations.Count(op => op.Kind is OperationKind.Replace or OperationKind.MoveReplace)}，Move={operations.Count(op => op.Kind is OperationKind.Move or OperationKind.KeepAtNew)}，RemovedFiles={removed.Count}，RemovedMods={removedMods.Count}，MetadataChanged={metadataChanged}";
+            _logger?.LogInformation(
+                "对账比对完成: SessionId={SessionId}，GamePath={GamePath}，计划文件={PlannedFiles}，当前文件={CurrentFiles}，{OperationSummary}",
+                plan.SessionId, plan.GamePath, plan.Files.Count, currentFiles.Count, operationSummary);
             if (!fileChanged && !metadataChanged && removed.Count == 0 && removedMods.Count == 0)
             {
+                _logger?.LogInformation(
+                    "对账无需变更: SessionId={SessionId}，GamePath={GamePath}，保持文件={UnchangedFiles}",
+                    currentRecords.FirstOrDefault()?.SessionId ?? plan.SessionId, plan.GamePath, operations.Count);
                 return new ReconcileOutcome(DeploymentStatus.Completed,
                     currentRecords.FirstOrDefault()?.SessionId ?? plan.SessionId,
                     0, 0, 0, 0, operations.Count, 0, null, true);
@@ -147,6 +161,11 @@ internal sealed class DeploymentReconciler
             ValidateOperations(operations, removed, overwriteConflicts);
 
             // 1. 写入临时文件；这是唯一响应取消的落盘阶段。
+            var writeCount = operations.Count(operation =>
+                operation.Kind is OperationKind.Add or OperationKind.Replace or OperationKind.MoveReplace);
+            _logger?.LogInformation(
+                "开始写入临时文件: SessionId={SessionId}，待写入={WriteCount} 个（新增/更新/移动替换），目标目录={DataPath}",
+                plan.SessionId, writeCount, plan.DataPath);
             foreach (var operation in operations.Where(operation =>
                          operation.Kind is OperationKind.Add or OperationKind.Replace or OperationKind.MoveReplace))
             {
@@ -165,14 +184,22 @@ internal sealed class DeploymentReconciler
                 var success = await method.DeployFileAsync(operation.Desired.SourcePath, temp, null, cancellationToken);
                 if (cancellationToken.IsCancellationRequested)
                     throw new OperationCanceledException(cancellationToken);
-                if (!success) throw new IOException($"写入临时文件失败：{operation.Desired.TargetPath}");
+                if (!success)
+                {
+                    _logger?.LogError(
+                        "写入临时文件失败: SessionId={SessionId}，Method={Method}，Source={SourcePath}，Target={TargetPath}",
+                        plan.SessionId, operation.Desired.Method, operation.Desired.SourcePath, operation.Desired.TargetPath);
+                    throw new IOException($"写入临时文件失败：{operation.Desired.TargetPath}");
+                }
                 if (operation.Desired.IsPatchBase
                     && (!File.Exists(temp) || new FileInfo(temp).Length == 0))
                     throw new InvalidDataException($"写入后的补丁主文件为空：{operation.Desired.TargetPath}");
             }
+            _logger?.LogInformation("临时文件写入完成: SessionId={SessionId}，共 {Count} 个", plan.SessionId, writeCount);
 
             // 2. 暂存移动。之后不再接受取消。
             cancellationToken.ThrowIfCancellationRequested();
+            var moveCount = 0;
             foreach (var operation in operations.Where(operation => operation.Kind == OperationKind.Move))
             {
                 if (!Exists(operation.Current!.TargetPath))
@@ -182,7 +209,10 @@ internal sealed class DeploymentReconciler
                 var temp = Path.Combine(directory, $".hd2mimnt_stage_{Guid.NewGuid():N}");
                 File.Move(operation.Current.TargetPath, temp);
                 staged.Add((temp, operation.Current.TargetPath, operation.Desired.TargetPath));
+                moveCount++;
             }
+            if (moveCount > 0)
+                _logger?.LogInformation("暂存移动完成: SessionId={SessionId}，移动 {Count} 个已部署文件", plan.SessionId, moveCount);
 
             // 3. 删除不再需要的目标；移动来源已经腾空。
             var removeTargets = removed.Select(file => file.TargetPath)
@@ -203,7 +233,11 @@ internal sealed class DeploymentReconciler
                 if (Directory.Exists(target)) throw new IOException($"删除目标是目录：{target}");
                 File.Delete(target);
                 removedCount++;
+                _logger?.LogDebug("删除不再需要的部署目标: {TargetPath}", target);
             }
+            if (removeTargets.Count > 0)
+                _logger?.LogInformation("删除旧部署目标完成: SessionId={SessionId}，删除 {RemovedCount}/{CandidateCount} 个",
+                    plan.SessionId, removedCount, removeTargets.Count);
 
             // 4. 先登记当前状态，再落位。登记失败不会写出任何最终目标；
             //    落位失败时数据库已指向期望状态，下次对账按内容自愈。
@@ -213,6 +247,9 @@ internal sealed class DeploymentReconciler
             var desiredRecords = BuildRecords(plan, matchedIds);
             await _repository.SaveReconciledStateAsync(plan.GamePath, desiredRecords,
                 removedMods.Select(record => record.Id).ToList(), CancellationToken.None);
+            _logger?.LogInformation(
+                "部署状态已登记: SessionId={SessionId}，记录={RecordCount}，文件={FileCount}，移除模组记录={RemovedMods}",
+                plan.SessionId, desiredRecords.Count, desiredRecords.Sum(record => record.Files.Count), removedMods.Count);
 
             progress?.Report(new DeploymentProgress
             {
@@ -234,6 +271,8 @@ internal sealed class DeploymentReconciler
                 File.Move(temp, target);
             }
             staged.Clear();
+            _logger?.LogInformation("部署文件已落位: SessionId={SessionId}，写入/覆盖 {Written} 个，移动就位 {Moved} 个",
+                plan.SessionId, writeCount, moveCount);
 
             var added = operations.Count(operation => operation.Kind is OperationKind.Add or OperationKind.Adopt);
             var updated = operations.Count(operation => operation.Kind is OperationKind.Replace or OperationKind.MoveReplace);
@@ -244,6 +283,9 @@ internal sealed class DeploymentReconciler
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+            _logger?.LogWarning(
+                "部署对账已取消: SessionId={SessionId}，GamePath={GamePath}，待清理临时文件={TempCount}，待回滚暂存={StagedCount}",
+                plan.SessionId, plan.GamePath, newTemps.Count, staged.Count);
             CleanupNewTemps(newTemps);
             RestoreStaged(staged);
             return new ReconcileOutcome(DeploymentStatus.Cancelled, plan.SessionId, 0, 0, 0, 0, 0, 0,
@@ -251,7 +293,8 @@ internal sealed class DeploymentReconciler
         }
         catch (Exception ex)
         {
-            _logger?.LogError(ex, "部署对账失败: {GamePath}", plan.GamePath);
+            _logger?.LogError(ex, "部署对账失败: SessionId={SessionId}，GamePath={GamePath}，待清理临时文件={TempCount}，待回滚暂存={StagedCount}",
+                plan.SessionId, plan.GamePath, newTemps.Count, staged.Count);
             CleanupNewTemps(newTemps);
             RestoreStaged(staged);
             return new ReconcileOutcome(DeploymentStatus.Failed, plan.SessionId, 0, 0, 0, 0, 0, 0,
@@ -452,7 +495,7 @@ internal sealed class DeploymentReconciler
         }
     }
 
-    private static void CleanupStaleTemps(DeploymentPlan plan)
+    private void CleanupStaleTemps(DeploymentPlan plan)
     {
         foreach (var directory in plan.Files.Select(file => Path.GetDirectoryName(file.TargetPath)!)
                      .Distinct(StringComparer.OrdinalIgnoreCase))
@@ -466,20 +509,21 @@ internal sealed class DeploymentReconciler
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 // 清扫失败不阻断部署；同名临时文件使用新 GUID。
+                _logger?.LogDebug(ex, "清扫残留临时文件失败: {Directory}", directory);
             }
         }
     }
 
-    private static void CleanupNewTemps(IEnumerable<(string Temp, string Target)> temps)
+    private void CleanupNewTemps(IEnumerable<(string Temp, string Target)> temps)
     {
         foreach (var (temp, _) in temps)
         {
             try { if (File.Exists(temp)) File.Delete(temp); }
-            catch (Exception) { /* 下次对账清扫 */ }
+            catch (Exception ex) { _logger?.LogDebug(ex, "清理部署临时文件失败（下次对账清扫）: {Temp}", temp); }
         }
     }
 
-    private static void RestoreStaged(IEnumerable<(string Temp, string Old, string New)> staged)
+    private void RestoreStaged(IEnumerable<(string Temp, string Old, string New)> staged)
     {
         foreach (var (temp, old, _) in staged.Reverse())
         {
@@ -487,7 +531,7 @@ internal sealed class DeploymentReconciler
             {
                 if (Exists(temp) && !Exists(old)) File.Move(temp, old);
             }
-            catch (Exception) { /* 下次对账按目标内容恢复 */ }
+            catch (Exception ex) { _logger?.LogDebug(ex, "回滚暂存文件失败（下次对账按目标内容恢复）: {Temp} -> {Old}", temp, old); }
         }
     }
 }

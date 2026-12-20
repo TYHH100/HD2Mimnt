@@ -8,7 +8,8 @@ using HD2Mimnt.UI.Services;
 
 namespace HD2Mimnt.UI.ViewModels;
 
-public partial class ModVersionsViewModel(ModService service, IConfirmationService confirmation, Func<Task> refresh) : ObservableObject
+public partial class ModVersionsViewModel(ModService service, IConfirmationService confirmation, Func<Task> refresh,
+    NotificationService? notifications = null) : ObservableObject
 {
     private ModItemViewModel? _target;
     private CancellationTokenSource? _operation;
@@ -118,18 +119,9 @@ public partial class ModVersionsViewModel(ModService service, IConfirmationServi
         await _target.LoadIconAsync(CancellationToken.None);
         await refresh();
         await LoadAsync(CancellationToken.None);
-        var deploymentText = result.Deployment is { } deployment
-            ? deployment.Status switch
-            {
-                DeploymentStatus.Completed =>
-                    $"已自动增量部署：新增 {deployment.AddedFiles}、更新 {deployment.UpdatedFiles}、移动 {deployment.MovedFiles}、删除 {deployment.RemovedFiles} 个文件。",
-                DeploymentStatus.Cancelled => "自动部署已取消，可稍后重试部署。",
-                _ => $"自动部署未完成：{deployment.ErrorMessage ?? deployment.Message}"
-            }
-            : result.WasDeployed
-                ? "当前生效部署或游戏目录未就绪，未自动部署。"
-                : string.Empty;
-        Message = "版本已切换，请检查模组选项。" + deploymentText + result.CleanupWarning;
+        var deploymentNotice = AutoDeploymentOutcome.Describe(result);
+        AutoDeploymentOutcome.Publish(notifications, result);
+        Message = "版本已切换，请检查模组选项。" + (deploymentNotice?.Message ?? string.Empty);
     }
 
     private Task Start(Func<CancellationToken, Task> action)

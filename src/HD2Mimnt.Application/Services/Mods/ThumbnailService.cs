@@ -12,11 +12,11 @@ namespace HD2Mimnt.Application.Services;
 public class ThumbnailService
 {
     private readonly string _thumbnailsPath;
-    private readonly ILogger<ThumbnailService>? _logger;
+    private readonly ILogger? _logger;
     private const int ThumbnailWidth = 256;
     private const int ThumbnailHeight = 256;
 
-    public ThumbnailService(string thumbnailsPath, ILogger<ThumbnailService>? logger = null)
+    public ThumbnailService(string thumbnailsPath, ILogger? logger = null)
     {
         _thumbnailsPath = thumbnailsPath;
         _logger = logger;

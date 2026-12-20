@@ -193,6 +193,8 @@ public partial class ModService
                 ModVersionStore.Clone(mod))).ToList();
             var wasDeployed = _deploymentService != null && (await _deploymentService.GetModDeploymentHistoryAsync(id, token)).Any();
             token.ThrowIfCancellationRequested();
+            var oldVersion = mod.Version;
+            var oldPath = mod.Path;
             var content = selected.Content;
             mod.Path = content.Path;
             mod.Version = content.Version;
@@ -223,11 +225,32 @@ public partial class ModService
             }
             await store.WriteAsync(id, next, CancellationToken.None);
             try { await SaveLinkedModAsync(mod, CancellationToken.None); }
-            catch { await store.WriteAsync(id, previous, CancellationToken.None); throw; }
+            catch
+            {
+                try { await store.WriteAsync(id, previous, CancellationToken.None); }
+                catch (Exception rollback)
+                {
+                    _logger?.LogError(rollback, "切换本地版本失败后回滚版本列表失败: ModId={ModId}，VersionId={VersionId}", id, versionId);
+                }
+                throw;
+            }
+            _logger?.LogInformation(
+                "已切换本地版本: Mod={ModName} ({ModId})，版本 {OldVersion} -> {NewVersion}，路径 {OldPath} -> {NewPath}，此前已部署={WasDeployed}",
+                mod.Name, id, oldVersion, mod.Version, oldPath, mod.Path, wasDeployed);
             var (deployment, deploymentWarning) = await ReconcileDeploymentAfterUpdateAsync(
                 id, wasDeployed, deploymentProgress, token);
             RaiseModsChanged();
             return new(mod, wasDeployed, deployment, deploymentWarning);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger?.LogInformation("切换本地版本已取消，保留原版本: ModId={ModId}，VersionId={VersionId}", id, versionId);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "切换本地版本失败，保留原版本: ModId={ModId}，VersionId={VersionId}", id, versionId);
+            throw;
         }
         finally { _mutationGate.Release(); }
     }
@@ -247,6 +270,8 @@ public partial class ModService
             if (version.Content.ThumbnailPath != mod.ThumbnailPath && !versions.Any(v => v.Content.ThumbnailPath == version.Content.ThumbnailPath))
                 await _thumbnailService.DeleteThumbnailFileAsync(version.Content.ThumbnailPath, CancellationToken.None);
             await store.WriteAsync(id, versions, CancellationToken.None);
+            _logger?.LogInformation("已删除本地版本: ModId={ModId}，VersionId={VersionId}，Version={Version}",
+                id, versionId, version.Content.Version);
         }
         finally { _mutationGate.Release(); }
     }

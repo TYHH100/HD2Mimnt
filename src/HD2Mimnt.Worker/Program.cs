@@ -66,6 +66,17 @@ internal static class Program
                 serviceProvider.GetService<ILogger<HD2MimntDbContext>>(), allowRepair: false);
             await dbContext.InitializeDatabaseAsync();
 
+            // 库就绪后再读用户的诊断日志级别；此前的启动日志按默认级别落盘。
+            var diagnostics = serviceProvider.GetRequiredService<DiagnosticLogSettings>();
+            diagnostics.Attach(serviceProvider.GetRequiredService<SettingsService>());
+            using var logScope = serviceProvider.GetRequiredService<ILoggerFactory>()
+                .CreateLogger("Worker")
+                .BeginScope(new Dictionary<string, object?>
+                {
+                    ["taskId"] = taskId,
+                    ["workerType"] = command.WorkerType
+                });
+
             // 预览是长连接会话：由 PreviewWorkerTask 独占读取后续消息，不能再启动取消监听。
             if (command.WorkerType == "Preview")
             {
@@ -139,6 +150,18 @@ internal static class Program
         Directory.CreateDirectory(locations.DownloadsPath);
         // 与 UI/CLI 一致：用户覆盖的加载器目录也要在子进程生效，否则导入识别和部署排序会用默认目录。
         LoaderRegistry.Initialize(locations.AppDataPath);
+
+        // 部署/清理/导入都在 Worker 执行：必须写入与 UI 相同的 application 日志文件，
+        // 否则 DeploymentService/ModService 的日志在独立进程里没有 Provider 而被直接丢弃。
+        var diagnostics = new DiagnosticLogSettings();
+        services.AddSingleton(diagnostics);
+        services.AddLogging(builder =>
+        {
+            builder.SetMinimumLevel(LogLevel.Trace);
+            builder.AddProvider(new FileLogProvider(
+                Path.Combine(locations.AppDataPath, "Logs"), "application", () => diagnostics.RetentionDays));
+            builder.AddFilter((_, level) => diagnostics.IsEnabled(level));
+        });
 
         // Core 端口 → Infrastructure 适配器（与主程序同一套实现）。
         services.AddInfrastructurePorts();

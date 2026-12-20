@@ -11,7 +11,7 @@ namespace HD2Mimnt.UI.ViewModels;
 
 public partial class ModOnlineViewModel(ModOnlineService service, Func<Task> refresh,
     IWebsiteDownloadLauncher? websiteLauncher = null, BrowserDownloadHandoffService? browserDownloads = null,
-    PlatformDownloadTaskRunner? downloadTasks = null) : ObservableObject
+    PlatformDownloadTaskRunner? downloadTasks = null, NotificationService? notifications = null) : ObservableObject
 {
     private Guid _modId;
     private ModPlatformLink? _link;
@@ -230,20 +230,11 @@ public partial class ModOnlineViewModel(ModOnlineService service, Func<Task> ref
             LocalVersion = result.Mod.PlatformLink?.InstalledVersion ?? result.Mod.Version;
             OnPropertyChanged(nameof(VersionMessage));
             await refresh();
-            var deploymentText = result.Deployment is { } deployment
-                ? deployment.Status switch
-                {
-                    DeploymentStatus.Completed =>
-                        $"已自动增量部署：新增 {deployment.AddedFiles}、更新 {deployment.UpdatedFiles}、移动 {deployment.MovedFiles}、删除 {deployment.RemovedFiles} 个文件。",
-                    DeploymentStatus.Cancelled => "自动部署已取消，可稍后重试部署。",
-                    _ => $"自动部署未完成：{deployment.ErrorMessage ?? deployment.Message}"
-                }
-                : result.WasDeployed
-                    ? "当前生效部署或游戏目录未就绪，未自动部署。"
-                    : string.Empty;
+            var deploymentNotice = AutoDeploymentOutcome.Describe(result);
+            AutoDeploymentOutcome.Publish(notifications, result);
             Progress = 100;
             IsIndeterminate = false;
-            Message = "模组已替换，请检查模组选项。" + deploymentText + result.CleanupWarning;
+            Message = "模组已替换，请检查模组选项。" + (deploymentNotice?.Message ?? string.Empty);
         }, backgroundDownload: true);
     }
 

@@ -2,6 +2,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Worker;
 
@@ -38,7 +39,8 @@ public static class WorkerFactory
             "Deployment" => new DeploymentWorkerTask(services.GetRequiredService<DeploymentService>()),
             "Cleanup" => new CleanupWorkerTask(services.GetRequiredService<DeploymentService>()),
             "HellForgeSync" => new HellForgeSyncWorkerTask(services.GetRequiredService<HellForgeModSyncService>()),
-            "Import" => new ImportWorkerTask(services.GetRequiredService<ModService>()),
+            "Import" => new ImportWorkerTask(services.GetRequiredService<ModService>(),
+                services.GetService<ILogger<ImportWorkerTask>>()),
             _ => throw new ArgumentException($"Unknown worker type: {workerType}", nameof(workerType))
         };
     }

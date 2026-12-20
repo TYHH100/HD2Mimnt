@@ -13,7 +13,7 @@ using HD2Mimnt.Core.Analysis;
 
 namespace HD2Mimnt.Application.Services;
 
-public sealed record ModImportResult(Guid Id, bool Updated);
+public sealed record ModImportResult(Guid Id, bool Updated, string? DeploymentMessage = null, bool DeploymentIsWarning = false);
 
 /// <summary>
 /// Mod 管理服务
@@ -86,9 +86,10 @@ public partial class ModService
 
         // 初始化子服务
         var thumbnailsPath = Path.Combine(storageDirectory, "thumbnails");
-        _importService = new ModImportService(_modRepository, storageDirectory, archiveExtractor, tempDirectory: tempDirectory, settingsService: settingsService);
+        _importService = new ModImportService(_modRepository, storageDirectory, archiveExtractor, logger: logger,
+            tempDirectory: tempDirectory, settingsService: settingsService);
         _importService.PreparedImportUpdateSink = UpdateFromPreparedImportAsync;
-        _thumbnailService = new ThumbnailService(thumbnailsPath, null);
+        _thumbnailService = new ThumbnailService(thumbnailsPath, logger);
 
     // 确保存储目录存在
     Directory.CreateDirectory(_storageDirectory);
@@ -158,14 +159,14 @@ public partial class ModService
     }
 
     /// <summary>导入命中同 GUID 时提交更新：保留原 ID、配置引用、版本历史和部署对账。</summary>
-    private async Task<Guid> UpdateFromPreparedImportAsync(Guid id, Mod prepared, ModPlatformLink? sourceLink,
+    private async Task<ModReplacementResult> UpdateFromPreparedImportAsync(Guid id, Mod prepared, ModPlatformLink? sourceLink,
         IProgress<ModImportProgress>? progress, CancellationToken cancellationToken)
     {
         // 先归入目标 ID，缩略图直接写到当前模组的文件名上，避免留下本次临时编号的孤儿缩略图。
         prepared.Id = id;
         var replacement = await CommitPreparedReplacementAsync(id, prepared, null, null, cancellationToken, progress, null,
             forceReplacement: false, deploymentProgress: null, requirePatch: false);
-        // 同 GUID 导入没有结果弹窗，自动增量部署失败只能靠日志留痕，避免静默停留在旧部署。
+        // 同 GUID 导入没有结果弹窗；失败原因同时写入日志并随 ModImportResult 返回给 UI 发通知。
         if (replacement.Deployment is { Status: not DeploymentStatus.Completed } deployment)
             _logger?.LogWarning("同 GUID 导入更新后的自动增量部署未完成: {ModId} {Status} {Error}",
                 id, deployment.Status, deployment.ErrorMessage ?? replacement.CleanupWarning);
@@ -184,7 +185,7 @@ public partial class ModService
                 await _modRepository.UpdateAsync(linked, CancellationToken.None);
             }
         }
-        return id;
+        return replacement;
     }
 
     private async Task<ModReplacementResult> CommitPreparedReplacementAsync(Guid id, Mod prepared,
@@ -215,13 +216,18 @@ public partial class ModService
                     throw new InvalidOperationException("模组链接已变更，请重新检查更新。");
                 // 修复缺失的 HD2IAS data 时，数据库中的旧哈希不能证明库文件仍然存在。
                 if (!forceReplacement && prepared.Hash == original.Hash && prepared.Version == original.Version && file == null)
+                {
+                    _logger?.LogInformation("模组内容与版本未变化，跳过更新提交: Mod={ModName} ({ModId})，Version={Version}",
+                        original.Name, id, original.Version);
                     return new(original, false, null, null);
+                }
 
                 var history = new ModVersionStore(_storageDirectory);
                 var previousVersions = await history.ReadAsync(id, cancellationToken);
                 var keepPrevious = _settingsService?.GetSetting(SettingKeys.KeepModVersions, false) == true;
                 var oldSnapshot = ModVersionStore.Clone(original);
                 var oldPath = original.Path;
+                var oldVersion = original.Version;
                 var oldThumbnail = original.ThumbnailPath;
                 var wasDeployed = _deploymentService != null &&
                     (await _deploymentService.GetModDeploymentHistoryAsync(id, cancellationToken)).Any();
@@ -282,6 +288,9 @@ public partial class ModService
                     throw;
                 }
                 committed = true;
+                _logger?.LogInformation(
+                    "模组更新已提交: Mod={ModName} ({ModId})，版本 {OldVersion} -> {NewVersion}，路径 {OldPath} -> {NewPath}，此前已部署={WasDeployed}，保留旧版本={KeepPrevious}",
+                    original.Name, id, oldVersion, original.Version, oldPath, original.Path, wasDeployed, keepPrevious);
 
                 string? cleanupWarning = null;
                 try
@@ -303,6 +312,16 @@ public partial class ModService
             }
             finally { _mutationGate.Release(); }
         }
+        catch (OperationCanceledException)
+        {
+            _logger?.LogInformation("模组更新已取消，保留原模组: ModId={ModId}", id);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogError(ex, "模组更新提交失败，保留原模组: ModId={ModId}", id);
+            throw;
+        }
         finally
         {
             if (!committed)
@@ -317,21 +336,56 @@ public partial class ModService
     private async Task<(DeploymentResult? Deployment, string? Warning)> ReconcileDeploymentAfterUpdateAsync(
         Guid id, bool wasDeployed, IProgress<DeploymentProgress>? deploymentProgress, CancellationToken token)
     {
-        if (!wasDeployed || _deploymentService == null) return (null, null);
+        if (!wasDeployed || _deploymentService == null)
+        {
+            _logger?.LogInformation(
+                "模组更新后未触发自动增量部署: ModId={ModId}，此前已部署={WasDeployed}，部署服务可用={HasDeploymentService}",
+                id, wasDeployed, _deploymentService != null);
+            return (null, null);
+        }
+        _logger?.LogInformation("模组更新后开始自动增量部署: ModId={ModId}", id);
         try
         {
             var deployment = await _deploymentService.ReconcileAfterModUpdateAsync(
                 id, gamePath: null, deploymentProgress, token);
+            if (deployment == null)
+            {
+                _logger?.LogInformation("模组更新后的自动增量部署已跳过: ModId={ModId}，当前安装未启用或未部署该模组", id);
+            }
+            else if (deployment.Status == DeploymentStatus.Completed)
+            {
+                _logger?.LogInformation(
+                    "模组更新后的自动增量部署完成: ModId={ModId}，SessionId={SessionId}，新增={Added}，更新={Updated}，移动={Moved}，删除={Removed}，未变={Unchanged}，Message={Message}",
+                    id, deployment.SessionId, deployment.AddedFiles, deployment.UpdatedFiles,
+                    deployment.MovedFiles, deployment.RemovedFiles, deployment.UnchangedFiles, deployment.Message);
+            }
+            else
+            {
+                _logger?.LogWarning(
+                    "模组更新后的自动增量部署未完成: ModId={ModId}，SessionId={SessionId}，Status={Status}，Error={Error}",
+                    id, deployment.SessionId, deployment.Status, deployment.ErrorMessage ?? deployment.Message);
+            }
             return (deployment, null);
         }
         catch (OperationCanceledException)
         {
-            return (null, "自动部署已取消，可稍后重试部署。");
+            _logger?.LogWarning("模组更新后的自动增量部署已取消: ModId={ModId}", id);
+            return (new DeploymentResult
+            {
+                SessionId = Guid.NewGuid(), Status = DeploymentStatus.Cancelled,
+                StartTime = DateTime.UtcNow, EndTime = DateTime.UtcNow,
+                ErrorMessage = "自动部署已取消，可稍后重试部署。"
+            }, null);
         }
         catch (Exception ex)
         {
             _logger?.LogWarning(ex, "模组更新后的自动部署失败: {ModId}", id);
-            return (null, "自动部署失败：" + ex.Message);
+            return (new DeploymentResult
+            {
+                SessionId = Guid.NewGuid(), Status = DeploymentStatus.Failed,
+                StartTime = DateTime.UtcNow, EndTime = DateTime.UtcNow,
+                ErrorMessage = ex.Message
+            }, null);
         }
     }
 
@@ -874,7 +928,9 @@ public partial class ModService
         IProgress<ModImportProgress>? progress = null, ModPlatformLink? sourceLink = null,
         Func<Hd2IrImportPreview, CancellationToken, Task>? confirmHd2Ir = null)
     {
-        var (modId, updated) = await _importService.ImportModCoreAsync(sourcePath, cancellationToken, progress, sourceLink, confirmHd2Ir);
+        var imported = await _importService.ImportModCoreAsync(sourcePath, cancellationToken, progress, sourceLink, confirmHd2Ir);
+        var modId = imported.Id;
+        var updated = imported.Updated;
 
         // 已落库即视为导入成功；缩略图失败或此时取消不能把成功项统计为失败。
         progress?.Report(new(95, "生成缩略图", "准备模组预览", true));
@@ -898,7 +954,12 @@ public partial class ModService
         if (!updated) await AddImportedModsToActiveProfileAsync(new[] { modId });
         progress?.Report(new(100, "添加完成", Path.GetFileName(sourcePath)));
         RaiseModsChanged();
-        return new ModImportResult(modId, updated);
+        // 同 GUID 更新且模组已部署时会自动增量部署；把结果带回调用方，UI 才能发出部署结果通知。
+        var deploymentNotice = imported.Replacement == null ? null : AutoDeploymentOutcome.Describe(imported.Replacement);
+        _logger?.LogInformation(
+            "模组导入流程完成: ModId={ModId}，Updated={Updated}，自动增量部署={Deployment}",
+            modId, updated, deploymentNotice?.Message ?? "<未触发>");
+        return new ModImportResult(modId, updated, deploymentNotice?.Message, deploymentNotice?.IsWarning ?? false);
     }
 
     /// <summary>
@@ -951,9 +1012,14 @@ public partial class ModService
         var previous = await _metadata.ReadDocumentAsync(mod.Id, token);
         await _metadata.WriteAsync(mod.Id, mod.PlatformLink, mod.UserTags, token);
         try { await _modRepository.UpdateAsync(mod, token); }
-        catch
+        catch (Exception ex)
         {
-            await _metadata.WriteAsync(mod.Id, previous?.Source, previous?.UserTags ?? Array.Empty<string>(), CancellationToken.None);
+            _logger?.LogWarning(ex, "保存模组链接失败，回滚元数据文件: ModId={ModId}", mod.Id);
+            try { await _metadata.WriteAsync(mod.Id, previous?.Source, previous?.UserTags ?? Array.Empty<string>(), CancellationToken.None); }
+            catch (Exception rollback)
+            {
+                _logger?.LogError(rollback, "回滚模组元数据文件失败: ModId={ModId}", mod.Id);
+            }
             throw;
         }
     }
@@ -1164,9 +1230,14 @@ public partial class ModService
         var previous = await _metadata.ReadDocumentAsync(mod.Id, token);
         await _metadata.WriteAsync(mod.Id, mod.PlatformLink ?? previous?.Source, mod.UserTags, token);
         try { await _modRepository.UpdateAsync(mod, token); }
-        catch
+        catch (Exception ex)
         {
-            await _metadata.WriteAsync(mod.Id, previous?.Source, previous?.UserTags ?? Array.Empty<string>(), CancellationToken.None);
+            _logger?.LogWarning(ex, "保存模组自定义标签失败，回滚元数据文件: ModId={ModId}", mod.Id);
+            try { await _metadata.WriteAsync(mod.Id, previous?.Source, previous?.UserTags ?? Array.Empty<string>(), CancellationToken.None); }
+            catch (Exception rollback)
+            {
+                _logger?.LogError(rollback, "回滚模组元数据文件失败: ModId={ModId}", mod.Id);
+            }
             throw;
         }
     }

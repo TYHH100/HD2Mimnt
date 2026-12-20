@@ -76,15 +76,34 @@ public sealed class ModOnlineService(IPlatformRegistry platforms,
     {
         if (string.IsNullOrWhiteSpace(file.Version))
             throw new InvalidOperationException("所选文件未提供版本号，无法更新；可以单独下载压缩包。");
+        logger?.LogInformation("开始在线更新模组: ModId={ModId}，Platform={Platform}，FileId={FileId}，Version={Version}",
+            id, link.PlatformId, file.Id, file.Version);
         var directory = Path.Combine(storage?.Current.TempPath ?? Path.GetTempPath(), "HD2Mimnt-Update-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
         try
         {
             var archive = Path.Combine(directory, "update.zip");
             await DownloadAsync(id, link, file, archive, downloadProgress, cancellationToken, protocolLink);
-            return await Task.Run(() => mods.ReplaceFromArchiveAsync(id, archive, link, file,
+            var result = await Task.Run(() => mods.ReplaceFromArchiveAsync(id, archive, link, file,
                 cancellationToken, importProgress, protocolLink == null ? null : file.WebsiteFileId,
                 deploymentProgress), cancellationToken);
+            logger?.LogInformation(
+                "在线更新完成: ModId={ModId}，Version={Version}，自动增量部署={DeploymentStatus}，Error={Error}",
+                id, result.Mod.Version, result.Deployment?.Status.ToString() ?? "<未触发>",
+                result.Deployment?.ErrorMessage ?? result.CleanupWarning ?? "<无>");
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            logger?.LogWarning("在线更新已取消: ModId={ModId}，Platform={Platform}，FileId={FileId}，Version={Version}",
+                id, link.PlatformId, file.Id, file.Version);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "在线更新失败: ModId={ModId}，Platform={Platform}，FileId={FileId}，Version={Version}",
+                id, link.PlatformId, file.Id, file.Version);
+            throw;
         }
         finally
         {
@@ -101,6 +120,8 @@ public sealed class ModOnlineService(IPlatformRegistry platforms,
     {
         if (link.PlatformId != "ayakamods") throw new NotSupportedException("此平台不使用浏览器文件接管。");
         if (string.IsNullOrWhiteSpace(file.Version)) throw new InvalidOperationException("所选文件未提供版本号，无法更新；可以单独下载压缩包。");
+        logger?.LogInformation("开始使用浏览器下载文件更新模组: ModId={ModId}，FileId={FileId}，Version={Version}",
+            id, file.Id, file.Version);
         var bound = await GetBoundModAsync(id, token);
         if (bound.PlatformId != link.PlatformId || bound.PlatformModId != link.ModId)
             throw new InvalidOperationException("模组链接已变更，请重新检查更新。");
@@ -108,10 +129,29 @@ public sealed class ModOnlineService(IPlatformRegistry platforms,
         if (!visible.Any(candidate => candidate.Id == file.Id && candidate.Version == file.Version && candidate.Size == file.Size))
             throw new InvalidOperationException("所选 A 网文件已不可用，请重新检查。");
         ModReplacementResult? result = null;
-        await BrowserDownloadHandoffService.UseFileAsync(path, file, async (source, cancellation) =>
-            result = await Task.Run(() => mods.ReplaceFromArchiveAsync(id, source, link, file,
-                cancellation, progress, deploymentProgress: deploymentProgress), cancellation), token);
-        return result!;
+        try
+        {
+            await BrowserDownloadHandoffService.UseFileAsync(path, file, async (source, cancellation) =>
+                result = await Task.Run(() => mods.ReplaceFromArchiveAsync(id, source, link, file,
+                    cancellation, progress, deploymentProgress: deploymentProgress), cancellation), token);
+            logger?.LogInformation(
+                "浏览器文件更新完成: ModId={ModId}，Version={Version}，自动增量部署={DeploymentStatus}，Error={Error}",
+                id, result!.Mod.Version, result.Deployment?.Status.ToString() ?? "<未触发>",
+                result.Deployment?.ErrorMessage ?? result.CleanupWarning ?? "<无>");
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            logger?.LogWarning("浏览器文件更新已取消: ModId={ModId}，FileId={FileId}，Version={Version}",
+                id, file.Id, file.Version);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            logger?.LogError(ex, "浏览器文件更新失败: ModId={ModId}，FileId={FileId}，Version={Version}",
+                id, file.Id, file.Version);
+            throw;
+        }
     }
 
     private async Task<Mod> GetBoundModAsync(Guid id, CancellationToken cancellationToken)

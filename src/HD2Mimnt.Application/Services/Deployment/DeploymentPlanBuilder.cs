@@ -2,6 +2,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IO;
+using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -69,6 +70,12 @@ internal sealed class DeploymentPlanBuilder
 {
     private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
     private static readonly string[] SuffixOrder = ["", ".gpu_resources", ".stream"];
+    private readonly ILogger? _logger;
+
+    public DeploymentPlanBuilder(ILogger? logger = null)
+    {
+        _logger = logger;
+    }
 
     public async Task<DeploymentPlan> BuildProfilePlanAsync(
         Profile profile,
@@ -101,7 +108,11 @@ internal sealed class DeploymentPlanBuilder
             modsById.TryGetValue(profileMod.ModId, out var mod);
             if (mod == null || !Directory.Exists(mod.Path))
             {
-                plan.SkippedModNames.Add(mod?.Name ?? profileMod.ModId.ToString());
+                var skippedName = mod?.Name ?? profileMod.ModId.ToString();
+                _logger?.LogInformation(
+                    "部署计划跳过模组：{Reason}，Mod={ModName}，ModId={ModId}，Path={ModPath}",
+                    mod == null ? "模组记录不存在" : "模组目录不存在", skippedName, profileMod.ModId, mod?.Path ?? "<无>");
+                plan.SkippedModNames.Add(skippedName);
                 continue;
             }
 
@@ -112,7 +123,12 @@ internal sealed class DeploymentPlanBuilder
             {
                 // 纯 IAS 模型组件的选择本来就不产生游戏内文件，不算被跳过。
                 if (mod.WorkflowType != Hd2IrIntegrationService.Workflow)
+                {
+                    _logger?.LogInformation(
+                        "部署计划跳过模组：没有可部署补丁，Mod={ModName}，ModId={ModId}，Workflow={Workflow}，HasOptions={HasOptions}",
+                        mod.Name, mod.Id, mod.WorkflowType ?? "<无>", !string.IsNullOrWhiteSpace(profileMod.OptionsJson));
                     plan.SkippedModNames.Add(mod.Name);
+                }
                 continue;
             }
 
@@ -126,6 +142,10 @@ internal sealed class DeploymentPlanBuilder
                 $"当前配置没有可部署的补丁，跳过 {plan.SkippedModNames.Count} 个模组：{string.Join("、", plan.SkippedModNames)}");
 
         AssignTargets(plan);
+        _logger?.LogInformation(
+            "部署计划已生成: Profile={ProfileName} ({ProfileId})，Method={Method}，Order={Order}，LockLoaders={LockLoaders}，Mods={ModCount}，Files={FileCount}，Skipped={SkippedCount}",
+            profile.Name, profile.Id, method, order, lockLoaders, plan.Mods.Count, plan.Files.Count,
+            plan.SkippedModNames.Count);
         return plan;
     }
 
@@ -158,6 +178,10 @@ internal sealed class DeploymentPlanBuilder
             TotalMods = currentRecords.Count,
             Profile = deployedProfile
         };
+        _logger?.LogInformation(
+            "开始生成自动增量部署计划: ModId={ModId}，GamePath={GamePath}，已部署模组={CurrentModCount}，Method={Method}，Order={Order}，LockLoaders={LockLoaders}，记录选项快照={HasOptionsSnapshot}",
+            changedModId, normalizedGamePath, currentRecords.Count, plan.Method, plan.Order, lockLoaders,
+            !string.IsNullOrWhiteSpace(changed.OptionsSnapshotJson));
 
         var trackedTargets = currentRecords.SelectMany(record => record.Files)
             .Select(file => NormalizePath(file.TargetPath))
@@ -172,16 +196,27 @@ internal sealed class DeploymentPlanBuilder
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!modsById.TryGetValue(record.ModId, out var mod))
+            {
+                _logger?.LogError(
+                    "自动增量部署无法继续：当前部署中的模组 {ModId} 已不在模组库，ChangedModId={ChangedModId}",
+                    record.ModId, changedModId);
                 throw new InvalidOperationException(
                     $"当前部署中的模组 {record.ModId} 已不在模组库，无法安全自动部署，请手动部署或清理部署。");
+            }
 
             if (record.ModId == changedModId)
             {
                 var patches = BuildPatchResources(mod, record.OptionsSnapshotJson, changedMethod, cancellationToken);
+                if (patches.Count == 0)
+                {
+                    _logger?.LogWarning(
+                        "更新后的模组没有可部署补丁，将移除其已部署文件: Mod={ModName} ({ModId})，Version={Version}，Workflow={Workflow}",
+                        mod.Name, mod.Id, mod.Version, mod.WorkflowType ?? record.Workflow ?? "<无>");
+                }
                 // HD2IAS 模型组件只作为转换源保留在库中，不直接写入部署计划。
                 plan.Mods.Add(new PlannedMod(mod, record.ProfileId, record.OptionsSnapshotJson,
                     record.DeploymentOrderIndex ?? plan.Mods.Count, mod.Version, changedMethod,
-                    mod.WorkflowType ?? record.Workflow, patches, []));
+                    mod.WorkflowType ?? record.Workflow ?? string.Empty, patches, []));
                 continue;
             }
 
@@ -193,6 +228,12 @@ internal sealed class DeploymentPlanBuilder
 
         AssignTargets(plan);
         ValidateTargetedLoaderRole(plan, changedModId, lockLoaders);
+        var changedPlan = plan.Mods.FirstOrDefault(mod => mod.Mod.Id == changedModId);
+        _logger?.LogInformation(
+            "自动增量部署计划已生成: ModId={ModId}，Mods={ModCount}，Files={FileCount}，ChangedModPatches={ChangedPatches}，ChangedModFiles={ChangedFiles}",
+            changedModId, plan.Mods.Count, plan.Files.Count,
+            changedPlan?.Patches.Count ?? 0,
+            plan.Files.Count(file => file.ModId == changedModId));
         return plan;
     }
 

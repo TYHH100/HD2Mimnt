@@ -65,6 +65,8 @@ internal static class AgentHost
         await dbContext.InitializeDatabaseAsync(cancellationToken);
 
         var settings = provider.GetRequiredService<SettingsService>();
+        // Agent 进程内执行的模组更新/自动增量部署与 Worker 一样写入 application 日志，供统一排查。
+        provider.GetRequiredService<DiagnosticLogSettings>().Attach(settings);
         try
         {
             await provider.GetRequiredService<DeploymentStateMigrationService>()
@@ -139,8 +141,17 @@ internal static class AgentHost
             sp.GetRequiredService<ArchivePasswordService>(),
             sp.GetRequiredService<IPasswordArchiveExtractor>()));
         services.AddSingleton(storageSettings);
-        // 无控制台日志提供程序：命令结果统一走 stdout/管道，诊断走 AgentLog。
-        services.AddLogging();
+        // 无控制台日志提供程序：命令结果统一走 stdout/管道，诊断走 AgentLog；
+        // 业务服务日志与 UI/Worker 共用 application 日志文件，CLI 触发的更新与自动增量部署才有记录可查。
+        var diagnostics = new DiagnosticLogSettings();
+        services.AddSingleton(diagnostics);
+        services.AddLogging(builder =>
+        {
+            builder.SetMinimumLevel(LogLevel.Trace);
+            builder.AddProvider(new FileLogProvider(
+                Path.Combine(appDataPath, "Logs"), "application", () => diagnostics.RetentionDays));
+            builder.AddFilter((_, level) => diagnostics.IsEnabled(level));
+        });
 
         // 基础设施层
         services.AddSingleton(sp => new HD2MimntDbContext(locations.DatabasePath));
@@ -332,7 +343,8 @@ internal static class AgentHost
             var taskService = new TaskService(
                 sp.GetRequiredService<ITaskRepository>(),
                 sp,
-                sp.GetRequiredService<IWorkerHostManager>());
+                sp.GetRequiredService<IWorkerHostManager>(),
+                sp.GetService<ILogger<TaskService>>());
             taskService.RegisterProcessWorker("Validation");
             taskService.RegisterProcessWorker("Deployment");
             taskService.RegisterProcessWorker("Cleanup");

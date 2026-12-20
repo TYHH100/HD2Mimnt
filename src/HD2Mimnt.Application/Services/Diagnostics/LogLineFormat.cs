@@ -2,7 +2,7 @@ using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Text;
 
-namespace HD2Mimnt.UI.Services;
+namespace HD2Mimnt.Application.Services;
 
 /// <summary>
 /// 日志文本格式的唯一出口：写入端、界面解析、导出共用同一套规则，

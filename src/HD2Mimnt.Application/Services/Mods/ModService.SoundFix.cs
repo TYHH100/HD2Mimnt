@@ -1,5 +1,6 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -35,7 +36,11 @@ public partial class ModService
                 mod.Hash = oldHash; mod.ContentFingerprint = oldFingerprint;
                 mod.Size = oldSize; mod.ModifiedAt = oldModified; mod.ResourceTypeIds = oldTypes;
                 try { await transaction.RollbackAsync(); }
-                catch (Exception rollback) { throw new AggregateException(error, rollback); }
+                catch (Exception rollback)
+                {
+                    _logger?.LogError(rollback, "音效修复失败后回滚文件失败: ModId={ModId}", id);
+                    throw new AggregateException(error, rollback);
+                }
                 throw;
             }
             RaiseModsChanged();
