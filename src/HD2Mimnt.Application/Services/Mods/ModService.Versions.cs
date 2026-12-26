@@ -88,16 +88,63 @@ public partial class ModService
         return (await File.ReadAllBytesAsync(path, token), false);
     }
 
-    /// <summary>任一侧含 NUL 字节或不是合法 UTF-8 时按二进制处理。</summary>
+    private static readonly System.Text.Encoding StrictUtf8 = new System.Text.UTF8Encoding(false, true);
+    private static readonly Lazy<System.Text.Encoding> StrictGb18030 = new(() =>
+    {
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        return System.Text.Encoding.GetEncoding(54936,
+            System.Text.EncoderFallback.ExceptionFallback, System.Text.DecoderFallback.ExceptionFallback);
+    });
+
+    /// <summary>
+    /// 优先按 BOM 识别 UTF-16/UTF-32；无 BOM 时依次尝试严格 UTF-8 与严格 GB18030（兼容 GBK 文本）。
+    /// 字节或解码结果含 NUL、或所有候选编码均解码失败时按二进制处理。
+    /// </summary>
     private static bool TryDecodeText(byte[]? bytes, out string? text)
     {
         text = null;
         if (bytes == null) return true;
+        if (bytes.Length == 0) { text = ""; return true; }
+
+        // UTF-32 LE 的 BOM（FF FE 00 00）以 UTF-16 LE 的 BOM 开头，必须先判断 UTF-32。
+        System.Text.Encoding? bomEncoding = null;
+        if (bytes.Length >= 4 && bytes[0] == 0x00 && bytes[1] == 0x00 && bytes[2] == 0xFE && bytes[3] == 0xFF)
+            bomEncoding = new System.Text.UTF32Encoding(true, true, true);
+        else if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xFE && bytes[2] == 0x00 && bytes[3] == 0x00)
+            bomEncoding = new System.Text.UTF32Encoding(false, true, true);
+        else if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            bomEncoding = new System.Text.UnicodeEncoding(false, true, true);
+        else if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            bomEncoding = new System.Text.UnicodeEncoding(true, true, true);
+
+        if (bomEncoding != null)
+        {
+            try
+            {
+                var decoded = bomEncoding.GetString(bytes);
+                if (decoded.Length > 0 && decoded[0] == '\uFEFF') decoded = decoded[1..];
+                if (decoded.IndexOf('\0') >= 0) return false;
+                text = decoded;
+                return true;
+            }
+            catch (System.Text.DecoderFallbackException) { return false; }
+        }
+
         if (bytes.AsSpan().IndexOf((byte)0) >= 0) return false;
         try
         {
-            text = new System.Text.UTF8Encoding(false, true).GetString(bytes);
-            if (text.Length > 0 && text[0] == '\uFEFF') text = text[1..];
+            var utf8 = StrictUtf8.GetString(bytes);
+            if (utf8.Length > 0 && utf8[0] == '\uFEFF') utf8 = utf8[1..];
+            text = utf8;
+            return true;
+        }
+        catch (System.Text.DecoderFallbackException) { }
+
+        try
+        {
+            var ansi = StrictGb18030.Value.GetString(bytes);
+            if (ansi.IndexOf('\0') >= 0) return false;
+            text = ansi;
             return true;
         }
         catch (System.Text.DecoderFallbackException) { return false; }

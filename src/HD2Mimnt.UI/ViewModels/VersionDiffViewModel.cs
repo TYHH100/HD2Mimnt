@@ -74,12 +74,11 @@ public partial class VersionDiffViewModel : ObservableObject
             var diff = await Task.Run(() => VersionDiffBuilder.Build(content.CurrentText, content.SelectedText));
             Lines = diff.Lines;
             HasContent = diff.Lines.Count > 0;
-            if (diff.Approximate)
-                ShowMessage(UiLocalization.Current["Versions.Diff.Approximate"]);
-            else if (diff.Truncated)
-                ShowMessage(UiLocalization.Current.Format("Versions.Diff.Truncated", VersionDiffBuilder.MaxRows));
-            else if (!HasContent)
-                ShowMessage(UiLocalization.Current["Versions.Compare.Same"]);
+            var notes = new List<string>(2);
+            if (diff.Approximate) notes.Add(UiLocalization.Current["Versions.Diff.Approximate"]);
+            if (diff.Truncated) notes.Add(UiLocalization.Current.Format("Versions.Diff.Truncated", VersionDiffBuilder.MaxRows));
+            if (notes.Count > 0) ShowMessage(string.Join(" ", notes));
+            else if (!HasContent) ShowMessage(UiLocalization.Current["Versions.Compare.Same"]);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {

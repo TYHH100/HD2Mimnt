@@ -145,6 +145,83 @@ public sealed class LocalVersionCompareTests : IDisposable
         Assert.Equal(VersionDiffBuilder.MaxRows, diff.Lines.Count);
     }
 
+    [Fact]
+    public void DiffBuilder_DoesNotHideOnlyDifferenceBeyondRow800()
+    {
+        var lines = Enumerable.Range(0, 5000).Select(index => "common-line-" + index).ToArray();
+        var modified = (string[])lines.Clone();
+        modified[4200] = "ONLY-DIFF-AT-LINE-4201";
+
+        var diff = VersionDiffBuilder.Build(string.Join("\n", lines), string.Join("\n", modified));
+
+        Assert.False(diff.Truncated);
+        Assert.False(diff.Approximate);
+        var changed = Assert.Single(diff.Lines.Where(row => row.LeftChanged || row.RightChanged).ToList());
+        Assert.Equal("4201", changed.LeftNumber);
+        Assert.Equal("ONLY-DIFF-AT-LINE-4201", changed.RightText);
+        Assert.Contains(diff.Lines, row => row.LeftText == "⋮" && !row.LeftChanged);
+    }
+
+    [Fact]
+    public void DiffBuilder_AlignsLargeFilesByContentInsteadOfLineIndex()
+    {
+        // 约 300 KB（6,000 行 × 50 字节）文本：前部插入 1 行使后续行号整体偏移，总乘积远超旧的 2,000,000 上限。
+        static string Line(int index) => $"key_{index:D4} = \"value_{index}_0123456789abcdef0123456789abcdef\"";
+        var leftLines = Enumerable.Range(0, 6000).Select(Line).ToArray();
+        leftLines[1499] = "REPLACED-CURRENT";
+        var rightLines = leftLines.Take(1200)
+            .Append("INSERTED-LINE-1200")
+            .Concat(leftLines.Skip(1200).Take(299))
+            .Append("REPLACED-SELECTED")
+            .Concat(leftLines.Skip(1500))
+            .ToArray();
+
+        var diff = VersionDiffBuilder.Build(string.Join("\n", leftLines), string.Join("\n", rightLines));
+
+        Assert.False(diff.Approximate);
+        Assert.False(diff.Truncated);
+        Assert.Contains(diff.Lines, row => row.RightText == "INSERTED-LINE-1200" && row.RightChanged);
+        Assert.Contains(diff.Lines, row => row.LeftText == "REPLACED-CURRENT" && row.LeftChanged);
+        Assert.Contains(diff.Lines, row => row.RightText == "REPLACED-SELECTED" && row.RightChanged);
+    }
+
+    [Fact]
+    public async Task ReadLocalVersionFile_DecodesUtf16AndGbkTextWithoutTreatingBinaryAsText()
+    {
+        await _settings.SetSettingAsync(SettingKeys.KeepModVersions, true);
+        System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+        var gb18030 = System.Text.Encoding.GetEncoding(54936);
+        var utf16 = System.Text.Encoding.Unicode.GetPreamble()
+            .Concat(System.Text.Encoding.Unicode.GetBytes("第一行配置\r\n第二行旧值")).ToArray();
+        var utf16New = System.Text.Encoding.Unicode.GetPreamble()
+            .Concat(System.Text.Encoding.Unicode.GetBytes("第一行配置\r\n第二行新值")).ToArray();
+        var gbk = gb18030.GetBytes("名称=护甲皮肤\n数值=100");
+        var gbkNew = gb18030.GetBytes("名称=护甲皮肤\n数值=200");
+        // 无 NUL 但含 GB18030 非法前导字节 0xFF 的序列仍应判为二进制。
+        var nonText = new byte[] { 0xFF, 0xFF, 0x81, 0x30, 0x20, 0x41, 0xFE };
+
+        var id = await _mods.ImportModAsync(CreateArchiveBytes("1",
+            ("0123456789abcdef.patch_0", new byte[] { 1, 2, 3 }),
+            ("utf16.txt", utf16), ("gbk.txt", gbk), ("raw.dat", nonText)));
+        await _mods.UpdateFromLocalArchiveAsync(id, CreateArchiveBytes("2",
+            ("0123456789abcdef.patch_0", new byte[] { 1, 2, 4 }),
+            ("utf16.txt", utf16New), ("gbk.txt", gbkNew), ("raw.dat", nonText)));
+        var saved = Assert.Single(await _mods.GetLocalVersionsAsync(id));
+
+        var utf16Content = await _mods.ReadLocalVersionFileAsync(id, saved.Id, "utf16.txt");
+        Assert.True(utf16Content.IsText);
+        Assert.Equal("第一行配置\r\n第二行旧值", utf16Content.SelectedText);
+        Assert.Equal("第一行配置\r\n第二行新值", utf16Content.CurrentText);
+
+        var gbkContent = await _mods.ReadLocalVersionFileAsync(id, saved.Id, "gbk.txt");
+        Assert.True(gbkContent.IsText);
+        Assert.Contains("数值=200", gbkContent.CurrentText);
+        Assert.Contains("数值=100", gbkContent.SelectedText);
+
+        var binaryContent = await _mods.ReadLocalVersionFileAsync(id, saved.Id, "raw.dat");
+        Assert.False(binaryContent.IsText);
+    }
+
     private string CreateArchive(string version, params (string Path, string Content)[] files)
         => CreateArchiveBytes(version, files.Select(file =>
             (file.Path, System.Text.Encoding.UTF8.GetBytes(file.Content))).ToArray());
