@@ -58,6 +58,7 @@ public static class PatchResourceIndexReader
                     resources.Add(new(id, type, size, BinaryPrimitives.ReadUInt32LittleEndian(entry[60..]),
                         BinaryPrimitives.ReadUInt32LittleEndian(entry[64..]), unitVersion)
                     {
+                        DataOffset = offset,
                         StreamOffset = BinaryPrimitives.ReadUInt64LittleEndian(entry[24..]),
                         GpuOffset = BinaryPrimitives.ReadUInt64LittleEndian(entry[32..]),
                         TextureMemory = readTextureMetadata && type == 0xcd4238c6a0c69e32

@@ -5085,4 +5085,49 @@ Resources read: {3}</value>
   <data name="TutorialMaker.ActionPickOtherPage" xml:space="preserve">
     <value>The action target is on page {0} while the step is on page {1}: preview plays only the current page, so this action will be skipped.</value>
   </data>
+  <data name="UI.ResourceRelationships" xml:space="preserve">
+    <value>Resource relationships</value>
+  </data>
+  <data name="UI.ResourceRelationshipsHelp" xml:space="preserve">
+    <value>Analyzes references between resources to show which mods this mod depends on, or which mods reference it.</value>
+  </data>
+  <data name="UI.RelationshipsLoading" xml:space="preserve">
+    <value>Analyzing resource references…</value>
+  </data>
+  <data name="UI.RelationshipsEmpty" xml:space="preserve">
+    <value>No resource references to other mods found</value>
+  </data>
+  <data name="UI.RelationshipsDependsOn" xml:space="preserve">
+    <value>Depends on (resources provided by other mods)</value>
+  </data>
+  <data name="UI.RelationshipsDependedBy" xml:space="preserve">
+    <value>Referenced by (other mods use resources provided here)</value>
+  </data>
+  <data name="UI.RelationshipsError" xml:space="preserve">
+    <value>Analysis failed: {0}</value>
+  </data>
+  <data name="UI.RelationshipResourceCount" xml:space="preserve">
+    <value>{0} resources</value>
+  </data>
+  <data name="UI.RelationshipsSharedPrerequisite" xml:space="preserve">
+    <value>Shared prerequisite</value>
+  </data>
+  <data name="UI.RelationshipsLoaderChoices" xml:space="preserve">
+    <value>Loader (choose one)</value>
+  </data>
+  <data name="UI.RelationshipsLoaderEither" xml:space="preserve">
+    <value>Install either one</value>
+  </data>
+  <data name="UI.RelationshipsLoader" xml:space="preserve">
+    <value>Loader</value>
+  </data>
+  <data name="UI.RelationshipsLoaderChoice" xml:space="preserve">
+    <value>Either/or</value>
+  </data>
+  <data name="UI.RelationshipsLoaderRoleHd2Cl" xml:space="preserve">
+    <value>HD2CL loader</value>
+  </data>
+  <data name="UI.RelationshipsLoaderRoleIas" xml:space="preserve">
+    <value>IAS 2.0 loader</value>
+  </data>
 </root>

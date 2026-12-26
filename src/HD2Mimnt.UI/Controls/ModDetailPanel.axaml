@@ -320,6 +320,94 @@
           </StackPanel>
         </Border>
 
+        <!-- Resource relationships -->
+        <Border Classes="section" IsVisible="{Binding Relationships.IsActive}">
+          <StackPanel Spacing="8">
+            <TextBlock Text="{loc:Loc UI.ResourceRelationships}" FontSize="16" FontWeight="SemiBold"/>
+            <TextBlock Text="{loc:Loc UI.ResourceRelationshipsHelp}" Classes="caption-text" TextWrapping="Wrap"/>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding Relationships.IsLoading}"/>
+            <TextBlock Text="{Binding Relationships.StatusText}" Classes="caption-text" TextWrapping="Wrap"
+                       IsVisible="{Binding Relationships.IsLoading}"/>
+            <TextBlock Text="{Binding Relationships.ErrorMessage}" Foreground="{DynamicResource ErrorBrush}"
+                       TextWrapping="Wrap" IsVisible="{Binding Relationships.IsErrorVisible}"/>
+            <TextBlock Text="{Binding Relationships.StatusText}" Classes="caption-text" TextWrapping="Wrap"
+                       IsVisible="{Binding Relationships.IsEmptyStateVisible}"/>
+            <StackPanel Spacing="6" IsVisible="{Binding Relationships.HasLoaderChoices}">
+              <TextBlock Text="{loc:Loc UI.RelationshipsLoaderChoices}" Classes="detail-label"/>
+              <ItemsControl ItemsSource="{Binding Relationships.LoaderChoices}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ModLoaderChoiceViewModel">
+                    <Border Background="{DynamicResource Surface3Brush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                      <StackPanel Spacing="4">
+                        <TextBlock Text="{Binding OptionsText}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Hint}" Classes="caption-text" TextWrapping="Wrap"/>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Spacing="6" IsVisible="{Binding Relationships.HasDependsOn}">
+              <TextBlock Text="{loc:Loc UI.RelationshipsDependsOn}" Classes="detail-label"/>
+              <ItemsControl ItemsSource="{Binding Relationships.DependsOn}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ModRelationshipItemViewModel">
+                    <Border Background="{DynamicResource Surface3Brush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                          <TextBlock Text="{Binding TargetModName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding TargetModName}"/>
+                          <Border Grid.Column="1" Classes="chip" IsVisible="{Binding IsTagged}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding KindText}" FontSize="11" Classes="muted"/>
+                          </Border>
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Classes="caption-text" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Samples}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis"
+                                         ToolTip.Tip="{Binding}" FontFamily="Consolas"/>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+            <StackPanel Spacing="6" IsVisible="{Binding Relationships.HasDependedBy}">
+              <TextBlock Text="{loc:Loc UI.RelationshipsDependedBy}" Classes="detail-label"/>
+              <ItemsControl ItemsSource="{Binding Relationships.DependedBy}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ModRelationshipItemViewModel">
+                    <Border Background="{DynamicResource Surface3Brush}" CornerRadius="6" Padding="10,8" Margin="0,0,0,6">
+                      <StackPanel Spacing="4">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                          <TextBlock Text="{Binding TargetModName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding TargetModName}"/>
+                          <Border Grid.Column="1" Classes="chip" IsVisible="{Binding IsTagged}" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding KindText}" FontSize="11" Classes="muted"/>
+                          </Border>
+                          <TextBlock Grid.Column="2" Text="{Binding CountText}" Classes="caption-text" VerticalAlignment="Center"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Samples}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                              <TextBlock Text="{Binding}" FontSize="11" Classes="muted" TextTrimming="CharacterEllipsis"
+                                         ToolTip.Tip="{Binding}" FontFamily="Consolas"/>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
         <Button x:Name="PreviewDetailModelButton" Content="{loc:Loc ModelPreview.Title}" Click="PreviewModel" HorizontalAlignment="Stretch"/>
         <Button x:Name="PreviewDetailAudioButton" Content="{loc:Loc AudioPreview.Title}" Click="PreviewAudio" HorizontalAlignment="Stretch"/>
         <Border Classes="section" IsVisible="{Binding CheckCompatibilityCommand, Converter={StaticResource NotNullConverter}}">

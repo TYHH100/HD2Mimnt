@@ -45,6 +45,8 @@ public partial class ModItemViewModel : ObservableObject
     public ModCompatibilityBadgeViewModel? CompatibilityBadge { get; set; }
     public System.Windows.Input.ICommand? CheckCompatibilityCommand { get; set; }
     [ObservableProperty] private ModVersionsViewModel? _localVersions;
+    /// <summary>详情面板的资源引用关系区块；实例恒定，未打开详情时保持空闲隐藏。</summary>
+    public ModRelationshipsViewModel Relationships { get; } = new();
 
     public void ApplyContent(Mod saved)
     {

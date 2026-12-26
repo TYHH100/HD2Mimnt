@@ -13,6 +13,8 @@ public partial class ProfileViewModel
     public event Func<Task>? ModContentChanged;
     private CancellationTokenSource? _detailLoadCts;
     private Task _detailLoadTask = Task.CompletedTask;
+    private CancellationTokenSource? _detailRelationshipCts;
+    private Task _detailRelationshipTask = Task.CompletedTask;
 
     public event EventHandler<ModItemViewModel>? ModUpdatesRequested;
     public event Func<Task>? ModDeleted;
@@ -77,6 +79,41 @@ public partial class ProfileViewModel
         var cancellation = new CancellationTokenSource();
         _detailLoadCts = cancellation;
         _detailLoadTask = LoadModDetailAsync(profileMod, detail, cancellation);
+        StartRelationshipAnalysis(detail, SelectedProfile?.Id);
+    }
+
+    /// <summary>配置页按当前查看配置的启用成员和部署顺序分析资源引用关系。</summary>
+    private void StartRelationshipAnalysis(ModItemViewModel mod, Guid? profileId)
+    {
+        _detailRelationshipCts?.Cancel();
+        if (_relationshipService == null)
+        {
+            mod.Relationships.Reset();
+            return;
+        }
+        mod.Relationships.BeginLoad();
+        var cancellation = new CancellationTokenSource();
+        _detailRelationshipCts = cancellation;
+        _detailRelationshipTask = LoadModRelationshipsAsync(mod, profileId, cancellation);
+    }
+
+    private async Task LoadModRelationshipsAsync(ModItemViewModel mod, Guid? profileId, CancellationTokenSource cancellation)
+    {
+        try
+        {
+            var report = await _relationshipService!.AnalyzeAsync(mod.Id, profileId, cancellation.Token);
+            if (!cancellation.IsCancellationRequested) mod.Relationships.Apply(report);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!cancellation.IsCancellationRequested) mod.Relationships.Fail(ex.Message);
+        }
+        finally
+        {
+            if (ReferenceEquals(_detailRelationshipCts, cancellation)) _detailRelationshipCts = null;
+            cancellation.Dispose();
+        }
     }
 
     private async Task LoadModDetailAsync(ProfileModViewModel profileMod, ModItemViewModel detail,
@@ -276,6 +313,7 @@ public partial class ProfileViewModel
     {
         LocalVersions.Cancel();
         _detailLoadCts?.Cancel();
+        _detailRelationshipCts?.Cancel();
         if (SelectedModDetail != null) SelectedModDetail.IsCalculatingHash = false;
         SelectedModDetail = null;
         IsDetailPanelOpen = false;
@@ -285,6 +323,7 @@ public partial class ProfileViewModel
     {
         CloseDetailPanel();
         await _detailLoadTask;
+        await _detailRelationshipTask;
         await LocalVersions.StopAsync();
     }
 

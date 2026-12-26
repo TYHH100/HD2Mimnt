@@ -28,6 +28,7 @@ public partial class ProfileViewModel : ObservableObject
     private readonly SettingsService _settingsService;
     private readonly OptionTranslationService? _optionTranslation;
     private readonly ImagePreviewService? _imagePreview;
+    private readonly ModResourceRelationshipService? _relationshipService;
 
     // 拖放落点在视图层走 fire-and-forget：写入可能仍在飞行时用户就点了关闭。
     // 关闭流程据此等一个有限窗口，否则本次排序会随进程退出被 SQLite 回滚。
@@ -496,8 +497,9 @@ public partial class ProfileViewModel : ObservableObject
     public bool IsProfileModsErrorStateVisible => HasSelectedProfile && !IsProfileModsLoading && HasProfileModsError;
     public bool HasNoAvailableMods => AvailableLibraryMods.Count == 0;
 
-    public ProfileViewModel(ProfileService profileService, ModService modService, NotificationService notificationService, IConfirmationService confirmationService, SettingsService settingsService, ImagePreviewService? imagePreview = null, DeploymentService? deploymentService = null, ModCompatibilityViewModel? compatibility = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null, OptionTranslationService? optionTranslation = null, ModGpuUsageService? gpuUsageService = null)
+    public ProfileViewModel(ProfileService profileService, ModService modService, NotificationService notificationService, IConfirmationService confirmationService, SettingsService settingsService, ImagePreviewService? imagePreview = null, DeploymentService? deploymentService = null, ModCompatibilityViewModel? compatibility = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null, OptionTranslationService? optionTranslation = null, ModGpuUsageService? gpuUsageService = null, ModResourceRelationshipService? relationshipService = null)
     {
+        _relationshipService = relationshipService;
         _gpuUsageService = gpuUsageService;
         _optionTranslation = optionTranslation;
         ModelPreview = modelPreview;

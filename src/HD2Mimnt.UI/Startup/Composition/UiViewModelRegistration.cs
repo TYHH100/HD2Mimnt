@@ -65,7 +65,8 @@ internal static class UiViewModelRegistration
             sp.GetRequiredService<LuaExtractionService>(), sp.GetRequiredService<IPluginService>(),
             sp.GetRequiredService<TaskService>(), sp.GetRequiredService<ModGpuUsageService>(),
             sp.GetRequiredService<HellForgeModSyncService>(), sp.GetRequiredService<TextureDownscaleViewModel>(),
-            sp.GetRequiredService<ModContentSearchService>()));
+            sp.GetRequiredService<ModContentSearchService>(),
+            sp.GetRequiredService<ModResourceRelationshipService>()));
 
         services.AddTransient(sp => new ProfileViewModel(
             sp.GetRequiredService<ProfileService>(),
@@ -77,7 +78,8 @@ internal static class UiViewModelRegistration
             sp.GetRequiredService<DeploymentService>(),
             sp.GetRequiredService<ModCompatibilityViewModel>(), sp.GetRequiredService<ModelPreviewViewModel>(), sp.GetRequiredService<AudioPreviewViewModel>(),
             sp.GetRequiredService<OptionTranslationService>(),
-            sp.GetRequiredService<ModGpuUsageService>()));
+            sp.GetRequiredService<ModGpuUsageService>(),
+            sp.GetRequiredService<ModResourceRelationshipService>()));
 
         services.AddTransient(sp => new ConflictsViewModel(
             sp.GetRequiredService<ConflictDetectionService>(),

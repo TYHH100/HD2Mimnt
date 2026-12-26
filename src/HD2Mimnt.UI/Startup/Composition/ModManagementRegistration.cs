@@ -75,6 +75,7 @@ internal static class ModManagementRegistration
             sp.GetService<ILogger<ExternalManagerMigrationService>>()));
 
         services.AddSingleton<ConflictDetectionService>();
+        services.AddSingleton<ModResourceRelationshipService>();
         services.AddSingleton<ModGpuUsageService>();
         services.AddSingleton<IModCompatibilityAnalyzer, ModCompatibilityAnalyzer>();
         services.AddSingleton<ICompatibilityResultStore, CompatibilityResultRepository>();

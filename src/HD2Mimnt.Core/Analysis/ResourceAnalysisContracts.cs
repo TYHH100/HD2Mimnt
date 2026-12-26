@@ -7,6 +7,7 @@ namespace HD2Mimnt.Core.Analysis;
 public readonly record struct PatchResourceEntry(ulong ResourceId, ulong TypeId, uint DataSize,
     uint StreamSize, uint GpuSize, uint? UnitVersion)
 {
+    public ulong DataOffset { get; init; }
     public ulong StreamOffset { get; init; }
     public ulong GpuOffset { get; init; }
     public DdsTextureMemoryInfo? TextureMemory { get; init; }

@@ -58,6 +58,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     private readonly IPluginService? _pluginService;
     private readonly TaskService? _taskService;
     private readonly ModContentSearchService? _contentSearchService;
+    private readonly ModResourceRelationshipService? _relationshipService;
     private CancellationTokenSource? _luaExtractionCts;
 
     /// <summary>插件贡献到模组右键菜单的命令（已启用插件、按授权状态标注）。</summary>
@@ -96,6 +97,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     private bool _selectionSyncInProgress;
     private readonly ModSelection<ModItemViewModel> _modSelection;
     private CancellationTokenSource? _detailHashCts;
+    private CancellationTokenSource? _detailRelationshipCts;
 
     [ObservableProperty]
     private ObservableCollection<ModItemViewModel> _filteredMods = new();
@@ -466,9 +468,11 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
         LuaExtractionService? luaExtraction = null, IPluginService? pluginService = null,
         TaskService? taskService = null, ModGpuUsageService? gpuUsageService = null,
         HellForgeModSyncService? hellForgeSync = null, TextureDownscaleViewModel? textureDownscale = null,
-        ModContentSearchService? contentSearchService = null)
+        ModContentSearchService? contentSearchService = null,
+        ModResourceRelationshipService? relationshipService = null)
     {
         _contentSearchService = contentSearchService;
+        _relationshipService = relationshipService;
         _gpuUsageService = gpuUsageService;
         _taskService = taskService;
         _pluginService = pluginService;
@@ -2393,6 +2397,8 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
             mod.SetTagColorHandler = null;
             mod.IsEditingMetadata = false;
             mod.IsCalculatingHash = false;
+            _detailRelationshipCts?.Cancel();
+            mod.Relationships.Reset();
             return;
         }
 
@@ -2413,6 +2419,41 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
             var cancellation = new CancellationTokenSource();
             _detailHashCts = cancellation;
             _ = LoadDetailHashAsync(mod, cancellation);
+        }
+        StartRelationshipAnalysis(mod, null);
+    }
+
+    /// <summary>库页按全库模组分析资源引用关系；取消上一次详情请求，避免旧结果覆盖新打开的模组。</summary>
+    private void StartRelationshipAnalysis(ModItemViewModel mod, Guid? profileId)
+    {
+        _detailRelationshipCts?.Cancel();
+        if (_relationshipService == null)
+        {
+            mod.Relationships.Reset();
+            return;
+        }
+        mod.Relationships.BeginLoad();
+        var cancellation = new CancellationTokenSource();
+        _detailRelationshipCts = cancellation;
+        _ = LoadModRelationshipsAsync(mod, profileId, cancellation);
+    }
+
+    private async Task LoadModRelationshipsAsync(ModItemViewModel mod, Guid? profileId, CancellationTokenSource cancellation)
+    {
+        try
+        {
+            var report = await _relationshipService!.AnalyzeAsync(mod.Id, profileId, cancellation.Token);
+            if (!cancellation.IsCancellationRequested) mod.Relationships.Apply(report);
+        }
+        catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
+        catch (Exception ex)
+        {
+            if (!cancellation.IsCancellationRequested) mod.Relationships.Fail(ex.Message);
+        }
+        finally
+        {
+            if (ReferenceEquals(_detailRelationshipCts, cancellation)) _detailRelationshipCts = null;
+            cancellation.Dispose();
         }
     }
 
@@ -2450,6 +2491,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     {
         LocalVersions.Cancel();
         _detailHashCts?.Cancel();
+        _detailRelationshipCts?.Cancel();
         IsDetailPanelOpen = false;
         SelectedModDetail = null;
     }

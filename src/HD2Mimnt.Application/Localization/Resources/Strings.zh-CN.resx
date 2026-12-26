@@ -5046,4 +5046,49 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="TutorialMaker.ActionPickOtherPage" xml:space="preserve">
     <value>动作目标在第 {0} 页，而步骤在第 {1} 页：预览只播放当前页，这段动作会被跳过。</value>
   </data>
+  <data name="UI.ResourceRelationships" xml:space="preserve">
+    <value>资源引用关系</value>
+  </data>
+  <data name="UI.ResourceRelationshipsHelp" xml:space="preserve">
+    <value>解析资源之间的引用关系，显示本模组依赖哪些模组，或被哪些模组引用。</value>
+  </data>
+  <data name="UI.RelationshipsLoading" xml:space="preserve">
+    <value>正在分析资源引用关系…</value>
+  </data>
+  <data name="UI.RelationshipsEmpty" xml:space="preserve">
+    <value>未发现与其他模组的资源引用关系</value>
+  </data>
+  <data name="UI.RelationshipsDependsOn" xml:space="preserve">
+    <value>依赖的模组（引用了它们提供的资源）</value>
+  </data>
+  <data name="UI.RelationshipsDependedBy" xml:space="preserve">
+    <value>被依赖（其他模组引用了本模组提供的资源）</value>
+  </data>
+  <data name="UI.RelationshipsError" xml:space="preserve">
+    <value>分析失败：{0}</value>
+  </data>
+  <data name="UI.RelationshipResourceCount" xml:space="preserve">
+    <value>{0} 个资源</value>
+  </data>
+  <data name="UI.RelationshipsSharedPrerequisite" xml:space="preserve">
+    <value>共享前置</value>
+  </data>
+  <data name="UI.RelationshipsLoaderChoices" xml:space="preserve">
+    <value>加载器（二选一）</value>
+  </data>
+  <data name="UI.RelationshipsLoaderEither" xml:space="preserve">
+    <value>任选其一即可</value>
+  </data>
+  <data name="UI.RelationshipsLoader" xml:space="preserve">
+    <value>加载器</value>
+  </data>
+  <data name="UI.RelationshipsLoaderChoice" xml:space="preserve">
+    <value>二选一</value>
+  </data>
+  <data name="UI.RelationshipsLoaderRoleHd2Cl" xml:space="preserve">
+    <value>HD2CL 加载器</value>
+  </data>
+  <data name="UI.RelationshipsLoaderRoleIas" xml:space="preserve">
+    <value>IAS 2.0 引导包</value>
+  </data>
 </root>

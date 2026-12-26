@@ -31,16 +31,21 @@ internal static partial class PatchDeploymentPlanner
     }
 
     internal static List<string> CollectSelectedFiles(Mod mod, string? optionsJson, CancellationToken cancellationToken)
+        => CollectSelectedFiles(mod, optionsJson, cancellationToken, null);
+
+    internal static List<string> CollectSelectedFiles(Mod mod, string? optionsJson, CancellationToken cancellationToken,
+        ModManifest? manifestOverride)
     {
-        var state = ProfileModOptionResolver.ResolveEffective(mod.Manifest, optionsJson);
-        var plan = ProfileModOptionResolver.ResolveDeployPlan(mod.Manifest, state);
+        var manifest = manifestOverride ?? mod.Manifest;
+        var state = ProfileModOptionResolver.ResolveEffective(manifest, optionsJson);
+        var plan = ProfileModOptionResolver.ResolveDeployPlan(manifest, state);
         if (plan.Scope == OptionDeployScope.InvalidSelection)
             return new();
 
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.Path));
         var directories = plan.Scope == OptionDeployScope.DirectoryList
             ? plan.Directories
-            : FullDirectoryRoots(root, mod.Manifest, state);
+            : FullDirectoryRoots(root, manifest, state);
         var files = new List<string>();
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var relative in directories)
