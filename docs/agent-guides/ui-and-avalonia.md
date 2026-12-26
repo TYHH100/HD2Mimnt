@@ -169,3 +169,5 @@
 
 - 版本号在所有 UI 展示位置统一**不带 `v` 前缀**：`AppInfo.Version`（源自 `Directory.Build.props` 的 `<Version>`）本身无前缀，主窗口徽章直接绑定 `AppVersion`（`dd4ba30` 已去掉 `StringFormat='v{0}'`），浏览模组卡片 `BrowseModCardViewModel.FormatVersion` 只做 `Trim` 与去前导 `v/V`（`dev/70`、`0.4.0.1` 原样显示，不再补 `v`）。新增任何版本展示点都不得手动拼 `v`，并同步更新断言：曾出现徽章代码已去 `v` 但 `VersionDisplayUiTests.VersionDisplays_ShouldFollowSingleBuildVersion` 仍断言 `v{AppInfo.Version}` 而失败。回归用例 `BrowseModCard_ShouldStripLeadingVFromVersion`。
 
+- 主窗口 `ExtendClientAreaToDecorationsHint=True` 下系统/主题自绘的窗口按钮（最小化/最大化/关闭，右侧约 180px 宽）画在 y=0..40 且位于所有客户区内容之上；挂在 `ApplicationSurface` 且 `Grid.RowSpan="3"` 的全屏浮层即使加遮罩盖住标题栏，浮层内的关闭按钮也绝不能落进这块区域。统一把卡片/关闭按钮放到标题栏以下（卡片 `Margin` 顶部 ≥52，或原图预览关闭按钮 `Margin="0,56,24,0"`，按钮顶边 `y≥44`），避免关闭预览变成关闭整个软件；原图预览关闭按钮另加 `Surface2Brush` 底与描边和窗口关闭图标区分。查找子控件内部按钮要在所属 `UserControl` 的 namescope 上调 `FindControl`（`window.FindControl` 跨不了 UserControl namescope 会返回 null）。回归 `OverlayCloseButtons_ShouldStayBelowTitleBarAndReceiveClicks` 在 1280×800 与最小 960×600 下断言顶边坐标、`InputHitTest` 命中与实际点击关闭预览。来源：https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Avalonia.Controls/Window.cs
+

@@ -5,7 +5,7 @@
              IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="12" Padding="16">
+            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="12,52,12,12" Padding="16">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel Spacing="3">

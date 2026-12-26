@@ -5,14 +5,14 @@
              IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="24" Padding="18" MaxWidth="900">
+            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="24,52,24,24" Padding="18" MaxWidth="900">
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="3">
             <TextBlock Text="纹理降采样" Classes="section-title"/>
             <TextBlock Text="{Binding Title}" Classes="muted" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
-          <Button Grid.Column="1" Classes="icon-button" Command="{Binding CloseOverlayCommand}" ToolTip.Tip="关闭">
+          <Button x:Name="CloseTextureDownscaleButton" Grid.Column="1" Classes="icon-button" Command="{Binding CloseOverlayCommand}" ToolTip.Tip="关闭">
             <controls:UtilityIcon Kind="Close"/>
           </Button>
         </Grid>

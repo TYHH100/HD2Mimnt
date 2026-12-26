@@ -144,7 +144,7 @@
     <Border Background="{DynamicResource OverlayScrimBrush}" IsVisible="{Binding IsTaskCenterOpen}" Grid.RowSpan="3" ZIndex="200" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
               CornerRadius="{DynamicResource OverlayCornerRadius}"
-              MaxWidth="680" MaxHeight="560" Margin="24" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
+              MaxWidth="680" MaxHeight="560" Margin="24,52,24,24" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
         <Grid RowDefinitions="Auto,*">
           <Button Command="{Binding CloseTaskCenterCommand}" Classes="icon-button" HorizontalAlignment="Right" ToolTip.Tip="{loc:Loc Common.Close}"><controls:UtilityIcon Kind="Close"/></Button>
           <views:TaskCenterView Grid.Row="1" DataContext="{Binding TaskCenterViewModel}"/>

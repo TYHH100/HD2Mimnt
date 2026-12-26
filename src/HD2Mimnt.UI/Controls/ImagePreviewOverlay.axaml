@@ -26,9 +26,13 @@
                      Opacity="0.75" FontSize="12" TextAlignment="Center"/>
         </StackPanel>
       </Border>
-      <Button Classes="icon-button" Command="{Binding CloseCommand}" HorizontalAlignment="Right" VerticalAlignment="Top"
-              Margin="0,16,16,0" ToolTip.Tip="{loc:Loc UI.ClosePreviewEsc}" Foreground="{DynamicResource ImagePreviewForegroundBrush}">
-        <controls:UtilityIcon Kind="Close"/>
+      <!-- 关闭按钮必须避开顶部 40px 窗口自绘标题栏按钮（y=0..40），否则会被最小化/最大化/关闭按钮盖住导致误关整个软件。 -->
+      <Button x:Name="CloseImagePreviewButton" Classes="icon-button" Command="{Binding CloseCommand}" HorizontalAlignment="Right" VerticalAlignment="Top"
+              Margin="0,56,24,0" Width="36" Height="36" Padding="10"
+              Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+              CornerRadius="{DynamicResource OverlayCornerRadius}"
+              ToolTip.Tip="{loc:Loc UI.ClosePreviewEsc}" Foreground="{DynamicResource TextPrimaryBrush}">
+        <controls:UtilityIcon Kind="Close" Width="16" Height="16"/>
       </Button>
       <TextBlock Text="{Binding Title}" Classes="caption-text" Foreground="{DynamicResource ImagePreviewForegroundBrush}"
                  HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="24,0,24,18"

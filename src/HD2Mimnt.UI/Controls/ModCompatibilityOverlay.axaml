@@ -18,7 +18,7 @@
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border x:Name="CompatibilitySurface" Background="{DynamicResource Surface2Brush}"
             BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" CornerRadius="{DynamicResource OverlayCornerRadius}"
-            Padding="16" Margin="16" MaxWidth="1120" MaxHeight="760" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+            Padding="16" Margin="16,52,16,16" MaxWidth="1120" MaxHeight="760" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
       <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="3"><TextBlock x:Name="CompatibilityTitle" Text="{loc:Loc Compatibility.Title}" Classes="section-title"/>
