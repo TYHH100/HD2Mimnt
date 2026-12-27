@@ -3865,6 +3865,8 @@
   <data name="Settings.Experimental.Help" xml:space="preserve"><value>这里的功能仍在验证中，默认关闭。它们可能随时调整、表现异常或在后续版本中移除，请仅在愿意承担测试风险时开启。</value></data>
   <data name="Settings.Experimental.TextureDownscale" xml:space="preserve"><value>纹理降采样工具</value></data>
   <data name="Settings.Experimental.TextureDownscaleHelp" xml:space="preserve"><value>在模组库右键菜单中增加「纹理降采样…」。它会改写模组 patch 包内的纹理，把高分辨率贴图替换为降采样副本并重建 mip 链，目标尺寸可选 1×1 至 4K。改写前会备份模组，单张失败会回滚，但画质与实际游戏内表现仍需验证。默认关闭。</value></data>
+  <data name="Settings.Experimental.ResourceRelationships" xml:space="preserve"><value>资源引用关系</value></data>
+  <data name="Settings.Experimental.ResourceRelationshipsHelp" xml:space="preserve"><value>在模组详情中展示跨模组资源引用、加载器与共享渲染前置依赖，并启用 SQLite 持久化补丁索引以便启动后复用扫描结果。仍在验证中，默认关闭；关闭时不显示关系区块，也不写入持久化索引，冲突检测与内容搜索回退原有内存缓存。</value></data>
   <data name="Versions.Title" xml:space="preserve"><value>本地版本</value></data>
   <data name="Versions.Help" xml:space="preserve"><value>可从压缩包更新此模组，或切换已保留的版本。当前版本见下方模组信息。</value></data>
   <data name="Versions.UpdateArchive" xml:space="preserve"><value>使用压缩包更新…</value></data>

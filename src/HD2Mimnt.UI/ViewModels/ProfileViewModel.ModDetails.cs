@@ -86,7 +86,7 @@ public partial class ProfileViewModel
     private void StartRelationshipAnalysis(ModItemViewModel mod, Guid? profileId)
     {
         _detailRelationshipCts?.Cancel();
-        if (_relationshipService == null)
+        if (_relationshipService == null || !_settingsService.IsResourceRelationshipsEnabled)
         {
             mod.Relationships.Reset();
             return;

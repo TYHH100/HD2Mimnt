@@ -47,6 +47,10 @@ public class SettingsService
     public Task<T> GetSettingAsync<T>(string key, T defaultValue)
         => Task.FromResult(GetSetting(key, defaultValue));
 
+    /// <summary>资源引用关系与统一持久化索引实验开关；默认关闭，读取即时生效。</summary>
+    public bool IsResourceRelationshipsEnabled
+        => GetSetting(SettingKeys.ResourceRelationshipsEnabled, false) == true;
+
     /// <summary>当前启用的游戏来源；旧设置没有该键时按官方安装处理。</summary>
     public GameInstallationMode GetGameInstallationMode()
         => Enum.TryParse<GameInstallationMode>(
@@ -438,6 +442,8 @@ public static class SettingKeys
     // 实验功能：默认全部关闭，开启后才在对应界面出现入口。
     /// <summary>模组库的纹理降采样工具；改写 patch 包内纹理，属实验能力。</summary>
     public const string TextureDownscaleEnabled = "Experimental.TextureDownscale";
+    /// <summary>资源引用关系分析与统一持久化补丁索引；默认关闭，关闭时回退原有内存缓存且不显示关系区块。</summary>
+    public const string ResourceRelationshipsEnabled = "Experimental.ResourceRelationships";
 }
 
 /// <summary>

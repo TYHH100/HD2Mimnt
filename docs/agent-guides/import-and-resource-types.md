@@ -63,6 +63,8 @@
 
 - 冲突扫描的补丁索引按块读取并以有限容量 LRU 缓存完整解析成功的结果；缓存键校验路径、长度、修改/创建时间，不能缓存损坏索引或选项/部署顺序。资源聚合的唯一条目避免逐条分配展示对象，只为真实跨模组覆盖生成详情；保留同一模组多个补丁的最终覆盖语义。修改索引读取后覆盖跨块读取及 Unit 版本随机定位，取消时归还缓冲区。来源：https://learn.microsoft.com/dotnet/api/system.buffers.arraypool-1
 
+- 资源引用关系与统一持久化索引属于「设置 → 实验功能 → 资源引用关系」（`SettingKeys.ResourceRelationshipsEnabled`），默认关闭；关闭时模组详情不显示关系区块、不启动分析，冲突检测与内容搜索回退原有进程内缓存且不写新表，开关读取即时生效。开启后冲突检测、资源引用分析与内容搜索共享 `ModContentIndexService` 的持久化索引，不得各自新建进程内 TOC 缓存：`ModContentEntries` 保存补丁 TOC 的 `DataSize`/`StreamSize`/`GpuSize`/`UnitVersion`/`DataOffset`（以及普通文件路径），`ModContentPatchFiles` 记录单个补丁主文件的长度与修改/创建时间，`ModContentIndexStates` 记录目录内容戳。`EnsureIndexedAsync` 按目录戳跳过未变模组、按补丁文件戳只重读新增/变更补丁；`ReadPatchResourcesAsync` 先查库命中戳再直接返回条目，首次访问时懒加载数据库中的补丁戳。模组增删或外部更新后必须调用 `Invalidate` 触发重检；损坏补丁不写入文件戳缓存，避免把失败当成成功。老库缺列由 `HD2MimntDbContext.InitializeDatabaseAsync` 补齐，首次按需读盘回填后后续启动直接复用。
+
 - SharpCompress `ReaderFactory` 的流式格式不包含 7z；先按内容签名检测 7z 并重置流位置，再用 `ArchiveFactory.OpenArchive` + `ExtractAllEntries`，其它格式保留 ReaderFactory 以支持 tar.gz 等复合流。格式支持测试必须实际生成/读取该格式，不能用 tar.gz 通过来代表 7z 已支持，也不能只凭扩展名选择读取器。来源：https://github.com/adamhathcock/sharpcompress/blob/master/docs/FORMATS.md
 
 - 无清单压缩包先按旧管理器语义拍平“唯一根文件夹且根上无文件、内部没有任何 manifest.json”的一层目录再识别：简装补丁包的补丁在同名子文件夹里，不拍平时会推断出无 `Include` 的 V1 选项，部署按“缺 Include 回退全量目录”只扫模组根直属文件，收集不到补丁导致整包被跳过。所有把子目录转成选项的清单写入端（导入推断、Legacy→V1 升级、合集映射）都必须写入指向子目录的 `Include`；V1 是多选开关，启用几项就部署几项。历史已导入、未编辑过的推断清单在加载时按同样规则回填并重写生成档案，作者清单的显式映射不得覆盖。部署侧的兜底只针对“全部选项缺映射且无子选项”的推断形态：除根目录和 `data/` 外按启用选项名进入子目录，防止未来新的写入端漏写映射时整包被静默跳过；`Include: []` 是明确无文件，不能套用兜底。带清单的包保持原结构，交给嵌套清单查找与 HD2IR/合集识别；HD2IR 检测按路径片段匹配对拍平不敏感，合集对唯一包裹层已有独立处理。来源：[旧管理器根目录拍平](https://github.com/TYHH100/Helldivers2ModManager/blob/test/src/Helldivers2ModManager/Services/ModManagement/ModService.Import.cs)。

@@ -20,7 +20,21 @@ public sealed class ModContentEntry
     public string? ResourceId { get; set; }
     /// <summary>模组内相对路径（小写、正斜杠）；补丁资源行为补丁主文件的相对路径。</summary>
     public string RelativePath { get; set; } = string.Empty;
+    /// <summary>补丁主数据大小；普通文件行为 0。</summary>
+    public uint DataSize { get; set; }
+    /// <summary>TOC 中的 streamSize 字段；普通文件行为 0。</summary>
+    public uint StreamSize { get; set; }
+    /// <summary>TOC 中的 gpuSize 字段；普通文件行为 0。</summary>
+    public uint GpuSize { get; set; }
+    /// <summary>Unit 资源版本；仅 Unit 类型且存在主数据时有值。</summary>
+    public uint? UnitVersion { get; set; }
+    /// <summary>补丁主数据偏移；普通文件行为 0。</summary>
+    public ulong DataOffset { get; set; }
 }
+
+/// <summary>单个已索引补丁主文件的文件戳：用于跨进程跳过未变化的 TOC 解析。</summary>
+public sealed record ModContentPatchFileState(
+    Guid ModId, string RelativePath, long Length, DateTime ModifiedUtc, DateTime CreatedUtc);
 
 /// <summary>单个模组内容索引的构建状态，用于按目录内容戳增量重扫。</summary>
 public sealed class ModContentIndexState

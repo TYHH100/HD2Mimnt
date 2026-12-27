@@ -20,6 +20,13 @@ public static class ModContentScanner
 
     private const int MaxWarningLength = 1000;
 
+    /// <summary>是否为补丁主文件（排除 .stream / .gpu_resources 伴生文件）。</summary>
+    public static bool IsPatchMainFile(string fileName)
+    {
+        var match = PatchFileRegex.Match(fileName);
+        return match.Success && !match.Groups["suffix"].Success;
+    }
+
     /// <summary>按相对路径、长度与修改时间计算目录内容戳；目录不存在返回空串。</summary>
     public static string ComputeStamp(string root, CancellationToken cancellationToken = default)
     {
@@ -47,11 +54,10 @@ public static class ModContentScanner
             cancellationToken.ThrowIfCancellationRequested();
             var name = Path.GetFileName(path);
             var relative = Path.GetRelativePath(root, path).Replace('\\', '/').ToLowerInvariant();
-            var match = PatchFileRegex.Match(name);
-            if (match.Success)
+            if (PatchFileRegex.IsMatch(name))
             {
                 // 伴生文件（.stream/.gpu_resources）内容归属主补丁，不单独索引。
-                if (match.Groups["suffix"].Success) continue;
+                if (!IsPatchMainFile(name)) continue;
                 IReadOnlyList<PatchResourceEntry> resources;
                 try
                 {
@@ -63,15 +69,7 @@ public static class ModContentScanner
                     continue;
                 }
                 foreach (var entry in resources)
-                {
-                    entries.Add(new ModContentEntry
-                    {
-                        Kind = ModContentKind.PatchResource,
-                        TypeId = entry.TypeId.ToString("x16"),
-                        ResourceId = entry.ResourceId.ToString("x16"),
-                        RelativePath = relative
-                    });
-                }
+                    entries.Add(ToPatchEntry(relative, entry));
                 continue;
             }
             entries.Add(new ModContentEntry
@@ -92,7 +90,22 @@ public static class ModContentScanner
         return new(entries, warning);
     }
 
-    private static IEnumerable<string> EnumerateContentFiles(string root, CancellationToken cancellationToken)
+    /// <summary>把补丁 TOC 条目映射为统一内容索引行（含冲突检测与引用分析所需字段）。</summary>
+    public static ModContentEntry ToPatchEntry(string relativePath, PatchResourceEntry entry) => new()
+    {
+        Kind = ModContentKind.PatchResource,
+        TypeId = entry.TypeId.ToString("x16"),
+        ResourceId = entry.ResourceId.ToString("x16"),
+        RelativePath = relativePath,
+        DataSize = entry.DataSize,
+        StreamSize = entry.StreamSize,
+        GpuSize = entry.GpuSize,
+        UnitVersion = entry.UnitVersion,
+        DataOffset = entry.DataOffset
+    };
+
+    /// <summary>枚举参与内容索引的文件：跳过派生 Lua 拆包目录与重解析点。</summary>
+    public static IEnumerable<string> EnumerateContentFiles(string root, CancellationToken cancellationToken = default)
     {
         var luaRoot = Path.Combine(root, ModDerivedContent.LuaFolderName);
         foreach (var path in Directory.EnumerateFiles(root, "*", new EnumerationOptions

@@ -74,6 +74,7 @@ public sealed class ModResourceRelationshipService
     private readonly IModRepository _modRepository;
     private readonly IProfileRepository _profileRepository;
     private readonly SettingsService? _settingsService;
+    private readonly ModContentIndexService? _indexService;
     private readonly PatchResourceIndexCache _indexCache = new();
     private readonly Dictionary<string, CachedReferences> _referenceCache = new(StringComparer.Ordinal);
     private readonly object _cacheGate = new();
@@ -111,17 +112,19 @@ public sealed class ModResourceRelationshipService
     }
 
     public ModResourceRelationshipService(IModRepository modRepository, IProfileRepository profileRepository,
-        SettingsService? settingsService = null)
+        SettingsService? settingsService = null, ModContentIndexService? indexService = null)
     {
         _modRepository = modRepository;
         _profileRepository = profileRepository;
         _settingsService = settingsService;
+        _indexService = indexService;
     }
 
-    /// <summary>模组文件被导入、更新、修复或删除后调用，清空补丁引用缓存。</summary>
+    /// <summary>模组文件被导入、更新、修复或删除后调用，清空补丁引用缓存并标记统一索引重检。</summary>
     public void Invalidate()
     {
         lock (_cacheGate) _referenceCache.Clear();
+        if (_settingsService?.IsResourceRelationshipsEnabled == true) _indexService?.Invalidate();
     }
 
     /// <summary>
@@ -132,7 +135,9 @@ public sealed class ModResourceRelationshipService
         CancellationToken cancellationToken = default)
     {
         var (scope, useEffectiveProvider) = await ResolveScopeAsync(modId, profileId, cancellationToken);
-        return await Task.Run(() => AnalyzeCore(modId, scope, useEffectiveProvider, cancellationToken), cancellationToken);
+        var index = _settingsService?.IsResourceRelationshipsEnabled == true ? _indexService : null;
+        return await Task.Run(
+            () => AnalyzeCoreAsync(modId, scope, useEffectiveProvider, index, cancellationToken), cancellationToken);
     }
 
     private async Task<(List<(Mod Mod, string? OptionsJson, int Order)> Scope, bool UseEffectiveProvider)>
@@ -171,9 +176,9 @@ public sealed class ModResourceRelationshipService
         return (libraryScope, false);
     }
 
-    private ModRelationshipReport AnalyzeCore(Guid modId,
+    private async Task<ModRelationshipReport> AnalyzeCoreAsync(Guid modId,
         IReadOnlyList<(Mod Mod, string? OptionsJson, int Order)> scope, bool useEffectiveProvider,
-        CancellationToken cancellationToken)
+        ModContentIndexService? index, CancellationToken cancellationToken)
     {
         var warnings = new List<string>();
         void Warn(string message)
@@ -220,7 +225,18 @@ public sealed class ModResourceRelationshipService
                 cancellationToken.ThrowIfCancellationRequested();
                 try
                 {
-                    var entries = _indexCache.Read(file.SourcePath!, cancellationToken, out _);
+                    IReadOnlyList<PatchResourceEntry> entries;
+                    if (index is not null)
+                    {
+                        var relative = Path.GetRelativePath(mod.Path, file.SourcePath!)
+                            .Replace('\\', '/').ToLowerInvariant();
+                        entries = (await index.ReadPatchResourcesAsync(
+                            mod.Id, relative, file.SourcePath!, cancellationToken)).Entries;
+                    }
+                    else
+                    {
+                        entries = _indexCache.Read(file.SourcePath!, cancellationToken, out _);
+                    }
                     foreach (var entry in entries)
                         resources.Add(new ScannedResource(entry.TypeId, entry.ResourceId, file.SourcePath!,
                             entry.DataOffset, entry.DataSize));

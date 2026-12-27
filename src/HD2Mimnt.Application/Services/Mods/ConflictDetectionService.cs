@@ -58,6 +58,7 @@ public class ConflictDetectionService
     private readonly IProfileRepository _profileRepository;
     private readonly IModRepository _modRepository;
     private readonly SettingsService? _settingsService;
+    private readonly ModContentIndexService? _indexService;
     private readonly PatchResourceIndexCache _indexCache = new();
 
     private sealed record PatchOwner(Mod Mod, int Order, string Path, string Target);
@@ -76,11 +77,13 @@ public class ConflictDetectionService
         public List<ResourceOccurrence>? Repeated;
     }
 
-    public ConflictDetectionService(IProfileRepository profileRepository, IModRepository modRepository, SettingsService? settingsService = null)
+    public ConflictDetectionService(IProfileRepository profileRepository, IModRepository modRepository,
+        SettingsService? settingsService = null, ModContentIndexService? indexService = null)
     {
         _profileRepository = profileRepository;
         _modRepository = modRepository;
         _settingsService = settingsService;
+        _indexService = indexService;
     }
 
     public async Task<ConflictScanResult> ScanProfileAsync(Guid profileId, CancellationToken cancellationToken = default)
@@ -98,7 +101,8 @@ public class ConflictDetectionService
             savedDirection == DeploymentOrder.BottomToTop.ToString() ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom,
             _settingsService?.IsLoaderOrderLocked() ?? true);
 
-        return await Task.Run(() =>
+        var index = _settingsService?.IsResourceRelationshipsEnabled == true ? _indexService : null;
+        return await Task.Run(async () =>
         {
             var resources = new Dictionary<(ulong Type, ulong Id), ResourceOwners>();
             var nextIndexes = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -136,7 +140,21 @@ public class ConflictDetectionService
                     cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
-                        var entries = _indexCache.Read(file.SourcePath!, cancellationToken, out var cached);
+                        IReadOnlyList<PatchResourceEntry> entries;
+                        bool cached;
+                        if (index is not null)
+                        {
+                            var relative = Path.GetRelativePath(mod.Path, file.SourcePath!)
+                                .Replace('\\', '/').ToLowerInvariant();
+                            var read = await index.ReadPatchResourcesAsync(
+                                mod.Id, relative, file.SourcePath!, cancellationToken);
+                            entries = read.Entries;
+                            cached = read.FromDatabase;
+                        }
+                        else
+                        {
+                            entries = _indexCache.Read(file.SourcePath!, cancellationToken, out cached);
+                        }
                         if (cached) result.CachedPatchCount++;
                         result.ScannedPatchCount++;
                         result.ScannedResourceCount += entries.Count;

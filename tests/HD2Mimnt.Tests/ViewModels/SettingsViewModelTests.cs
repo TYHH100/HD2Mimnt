@@ -271,15 +271,21 @@ public sealed class SettingsViewModelTests : IDisposable
         // 实验功能默认关闭，界面入口不应在首次启动时出现。
         Assert.False(vm.TextureDownscaleEnabled);
         Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        Assert.False(vm.ResourceRelationshipsEnabled);
+        Assert.False(_settingsService.GetSetting(SettingKeys.ResourceRelationshipsEnabled, false));
 
         vm.TextureDownscaleEnabled = true;
+        vm.ResourceRelationshipsEnabled = true;
         await vm.SaveCommand.ExecuteAsync(null);
         Assert.True(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        Assert.True(_settingsService.GetSetting(SettingKeys.ResourceRelationshipsEnabled, false));
 
         await vm.ResetCommand.ExecuteAsync(null);
         Assert.False(vm.TextureDownscaleEnabled);
+        Assert.False(vm.ResourceRelationshipsEnabled);
         // 重置后回到默认值：开关关闭，入口不再出现。
         Assert.False(_settingsService.GetSetting(SettingKeys.TextureDownscaleEnabled, false));
+        Assert.False(_settingsService.GetSetting(SettingKeys.ResourceRelationshipsEnabled, false));
         // 重置只清实验分类，不牵动其它设置。
         Assert.True(vm.IsExperimentalCategoryVisible);
     }

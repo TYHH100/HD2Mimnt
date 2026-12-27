@@ -20,6 +20,7 @@ public sealed class ModContentSearchService
     private readonly IProfileRepository _profileRepository;
     private readonly SettingsService? _settingsService;
     private readonly ILogger<ModContentSearchService>? _logger;
+    private readonly ModContentIndexService? _indexService;
     private readonly SemaphoreSlim _indexGate = new(1, 1);
     private readonly object _stateLock = new();
     private readonly HashSet<Guid> _dirtyModIds = new();
@@ -31,13 +32,15 @@ public sealed class ModContentSearchService
         IModContentIndexRepository indexRepository,
         IProfileRepository profileRepository,
         SettingsService? settingsService = null,
-        ILogger<ModContentSearchService>? logger = null)
+        ILogger<ModContentSearchService>? logger = null,
+        ModContentIndexService? indexService = null)
     {
         _modRepository = modRepository;
         _indexRepository = indexRepository;
         _profileRepository = profileRepository;
         _settingsService = settingsService;
         _logger = logger;
+        _indexService = indexService;
     }
 
     /// <summary>输入是否为内容搜索语法（# 前缀且词元非空）。UI 据此把搜索交给本服务。</summary>
@@ -46,6 +49,11 @@ public sealed class ModContentSearchService
     /// <summary>标记模组集合或全部模组需要重检内容戳；实际扫描留到下次 EnsureIndexedAsync。</summary>
     public void Invalidate(Guid? modId = null)
     {
+        if (_indexService is not null && _settingsService?.IsResourceRelationshipsEnabled == true)
+        {
+            _indexService.Invalidate(modId);
+            return;
+        }
         lock (_stateLock)
         {
             if (modId is { } id)
@@ -65,6 +73,8 @@ public sealed class ModContentSearchService
     /// </summary>
     public async Task<int> EnsureIndexedAsync(CancellationToken cancellationToken = default)
     {
+        if (_indexService is not null && _settingsService?.IsResourceRelationshipsEnabled == true)
+            return await _indexService.EnsureIndexedAsync(cancellationToken);
         await _indexGate.WaitAsync(cancellationToken);
         try
         {

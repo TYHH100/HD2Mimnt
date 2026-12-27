@@ -548,6 +548,9 @@
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Experimental.TextureDownscale}" Description="{loc:Loc Settings.Experimental.TextureDownscaleHelp}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="TextureDownscaleToggle" IsChecked="{Binding TextureDownscaleEnabled, Mode=TwoWay}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Experimental.ResourceRelationships}" Description="{loc:Loc Settings.Experimental.ResourceRelationshipsHelp}">
+            <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="ResourceRelationshipsToggle" IsChecked="{Binding ResourceRelationshipsEnabled, Mode=TwoWay}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
         <fa:FASettingsExpander x:Name="AboutSettings" Header="{loc:Loc UI.AboutHDMimnt}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsAboutCategoryVisible}">
           <fa:FASettingsExpanderItem>

@@ -803,24 +803,41 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
                 ContentStamp TEXT NOT NULL
             );
 
-            -- 库内内容索引：补丁 TOC 资源条目与目录普通文件路径，按模组增量替换；不存载荷。
-            -- 这两张表不设外键：模组删除后的孤儿行由读取/写入时清理；其余关联表仍受外键约束，删除顺序必须满足约束。
+            -- 库内统一内容索引：补丁 TOC 资源条目与目录普通文件路径，按模组/补丁文件增量维护；不存载荷。
+            -- 这些表不设外键：模组删除后的孤儿行由读取/写入时清理；其余关联表仍受外键约束，删除顺序必须满足约束。
             CREATE TABLE IF NOT EXISTS ModContentEntries (
                 ModId TEXT NOT NULL,
                 Kind INTEGER NOT NULL,
                 TypeId TEXT COLLATE NOCASE,
                 ResourceId TEXT COLLATE NOCASE,
-                RelativePath TEXT NOT NULL
+                RelativePath TEXT NOT NULL,
+                DataSize INTEGER NOT NULL DEFAULT 0,
+                StreamSize INTEGER NOT NULL DEFAULT 0,
+                GpuSize INTEGER NOT NULL DEFAULT 0,
+                UnitVersion INTEGER,
+                DataOffset INTEGER NOT NULL DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS idx_modcontententries_mod ON ModContentEntries(ModId);
             CREATE INDEX IF NOT EXISTS idx_modcontententries_resource ON ModContentEntries(ResourceId);
             CREATE INDEX IF NOT EXISTS idx_modcontententries_type ON ModContentEntries(TypeId);
+            CREATE INDEX IF NOT EXISTS idx_modcontententries_mod_path ON ModContentEntries(ModId, RelativePath, Kind);
 
             CREATE TABLE IF NOT EXISTS ModContentIndexStates (
                 ModId TEXT PRIMARY KEY,
                 Stamp TEXT NOT NULL,
                 IndexedAtUtc TEXT NOT NULL,
                 Warning TEXT
+            );
+
+            -- 已索引补丁主文件的文件戳：未变化直接复用 ModContentEntries 中的 TOC 条目，
+            -- 冲突检测与资源引用分析跨进程共享，不再每次启动重读补丁 TOC。
+            CREATE TABLE IF NOT EXISTS ModContentPatchFiles (
+                ModId TEXT NOT NULL,
+                RelativePath TEXT NOT NULL,
+                Length INTEGER NOT NULL,
+                ModifiedUtc TEXT NOT NULL,
+                CreatedUtc TEXT NOT NULL,
+                PRIMARY KEY (ModId, RelativePath)
             );
         ";
 
@@ -907,7 +924,12 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             ("DeploymentFiles", "SourceKey", "TEXT"),
             ("DeploymentFiles", "SourceRelativePath", "TEXT"),
             ("AIProviderConfigs", "EnableThinking", "INTEGER NOT NULL DEFAULT 0"),
-            ("AIProviderConfigs", "ThinkingEffort", "TEXT NOT NULL DEFAULT 'medium'")
+            ("AIProviderConfigs", "ThinkingEffort", "TEXT NOT NULL DEFAULT 'medium'"),
+            ("ModContentEntries", "DataSize", "INTEGER NOT NULL DEFAULT 0"),
+            ("ModContentEntries", "StreamSize", "INTEGER NOT NULL DEFAULT 0"),
+            ("ModContentEntries", "GpuSize", "INTEGER NOT NULL DEFAULT 0"),
+            ("ModContentEntries", "UnitVersion", "INTEGER"),
+            ("ModContentEntries", "DataOffset", "INTEGER NOT NULL DEFAULT 0")
         })
         {
             using var check = connection.CreateCommand();

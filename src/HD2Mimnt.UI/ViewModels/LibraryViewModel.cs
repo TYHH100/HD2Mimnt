@@ -2427,7 +2427,7 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     private void StartRelationshipAnalysis(ModItemViewModel mod, Guid? profileId)
     {
         _detailRelationshipCts?.Cancel();
-        if (_relationshipService == null)
+        if (_relationshipService == null || _settingsService?.IsResourceRelationshipsEnabled != true)
         {
             mod.Relationships.Reset();
             return;

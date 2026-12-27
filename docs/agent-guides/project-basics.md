@@ -77,7 +77,7 @@ dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-c
 - 长任务通过 `TaskService` 创建、报告阶段/进度并结束。批量校验、导入、部署与清理都在 `HD2Mimnt.Worker` 独立进程执行（`TaskService.RegisterProcessWorker` + `WorkerHostManager`，注册在 DI 工厂里），Worker 崩溃/被强杀不会拖死 UI。导入的密码与 HD2IR 确认经 IPC 交互请求回到主进程弹窗；部署/清理靠 `DeploymentResult.Status` 判定终态。进程隔离、取消、交互请求与终态约束见 [测试与生命周期指南](testing-and-lifecycle.md)。
 - 模型/音频预览的解析、贴图解码、音频巡检与播放走 `HD2Mimnt.Worker` 的 Preview 长连接会话（`PreviewWorkerSession`，不是一次性任务）：预览打开时懒启动，关闭预览即终止进程，解析缓冲/解码像素/音频缓存随进程归还；大块结果由 Worker 写临时文件、管道只传路径，UI 只保留渲染所需场景。贴图上传 GPU 后 `ModelPreviewViewport` 会通知 ViewModel 释放 CPU 像素，Worker 每传完一批大载荷也会压实 LOH 并收缩工作集，因此反复切换预览分辨率不会让主进程和 Worker 同时叠高；关闭后 `PreviewMemoryReclaimer` 再在后台压实 LOH 并收缩工作集（[LOH 压实](https://learn.microsoft.com/dotnet/api/system.runtime.gcsettings.largeobjectheapcompactionmode)、[SetProcessWorkingSetSize](https://learn.microsoft.com/windows/win32/api/memoryapi/nf-memoryapi-setprocessworkingsetsize)）。GPU 上下文丢失时 CPU 像素已释放，视口会请求 ViewModel 重新加载；远程读取器/播放代理在 `App.axaml.cs` 注册，UI 测试必须注入本地 reader/播放器，否则每次预览都会冷启动真实子进程。
 - 外部平台实现 `IModPlatform`，通过 `PlatformRegistry` 使用；平台模型、认证、下载流程隔离在独立模块，见 [平台指南](platforms-and-downloads.md)。
-- 核心表包括 `Mods`、`Profiles`、`ProfileMods`、`Tasks`、`DeploymentRecords`、`DeploymentFiles`；字段变动须检查实体、补列、SQL 写入/读取和参数绑定，不能只增加实体属性。
+- 核心表包括 `Mods`、`Profiles`、`ProfileMods`、`Tasks`、`DeploymentRecords`、`DeploymentFiles`，以及统一内容索引 `ModContentEntries`、`ModContentIndexStates`、`ModContentPatchFiles`；字段变动须检查实体、补列、SQL 写入/读取和参数绑定，不能只增加实体属性。
 
 ## 存储位置
 
