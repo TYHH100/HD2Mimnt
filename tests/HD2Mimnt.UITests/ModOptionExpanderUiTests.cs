@@ -6,6 +6,7 @@ using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Media.Transformation;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -120,7 +121,7 @@ public sealed partial class FluentAvaloniaUiTests
                 Click(title);
                 Assert.True(expander.IsExpanded);
                 Assert.True(chevron.IsChecked);
-                Assert.Equal(90, Assert.IsType<RotateTransform>(chevron.RenderTransform).Angle);
+                Assert.Equal(90, ChevronRotation(chevron));
                 Assert.True(card.IsEnabled);
                 Assert.True(card.SubOptions[0].IsSelected);
                 await Task.Delay(200);
@@ -250,7 +251,7 @@ public sealed partial class FluentAvaloniaUiTests
             Click(nestedChevron);
             Assert.True(subOption.IsExpanded);
             Assert.True(nestedChevron.IsChecked);
-            Assert.Equal(90, Assert.IsType<RotateTransform>(nestedChevron.RenderTransform).Angle);
+            Assert.Equal(90, ChevronRotation(nestedChevron));
             // 箭头只切换第三层可见性：不改变分支选择，也不收起二级。
             Assert.True(expander.IsExpanded);
             Assert.True(subOption.IsSelected);
@@ -916,5 +917,17 @@ public sealed partial class FluentAvaloniaUiTests
             window.DataContext = null;
             window.Close();
         }
+    }
+
+    /// <summary>
+    /// 展开箭头的旋转带过渡，直接读 RenderTransform 可能拿到动画中间帧；
+    /// 这里读不含动画的目标值，断言的是“展开后应旋转到的角度”。返回角度（度）。
+    /// </summary>
+    private static double ChevronRotation(ToggleButton chevron)
+    {
+        var transform = Assert.IsType<TransformOperations>(
+            chevron.GetBaseValue<ITransform?>(Visual.RenderTransformProperty).Value);
+        // TransformOperation 内部按弧度存储旋转角。
+        return transform.Operations.Count == 0 ? 0 : Assert.Single(transform.Operations).Data.Rotate.Angle * 180 / Math.PI;
     }
 }

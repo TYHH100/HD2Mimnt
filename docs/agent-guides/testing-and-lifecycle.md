@@ -18,6 +18,8 @@
 
 - Headless 实际点击验证在工具栏、弹窗等改变布局后，应先排空 Dispatcher、更新布局并调用 `CaptureRenderedFrame` 刷新合成命中场景，再执行 `InputHitTest` 和鼠标输入。单独 `UpdateLayout` 或 `RenderTargetBitmap.Render` 可能显示新位置却命中旧场景，不能据此误改业务绑定。来源：https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Headless/Avalonia.Headless/HeadlessWindowExtensions.cs
 
+- UI 测试程序集默认关闭界面动效（`TestAppBuilder` 的 `AfterSetup` 与 `UiScope.CreateAsync` 的 `enableMotion=false`），需要动效的用例显式开启并在结束时恢复原值。原因：Avalonia 12 的命中测试基于合成器回读矩阵，浮层入场（缩放/位移）期间视觉位置与排版坐标不一致，按 `TranslatePoint` 得到的排版坐标点击刚打开的弹窗、抽屉会落空，表现为“按钮中心命中空”或点击后状态不变。保存外观设置的用例会把动效重新打开，`UiScope` 释放时恢复进入前的状态；真实使用中命中跟随动画后的位置，用户点哪儿就是哪儿，不受影响。来源：https://github.com/AvaloniaUI/Avalonia/blob/12.0.3/src/Avalonia.Base/Rendering/Composition/CompositionTarget.cs
+
 - 部署清理的同步文件删除在后台执行。进度通过捕获 UI 上下文的 `Progress<T>` 回传，文件级更新限频，结束后的旧回调用本次操作标识拦截。部署/清理采用与导入一致的居中进度浮窗，不改成底部进度条；关闭浮窗仅收起显示，后台继续执行，顶部入口可重新打开，取消和退出须等待执行体结束再释放令牌和服务。回归用暂停的同步清理验证浮窗、收起后 UI 实际输入、跨页重新打开、取消保留追踪与重试。来源：[异步场景与 Task.Run](https://learn.microsoft.com/dotnet/csharp/asynchronous-programming/async-scenarios)、[Progress<T> 上下文](https://learn.microsoft.com/dotnet/api/system.progress-1)。
 
 - 修改后先顺序执行 `dotnet build HD2Mimnt.slnx --no-restore` 和相关测试；共享 SQLite 输出的测试程序集已禁用类级并行，避免全局池清理互相干扰。

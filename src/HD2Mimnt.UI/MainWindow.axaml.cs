@@ -1,6 +1,4 @@
 ﻿using Avalonia.Controls;
-using Avalonia.Animation.Easings;
-using Avalonia.Rendering.Composition;
 using Avalonia.Threading;
 using FluentAvalonia.UI.Controls;
 using HD2Mimnt.UI.Controls;
@@ -20,6 +18,9 @@ public partial class MainWindow : Window
 {
     private const int JellyClickThreshold = 7;
     private static readonly TimeSpan JellyClickWindow = TimeSpan.FromSeconds(3);
+
+    /// <summary>切页时内容面的上浮距离（DIP）；只做很小的位移，让页面“落位”而不是“飞入”。</summary>
+    private const double PageRise = 10;
 
     /// <summary>内置页面数量；插件页面从该索引开始追加到 TabControl。</summary>
     private const int FixedPageCount = MainWindowViewModel.PluginPageOffset;
@@ -364,19 +365,12 @@ public partial class MainWindow : Window
         if (!UiMotion.IsEnabled) _pageJelly.Stop();
     }
 
-    /// <summary>切页时给内容面一次短促的淡入；不用横向位移，避免与导航顺序和页面刷新节奏打架。</summary>
+    /// <summary>切页时内容面淡入并轻微上浮落位；不做横向位移，避免与导航顺序和页面刷新节奏打架。</summary>
     private void PlayPageTransition(int previous, int current)
     {
         if (!UiMotion.IsEnabled || previous == current) return;
 
-        var visual = ElementComposition.GetElementVisual(PageContentSurface);
-        if (visual is null || visual.IsDisposed) return;
-
-        var opacity = visual.Compositor.CreateScalarKeyFrameAnimation();
-        opacity.Duration = UiMotion.StandardDuration;
-        opacity.InsertKeyFrame(0f, 0.72f);
-        opacity.InsertKeyFrame(1f, 1f, new CubicEaseOut());
-        visual.StartAnimation("Opacity", opacity);
+        MotionEffects.PlayRise(PageContentSurface, PageRise);
     }
 
     private void UpdateNavigationSelection()

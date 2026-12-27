@@ -318,15 +318,16 @@
         </Border>
     </Grid>
 
-    <!-- 模组详情抽屉 -->
+    <!-- 模组详情抽屉：遮罩淡入，抽屉从右侧滑入 -->
     <Grid IsVisible="{Binding IsDetailPanelOpen}" ZIndex="100" motion:MotionEffects.Entrance="True">
         <Border Background="{DynamicResource OverlayScrimBrush}" PointerPressed="OnDetailBackgroundPressed"/>
-        <controls:ModDetailPanel DataContext="{Binding SelectedModDetail}" HorizontalAlignment="Right" Width="400"/>
+        <controls:ModDetailPanel DataContext="{Binding SelectedModDetail}" HorizontalAlignment="Right" Width="400"
+                                 motion:MotionEffects.Surface="SlideFromRight"/>
     </Grid>
     <Grid IsVisible="{Binding ModLink.IsOpen}" ZIndex="120" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource OverlayScrimBrush}" />
       <Border x:Name="ModLinkDialogSurface" Classes="card" Background="{DynamicResource Surface2Brush}"
-              DataContext="{Binding ModLink}" x:DataType="vm:ModLinkViewModel"
+              DataContext="{Binding ModLink}" x:DataType="vm:ModLinkViewModel" motion:MotionEffects.Surface="Pop"
               MaxWidth="520" MaxHeight="560" Margin="20" Padding="20" HorizontalAlignment="Center" VerticalAlignment="Center">
         <ScrollViewer>
           <StackPanel Spacing="12">
@@ -355,7 +356,7 @@
     <Grid IsVisible="{Binding ModOnline.IsOpen}" ZIndex="125" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource OverlayScrimBrush}" />
       <Border x:Name="ModOnlineDialogSurface" Classes="card" Background="{DynamicResource Surface2Brush}"
-              DataContext="{Binding ModOnline}" x:DataType="vm:ModOnlineViewModel"
+              DataContext="{Binding ModOnline}" x:DataType="vm:ModOnlineViewModel" motion:MotionEffects.Surface="Pop"
               Width="560" MaxHeight="650" Padding="20" HorizontalAlignment="Center" VerticalAlignment="Center">
         <ScrollViewer>
           <StackPanel Spacing="12">

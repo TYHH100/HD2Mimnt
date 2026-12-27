@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:loc="using:HD2Mimnt.UI.Localization" xmlns:vm="using:HD2Mimnt.UI.ViewModels"
              xmlns:controls="using:HD2Mimnt.UI.Controls" xmlns:core="using:HD2Mimnt.Core.ModelPreview"
+             xmlns:motion="using:HD2Mimnt.UI.Services"
              x:Class="HD2Mimnt.UI.Controls.ModelPreviewOverlay" x:DataType="vm:ModelPreviewViewModel"
-             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle"
+             motion:MotionEffects.Entrance="True">
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="12,52,12,12" Padding="16">
+            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="12,52,12,12" Padding="16" motion:MotionEffects.Surface="Pop">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel Spacing="3">

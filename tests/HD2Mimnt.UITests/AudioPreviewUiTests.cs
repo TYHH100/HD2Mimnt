@@ -53,6 +53,8 @@ public sealed partial class FluentAvaloniaUiTests
             ClickAudioMenu(window, libraryView, mod, library.PreviewAudioCommand);
             await library.PreviewAudioCommand.ExecutionTask!;
             await preview.Completion;
+            // 行数据在 await 的续体里才加入集合；显式排版一次，虚拟化列表才会实例化出行内按钮。
+            RenderAudioWindow(window);
             var overlay = window.FindControl<AudioPreviewOverlay>("AudioPreviewOverlay")!;
             Assert.True(preview.IsOpen);
             Assert.False(preview.IsBusy);
@@ -187,9 +189,17 @@ public sealed partial class FluentAvaloniaUiTests
 
     private static void ClickAudioControl(Window window, Control control)
     {
+        // 先渲染到当前状态再滚入视图：调用方可能已经请求过一次 BringIntoView，
+        // 两次请求都基于滚动前的坐标会被叠加应用，把控件滚出视口。
+        RenderAudioWindow(window);
         control.BringIntoView();
         RenderAudioWindow(window);
         var origin = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
+        // 刚显示或刚滚动的控件，在下一次渲染节拍前合成命中回读可能仍是旧的（此前靠入场动画的提交顺带刷新）；
+        // 点击前显式命中一次，既刷新回读也校验落点。
+        var hit = window.InputHitTest(origin) as Visual;
+        Assert.True(hit == control || hit?.GetVisualAncestors().Contains(control) == true,
+            $"控件中心 {origin} 命中 {hit?.GetType().Name ?? "null"}，未命中 {control.GetType().Name}。");
         window.MouseMove(origin);
         window.MouseDown(origin, MouseButton.Left);
         window.MouseUp(origin, MouseButton.Left);

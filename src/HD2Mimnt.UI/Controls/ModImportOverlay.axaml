@@ -7,7 +7,7 @@
              x:DataType="vm:LibraryViewModel" IsVisible="{Binding Import.IsOpen}" motion:MotionEffects.Entrance="True">
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border x:Name="ImportDialog" Background="{DynamicResource Surface2Brush}"
-            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" motion:MotionEffects.Surface="Pop"
             CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="24" Margin="24"
             MaxWidth="560" MaxHeight="520" HorizontalAlignment="Stretch" VerticalAlignment="Center">
       <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20">

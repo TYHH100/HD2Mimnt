@@ -21,7 +21,8 @@ public sealed partial class FluentAvaloniaUiTests
     [AvaloniaFact]
     public async Task VersionBadgeSecretClicks_ShouldToggleWholePageJellyIndefinitely()
     {
-        await using var scope = await UiScope.CreateAsync(seedMods: true);
+        // Q 弹彩蛋依赖动效开关，这个用例需要真实开启。
+        await using var scope = await UiScope.CreateAsync(seedMods: true, enableMotion: true);
         var main = scope.Services.GetRequiredService<MainWindowViewModel>();
         await main.InitializeAsync();
         var window = new MainWindow { DataContext = main, Width = 1000, Height = 700 };
@@ -111,13 +112,27 @@ public sealed partial class FluentAvaloniaUiTests
         return new PixelRect(x, y, Math.Max(1, right - x), Math.Max(1, bottom - y));
     }
 
-    private static byte[] ReadPixels(Window window, PixelRect rect)
+    /// <summary>读取窗口某区域的合成帧。<paramref name="ticks"/> 是截图前的渲染次数：动画首帧传 1，落位后的画面用默认值即可。</summary>
+    private static byte[] ReadPixels(Window window, PixelRect rect, int ticks = 60)
     {
         Dispatcher.UIThread.RunJobs();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(60);
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick(ticks);
         window.UpdateLayout();
         using var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
+        return CopyRegion(frame, rect);
+    }
+
+    /// <summary>读取最近一次已渲染帧的区域，不跑调度队列：用来断言某个调度时刻提交出去的就是这一帧。</summary>
+    private static byte[] ReadLastFrame(Window window, PixelRect rect)
+    {
+        using var frame = window.GetLastRenderedFrame();
+        Assert.NotNull(frame);
+        return CopyRegion(frame, rect);
+    }
+
+    private static byte[] CopyRegion(WriteableBitmap frame, PixelRect rect)
+    {
         using var buffer = frame.Lock();
         var bytesPerPixel = 4;
         var rowBytes = rect.Width * bytesPerPixel;

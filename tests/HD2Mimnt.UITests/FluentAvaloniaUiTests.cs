@@ -3413,11 +3413,12 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.True(button.Bounds.Width > 0);
             Dispatcher.UIThread.RunJobs();
             window.UpdateLayout();
+            // 切页后的新控件要先渲染一帧才有合成命中回读，InputHitTest 才能命中；不能放在命中检查之后。
+            using var frame = window.CaptureRenderedFrame();
             var point = button.TranslatePoint(new Point(button.Bounds.Width / 2, button.Bounds.Height / 2), window)!.Value;
             var hit = window.InputHitTest(point) as Visual;
             Assert.True(hit == button || hit?.GetVisualAncestors().Contains(button) == true,
                 $"按钮中心 {point} 命中 {hit?.GetType().Name}；窗口 {window.Bounds}，按钮 {button.Bounds}");
-            using var frame = window.CaptureRenderedFrame();
             window.MouseMove(point);
             window.MouseDown(point, MouseButton.Left);
             Assert.True(button.IsPressed, "鼠标按下未到达扫描按钮");
@@ -3854,10 +3855,15 @@ public sealed partial class FluentAvaloniaUiTests
     {
         private readonly string _root = Path.Combine(Path.GetTempPath(), $"HD2Mimnt-FluentUi-{Guid.NewGuid():N}");
         private string? _originalDataPath;
+        private bool _motionBeforeScope;
         public string Root => _root;
         public RecordingWebsiteLauncher WebsiteLauncher { get; } = new();
         public ServiceProvider Services { get; private set; } = null!;
 
+        /// <summary>
+        /// <paramref name="enableMotion"/> 默认 false：浮层入场动画会改变合成器的回读矩阵，
+        /// 按排版坐标点击刚打开的浮层会落空，业务 UI 测试在静态下才确定；动效用例显式开启，结束后恢复原状。
+        /// </summary>
         public static async Task<UiScope> CreateAsync(bool seedMods = false, IConfirmationService? confirmation = null,
             HttpMessageHandler? nexusHandler = null, HD2Mimnt.Core.Interfaces.ISystemLanguageProvider? systemLanguage = null,
             HD2Mimnt.Core.Interfaces.IDirectDownloadClientFactory? directDownloads = null,
@@ -3873,9 +3879,12 @@ public sealed partial class FluentAvaloniaUiTests
             HD2Mimnt.Core.Interfaces.IModelPreviewReader? modelPreviewReader = null,
             HD2Mimnt.Core.AudioPreview.IAudioPreviewReader? audioPreviewReader = null,
             HD2Mimnt.Core.AudioPreview.IAudioPlaybackEngine? audioPlayback = null,
-            Func<IServiceProvider, HD2Mimnt.Core.Interfaces.IWorkerHostManager>? workerHostManagerFactory = null)
+            Func<IServiceProvider, HD2Mimnt.Core.Interfaces.IWorkerHostManager>? workerHostManagerFactory = null,
+            bool enableMotion = false)
         {
             var scope = new UiScope();
+            scope._motionBeforeScope = UiMotion.IsEnabled;
+            UiMotion.Apply(enableMotion);
             // 子进程 Worker 在测试运行时才启动，环境变量必须覆盖整个 scope 生命周期，
             // 否则 Worker 会打开真实用户数据目录。
             scope._originalDataPath = Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH");
@@ -3925,6 +3934,7 @@ public sealed partial class FluentAvaloniaUiTests
             }
             catch
             {
+                UiMotion.Apply(scope._motionBeforeScope);
                 Environment.SetEnvironmentVariable("HD2MIMNT_DATA_PATH", scope._originalDataPath);
                 throw;
             }
@@ -3933,6 +3943,13 @@ public sealed partial class FluentAvaloniaUiTests
             {
                 await scope.Services.GetRequiredService<HD2MimntDbContext>().InitializeDatabaseAsync();
                 await scope.Services.GetRequiredService<SettingsService>().SetSettingAsync(SettingKeys.GameAutoDetect, false);
+                // 关闭动效要落到设置上：MainWindowViewModel.InitializeAsync 与 ApplyAppearanceAsync 会按设置重新应用动效，
+                // 只改 UiMotion 的静态状态会被中途撤销。隔离库与 VM 属性两条路径都覆盖。
+                if (!enableMotion)
+                {
+                    await scope.Services.GetRequiredService<SettingsService>().SetSettingAsync(SettingKeys.EnableAnimations, false);
+                    scope.Services.GetRequiredService<SettingsViewModel>().EnableAnimations = false;
+                }
                 if (seedMods)
                 {
                     var testData = scope.Services.GetRequiredService<TestDataService>();
@@ -3960,6 +3977,8 @@ public sealed partial class FluentAvaloniaUiTests
 
         public async ValueTask DisposeAsync()
         {
+            // 测试体里保存外观设置会把动效重新打开，恢复到进入 scope 前的状态，避免影响后续用例。
+            UiMotion.Apply(_motionBeforeScope);
             // 测试体（含 window.Close 的级联回调）可能遗留延迟工作；不排空的话它们会在
             // xUnit idle 上下文执行并毒化 headless 宿主（后续全部 KeyValueStorage 失败）。
             // RunJobs 只能清已排队任务；未到期的轮询/节流任务仍偶发触发，根治需上游修复 idle 上下文限制。

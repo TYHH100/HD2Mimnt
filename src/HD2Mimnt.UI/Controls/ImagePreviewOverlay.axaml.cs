@@ -32,10 +32,12 @@ public partial class ImagePreviewOverlay : UserControl
 
     private void OnServicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ImagePreviewService.Image))
-        {
-            UpdateImageBounds();
-        }
+        if (e.PropertyName != nameof(ImagePreviewService.Image)) return;
+
+        UpdateImageBounds();
+        // 原图到位后再弹入浮现。要当场调用：PlayPop 会先把图片按在透明，等布局按新尺寸排好再放大落位；
+        // 投递到后面再调用的话，新图会先原样显示一帧再重新弹出。
+        if (_service?.Image != null) MotionEffects.PlayPop(PreviewImage);
     }
 
     /// <summary>

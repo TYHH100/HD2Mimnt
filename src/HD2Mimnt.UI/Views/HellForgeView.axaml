@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:loc="using:HD2Mimnt.UI.Localization"
              xmlns:app="using:HD2Mimnt.Application.Services" xmlns:controls="using:HD2Mimnt.UI.Controls"
+             xmlns:motion="using:HD2Mimnt.UI.Services"
              x:Class="HD2Mimnt.UI.Views.HellForgeView" x:DataType="vm:HellForgeViewModel">
   <UserControl.Styles>
     <Style Selector="Border.step-circle">
@@ -668,9 +669,9 @@
     </Grid>
 
     <!-- 新建档案：不透明遮罩弹窗，避免受卡片透明度影响。 -->
-    <Border Background="{DynamicResource OverlayScrimBrush}" IsVisible="{Binding IsCreateDialogOpen}">
+    <Border Background="{DynamicResource OverlayScrimBrush}" IsVisible="{Binding IsCreateDialogOpen}" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-              CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="24" Margin="24"
+              CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="24" Margin="24" motion:MotionEffects.Surface="Pop"
               MaxWidth="480" HorizontalAlignment="Center" VerticalAlignment="Center">
         <StackPanel Spacing="14">
           <TextBlock Text="{loc:Loc HellForge.Create}" Classes="section-title"/>

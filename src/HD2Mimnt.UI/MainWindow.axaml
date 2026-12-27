@@ -137,13 +137,14 @@
     <Panel IsVisible="{Binding IsNotificationPanelOpen}" Grid.RowSpan="3" ZIndex="210" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
               CornerRadius="{DynamicResource NotificationCornerRadius}" BoxShadow="0 6 22 0 #26000000" ClipToBounds="True"
-              Width="400" MaxHeight="560" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16,64,16,16">
+              Width="400" MaxHeight="560" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="16,64,16,16"
+              motion:MotionEffects.Surface="SlideFromRight">
         <controls:NotificationPanel DataContext="{Binding NotificationPanelViewModel}"/>
       </Border>
     </Panel>
     <Border Background="{DynamicResource OverlayScrimBrush}" IsVisible="{Binding IsTaskCenterOpen}" Grid.RowSpan="3" ZIndex="200" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-              CornerRadius="{DynamicResource OverlayCornerRadius}"
+              CornerRadius="{DynamicResource OverlayCornerRadius}" motion:MotionEffects.Surface="Pop"
               MaxWidth="680" MaxHeight="560" Margin="24,52,24,24" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="16">
         <Grid RowDefinitions="Auto,*">
           <Button Command="{Binding CloseTaskCenterCommand}" Classes="icon-button" HorizontalAlignment="Right" ToolTip.Tip="{loc:Loc Common.Close}"><controls:UtilityIcon Kind="Close"/></Button>
@@ -156,7 +157,7 @@
     <Border Grid.RowSpan="3" IsVisible="{Binding LibraryViewModel.IsDeploymentProgressOpen}"
             Background="{DynamicResource OverlayScrimBrush}" ZIndex="340" motion:MotionEffects.Entrance="True">
       <Border x:Name="DeploymentOperationSurface" Background="{DynamicResource Surface2Brush}"
-              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+              BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" motion:MotionEffects.Surface="Pop"
               CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="24" Margin="24"
               MaxWidth="560" MaxHeight="520" HorizontalAlignment="Stretch" VerticalAlignment="Center">
         <Grid RowDefinitions="Auto,*,Auto" RowSpacing="20">
@@ -196,7 +197,7 @@
     <Border x:Name="ImportDragHint" Grid.RowSpan="3" Background="{DynamicResource OverlayScrimBrush}"
             IsHitTestVisible="False" IsVisible="False" ZIndex="400" motion:MotionEffects.Entrance="True">
       <Border Classes="card" Padding="32,24" HorizontalAlignment="Center" VerticalAlignment="Center"
-              BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2">
+              BorderBrush="{DynamicResource AccentBrush}" BorderThickness="2" motion:MotionEffects.Surface="Pop">
         <StackPanel Spacing="8">
           <controls:UtilityIcon Kind="Add" Width="28" Height="28" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
           <TextBlock Text="{loc:Loc UI.ReleaseToImportMods}" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center"/>

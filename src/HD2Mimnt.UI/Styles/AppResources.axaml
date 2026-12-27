@@ -16,7 +16,9 @@
   </ControlTheme>
 
   <!-- 展开/折叠箭头统一外观：32×32 命中区、跟随主题圆角、悬停/按下用语义表面色，
-       勾选（展开）态把右向 chevron 旋转 90°。箭头只切换可见性，不参与分支选择。 -->
+       勾选（展开）态把右向 chevron 旋转 90°（朝下）。箭头只切换可见性，不参与分支选择。
+       旋转只由 ToggleButton 自身应用一次：模板 Border 若再绑定同一个 RenderTransform 会叠加成 180°（箭头朝左）。
+       必须用 rotate(deg) 写法，过渡才能插值；RotateTransform 会被 TransformOperationsTransition 当作恒等变换。 -->
   <ControlTheme x:Key="ExpandChevronToggleTheme" TargetType="ToggleButton">
     <Setter Property="Width" Value="32"/>
     <Setter Property="Height" Value="32"/>
@@ -28,10 +30,11 @@
     <Setter Property="VerticalAlignment" Value="Center"/>
     <Setter Property="HorizontalAlignment" Value="Right"/>
     <Setter Property="Cursor" Value="Hand"/>
+    <Setter Property="RenderTransformOrigin" Value="50%,50%"/>
+    <Setter Property="RenderTransform" Value="rotate(0deg)"/>
     <Setter Property="Template">
       <ControlTemplate>
-        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}"
-                RenderTransform="{TemplateBinding RenderTransform}" RenderTransformOrigin="50%,50%">
+        <Border Background="{TemplateBinding Background}" CornerRadius="{TemplateBinding CornerRadius}">
           <controls:UtilityIcon Kind="Chevron" HorizontalAlignment="Center" VerticalAlignment="Center"/>
         </Border>
       </ControlTemplate>
@@ -43,9 +46,7 @@
       <Setter Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
     </Style>
     <Style Selector="^:checked">
-      <Setter Property="RenderTransform">
-        <RotateTransform Angle="90"/>
-      </Setter>
+      <Setter Property="RenderTransform" Value="rotate(90deg)"/>
     </Style>
   </ControlTheme>
 

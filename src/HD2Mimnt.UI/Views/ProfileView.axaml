@@ -484,7 +484,8 @@
       <Border x:Name="ConflictModPickerOverlay" IsVisible="{Binding IsConflictPickerOpen}"
               Background="{DynamicResource OverlayScrimBrush}" ZIndex="10" motion:MotionEffects.Entrance="True">
         <Border x:Name="ConflictModPickerSurface" Classes="card" Background="{DynamicResource Surface2Brush}"
-                Width="360" MaxHeight="360" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="16">
+                Width="360" MaxHeight="360" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="16"
+                motion:MotionEffects.Surface="Pop">
           <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
             <Grid ColumnDefinitions="*,Auto">
               <TextBlock Text="{loc:Loc UI.LocateConflictingMod}" Classes="section-title" VerticalAlignment="Center"/>
@@ -518,7 +519,8 @@
             IsVisible="{Binding IsMoveToPositionDialogOpen}" Background="{DynamicResource OverlayScrimBrush}" ZIndex="50"
             motion:MotionEffects.Entrance="True">
       <Border Name="MoveToPositionDialogSurface" Classes="card" Background="{DynamicResource Surface2Brush}"
-              Width="400" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20">
+              Width="400" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20"
+              motion:MotionEffects.Surface="Pop">
         <StackPanel Spacing="12">
           <TextBlock Text="{loc:Loc UI.MoveToPosition}" Classes="section-title"/>
           <TextBlock Text="{loc:Loc UI.SelectedModsMoveInTheirCurrentRelativeOrderPositionIsTheTopOfTheList}" Classes="caption-text" TextWrapping="Wrap"/>
@@ -538,7 +540,8 @@
             IsVisible="{Binding IsAddToGroupDialogOpen}" Background="{DynamicResource OverlayScrimBrush}" ZIndex="52"
             motion:MotionEffects.Entrance="True">
       <Border Name="AddToGroupDialogSurface" Classes="card" Background="{DynamicResource Surface2Brush}"
-              Width="400" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20">
+              Width="400" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="20"
+              motion:MotionEffects.Surface="Pop">
         <StackPanel Spacing="12">
           <TextBlock Text="{loc:Loc UI.AddToSpecifiedGroup}" Classes="section-title"/>
           <TextBlock Text="{loc:Loc UI.SelectedModsMoveToTheEndOfTheGroupTheDeploymentOrderChanges}" Classes="caption-text" TextWrapping="Wrap"/>
@@ -562,7 +565,7 @@
             IsVisible="{Binding IsRenameProfileDialogOpen}" Background="{DynamicResource OverlayScrimBrush}" ZIndex="55"
             motion:MotionEffects.Entrance="True">
       <Border Classes="card" Background="{DynamicResource Surface2Brush}" Width="400" Padding="20"
-              HorizontalAlignment="Center" VerticalAlignment="Center">
+              HorizontalAlignment="Center" VerticalAlignment="Center" motion:MotionEffects.Surface="Pop">
         <StackPanel Spacing="12">
           <TextBlock Text="{loc:Loc UI.RenameProfile}" Classes="section-title"/>
           <TextBox Text="{Binding RenameProfileName}" PlaceholderText="{loc:Loc UI.NewProfileName}"/>
@@ -598,7 +601,7 @@
             IsVisible="{Binding IsModOptionsDialogOpen}" Background="{DynamicResource OverlayScrimBrush}" ZIndex="20"
             motion:MotionEffects.Entrance="True">
       <Border Name="ModOptionsDialogSurface" Classes="card" Background="{DynamicResource Surface2Brush}" Width="680" MaxHeight="660"
-              HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0">
+              HorizontalAlignment="Center" VerticalAlignment="Center" Padding="0" motion:MotionEffects.Surface="Pop">
         <Grid RowDefinitions="Auto,*,Auto">
           <!-- 标题栏 -->
           <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="16,12">
@@ -655,7 +658,7 @@
             IsVisible="{Binding IsSeparatorDialogOpen}" Background="{DynamicResource OverlayScrimBrush}" ZIndex="25"
             motion:MotionEffects.Entrance="True">
       <Border Classes="card" Background="{DynamicResource Surface2Brush}" Width="420" Padding="20"
-              HorizontalAlignment="Center" VerticalAlignment="Center">
+              HorizontalAlignment="Center" VerticalAlignment="Center" motion:MotionEffects.Surface="Pop">
         <StackPanel Spacing="12">
           <TextBlock Text="{loc:LocalizedBinding SeparatorDialogTitle}" Classes="section-title"/>
           <TextBox x:Name="SeparatorNameInput" Text="{Binding SeparatorName}" IsReadOnly="{Binding !IsSeparatorNameEditable}" PlaceholderText="{loc:Loc UI.ForExampleWeaponsArmorInterface}"/>
@@ -674,9 +677,11 @@
       </Border>
     </Border>
 
-    <Grid Grid.RowSpan="3" Grid.ColumnSpan="2" IsVisible="{Binding IsDetailPanelOpen}" ZIndex="100">
+    <!-- 模组详情抽屉：遮罩淡入，抽屉从右侧滑入（与模组库一致） -->
+    <Grid Grid.RowSpan="3" Grid.ColumnSpan="2" IsVisible="{Binding IsDetailPanelOpen}" ZIndex="100" motion:MotionEffects.Entrance="True">
       <Border Background="{DynamicResource OverlayScrimBrush}" PointerPressed="OnDetailBackgroundPressed"/>
-      <controls:ModDetailPanel DataContext="{Binding SelectedModDetail}" HorizontalAlignment="Right" Width="400"/>
+      <controls:ModDetailPanel DataContext="{Binding SelectedModDetail}" HorizontalAlignment="Right" Width="400"
+                               motion:MotionEffects.Surface="SlideFromRight"/>
     </Grid>
 
     <!-- 排序预览不参与命中测试和列表布局，避免虚影改变真实落点。 -->

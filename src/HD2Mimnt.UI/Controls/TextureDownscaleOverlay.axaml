@@ -1,11 +1,13 @@
 <UserControl xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:controls="using:HD2Mimnt.UI.Controls"
-             xmlns:avConverters="using:Avalonia.Data.Converters"
+             xmlns:avConverters="using:Avalonia.Data.Converters" xmlns:motion="using:HD2Mimnt.UI.Services"
              x:Class="HD2Mimnt.UI.Controls.TextureDownscaleOverlay" x:DataType="vm:TextureDownscaleViewModel"
-             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle"
+             motion:MotionEffects.Entrance="True">
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="24,52,24,24" Padding="18" MaxWidth="900">
+            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="24,52,24,24" Padding="18" MaxWidth="900"
+            motion:MotionEffects.Surface="Pop">
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto">
           <StackPanel Spacing="3">

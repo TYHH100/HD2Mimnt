@@ -3,7 +3,8 @@
              xmlns:controls="using:HD2Mimnt.UI.Controls"
              xmlns:motion="using:HD2Mimnt.UI.Services"
              x:Class="HD2Mimnt.UI.Controls.AudioPreviewOverlay" x:DataType="vm:AudioPreviewViewModel"
-             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle">
+             IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle"
+             motion:MotionEffects.Entrance="True">
   <!-- 播放/暂停字形用 Segoe MDL2 Assets（\uE768 播放 / \uE769 暂停 / \uE71A 停止）；
        FASymbol 没有 Pause 成员，勿改回 UtilityIcon。 -->
   <UserControl.Styles>
@@ -22,7 +23,7 @@
   </UserControl.Styles>
   <Border Background="{DynamicResource OverlayScrimBrush}">
     <Border Background="{DynamicResource Surface2Brush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="12,52,12,12" Padding="16">
+            CornerRadius="{DynamicResource OverlayCornerRadius}" Margin="12,52,12,12" Padding="16" motion:MotionEffects.Surface="Pop">
       <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="10">
         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
           <StackPanel Spacing="3">
