@@ -11,8 +11,11 @@ using Avalonia.Media.Transformation;
 using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using HD2Mimnt.Application.Services;
 using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
+using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HD2Mimnt.UITests;
@@ -464,6 +467,244 @@ public sealed partial class FluentAvaloniaUiTests
         }
         finally
         {
+            window.Content = null;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public void LoopMotion_StylesShouldFollowMotionClass()
+    {
+        var chip = new Border { Classes = { "notice-chip", "blinking" }, Width = 60, Height = 20 };
+        var outline = new Border { Classes = { "notice-outline" }, Width = 60, Height = 40 };
+        var host = new Grid { Children = { chip, outline } };
+        var window = new Window { Width = 200, Height = 120, Content = host };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.Equal(LoopMotion.None, MotionEffects.GetLoop(chip));
+            Assert.Equal(LoopMotion.None, MotionEffects.GetLoop(outline));
+
+            host.Classes.Add("motion");
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(LoopMotion.Blink, MotionEffects.GetLoop(chip));
+            Assert.Equal(LoopMotion.Breathe, MotionEffects.GetLoop(outline));
+
+            host.Classes.Set("motion", false);
+            Dispatcher.UIThread.RunJobs();
+            Assert.Equal(LoopMotion.None, MotionEffects.GetLoop(chip));
+            Assert.Equal(LoopMotion.None, MotionEffects.GetLoop(outline));
+        }
+        finally
+        {
+            window.Content = null;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task LoopMotion_ShouldAnimateOnCompositorAndRestoreWhenStopped()
+    {
+        var motionBefore = UiMotion.IsEnabled;
+        UiMotion.Apply(true);
+        var chip = new Border
+        {
+            Width = 80, Height = 24, Background = Brushes.Orange,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+        };
+        chip.Classes.Add("notice-chip");
+        chip.Classes.Add("blinking");
+        var host = new Grid { Children = { chip } };
+        var window = new Window { Width = 240, Height = 160, Content = host };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var region = CaptureRegion(window, chip);
+            var baseline = ReadPixels(window, region, ticks: 1);
+            var baselineSpread = CenterSpread(baseline, region);
+
+            host.Classes.Add("motion");
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            // 首帧接近循环峰值（基值 1），橙色通道差与关闭动效时接近。
+            var opening = ReadPixels(window, region, ticks: 1);
+            var openingSpread = CenterSpread(opening, region);
+            Assert.True(openingSpread > 200,
+                $"循环首帧应接近基值透明度：通道差 {openingSpread}（基准 {baselineSpread}）");
+            // 半周期后透明度落到 30%，叠加底色后通道差明显变小。
+            await Task.Delay(500);
+            var midway = ReadPixels(window, region, ticks: 1);
+            var midwaySpread = CenterSpread(midway, region);
+            Assert.True(baselineSpread - midwaySpread > 80,
+                $"循环动画应在合成器上推进透明度：通道差 {midwaySpread}（基准 {baselineSpread}）");
+
+            // 关闭动效：撤掉循环并复位到基值，之后不再变化。
+            host.Classes.Set("motion", false);
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(100);
+            var settled = ReadPixels(window, region);
+            Assert.True(CountDifferent(settled, baseline) < 200,
+                $"停止循环后应复位到基值：{CountDifferent(settled, baseline)}");
+            await Task.Delay(250);
+            var settledAgain = ReadPixels(window, region, ticks: 1);
+            Assert.True(CountDifferent(settled, settledAgain) < 50,
+                $"停止循环后不应残留动画：{CountDifferent(settled, settledAgain)}");
+
+            // 隐藏后再显示：循环动画重新挂上。
+            host.Classes.Set("motion", true);
+            Dispatcher.UIThread.RunJobs();
+            chip.IsVisible = false;
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(100);
+            chip.IsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(500);
+            var restartedSpread = CenterSpread(ReadPixels(window, region, ticks: 1), region);
+            Assert.True(baselineSpread - restartedSpread > 80,
+                $"重新显示后应恢复循环：通道差 {restartedSpread}（基准 {baselineSpread}）");
+        }
+        finally
+        {
+            UiMotion.Apply(motionBefore);
+            window.Content = null;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task SurfaceEntrance_Toast_ShouldSlideInFromRightAndSettle()
+    {
+        var motionBefore = UiMotion.IsEnabled;
+        UiMotion.Apply(true);
+        var toast = new Border
+        {
+            Width = 200, Height = 80, Background = Brushes.Orange, IsVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 40, 0)
+        };
+        MotionEffects.SetSurface(toast, SurfaceMotion.Toast);
+        var host = new Grid { Children = { toast } };
+        host.Classes.Add("motion");
+        var window = new Window { Width = 400, Height = 300, Content = host };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var visual = ElementComposition.GetElementVisual(toast)!;
+
+            // 先关闭动效直显一次，取得落位后的基准画面与基准状态。
+            UiMotion.Apply(false);
+            toast.IsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var region = CaptureRegion(window, toast);
+            var instant = ReadPixels(window, region, ticks: 1);
+            var restOffset = visual.Offset;
+
+            toast.IsVisible = false;
+            Dispatcher.UIThread.RunJobs();
+            UiMotion.Apply(true);
+            toast.IsVisible = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            var opening = ReadPixels(window, region, ticks: 1);
+            await Task.Delay(700);
+            Dispatcher.UIThread.RunJobs();
+            var settled = ReadPixels(window, region);
+            Assert.True(CountDifferent(opening, settled) > 2000,
+                $"横幅首帧应仍在右侧偏移处：{CountDifferent(opening, settled)}");
+            Assert.True(CountDifferent(settled, instant) < 200,
+                $"横幅落位后的画面应与关闭动效时一致：{CountDifferent(settled, instant)}");
+            Assert.Equal(restOffset, visual.Offset);
+        }
+        finally
+        {
+            UiMotion.Apply(motionBefore);
+            window.Content = null;
+            window.Close();
+        }
+    }
+
+    [AvaloniaFact]
+    public async Task DevTools_AnimationTests_ShouldBeCollapsedByDefaultAndTriggerAllPreviews()
+    {
+        var motionBefore = UiMotion.IsEnabled;
+        await using var scope = await UiScope.CreateAsync(enableMotion: true);
+        var notifications = scope.Services.GetRequiredService<NotificationService>();
+        var jellyToggles = 0;
+        var pageRises = 0;
+        var vm = new DevToolsViewModel(
+            scope.Services.GetRequiredService<TestDataService>(),
+            scope.Services.GetRequiredService<ProfileService>(),
+            scope.Services.GetRequiredService<NexusModsTestService>())
+        {
+            Notifications = notifications,
+            ToggleJelly = () => jellyToggles++,
+            PlayPageRise = () => pageRises++
+        };
+        var window = new DevToolsWindow { DataContext = vm, Width = 600, Height = 720 };
+        try
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+
+            // 动画测试区默认折叠，预览浮层初始隐藏。
+            var expander = window.FindControl<Expander>("AnimationTestsExpander")!;
+            var popOverlay = window.FindControl<Grid>("PopPreviewOverlay")!;
+            var slideOverlay = window.FindControl<Grid>("SlidePreviewOverlay")!;
+            Assert.False(expander.IsExpanded);
+            Assert.False(popOverlay.IsVisible);
+            Assert.False(slideOverlay.IsVisible);
+
+            expander.IsExpanded = true;
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(window.FindControl<Grid>("MotionRoot")!.Classes.Contains("motion"));
+            // 常驻演示：循环动效挂在同一套样式上，展开后随动效开关启用。
+            var chip = window.GetVisualDescendants().OfType<Border>()
+                .FirstOrDefault(border => border.Classes.Contains("notice-chip") && border.Classes.Contains("blinking"));
+            var outline = window.GetVisualDescendants().OfType<Border>()
+                .FirstOrDefault(border => border.Classes.Contains("notice-outline"));
+            Assert.NotNull(chip);
+            Assert.NotNull(outline);
+            Assert.Equal(LoopMotion.Blink, MotionEffects.GetLoop(chip!));
+            Assert.Equal(LoopMotion.Breathe, MotionEffects.GetLoop(outline!));
+
+            vm.ShowPopPreviewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(popOverlay.IsVisible);
+            Assert.False(slideOverlay.IsVisible);
+
+            vm.ShowSlidePreviewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            Assert.True(slideOverlay.IsVisible);
+            Assert.False(popOverlay.IsVisible);
+
+            vm.ClosePreviewsCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.False(popOverlay.IsVisible);
+            Assert.False(slideOverlay.IsVisible);
+
+            var before = notifications.GetRecentNotifications(50).Count();
+            vm.PlayToastPreviewCommand.Execute(null);
+            Dispatcher.UIThread.RunJobs();
+            Assert.True(notifications.GetRecentNotifications(50).Count() > before);
+            vm.ToggleJellyPreviewCommand.Execute(null);
+            vm.PlayPageRisePreviewCommand.Execute(null);
+            Assert.Equal(1, jellyToggles);
+            Assert.Equal(1, pageRises);
+        }
+        finally
+        {
+            UiMotion.Apply(motionBefore);
             window.Content = null;
             window.Close();
         }

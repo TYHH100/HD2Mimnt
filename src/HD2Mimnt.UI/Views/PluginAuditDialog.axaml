@@ -1,0 +1,211 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:loc="using:HD2Mimnt.UI.Localization" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="using:HD2Mimnt.UI.ViewModels"
+        mc:Ignorable="d" d:DesignWidth="880" d:DesignHeight="720"
+        x:Class="HD2Mimnt.UI.Views.PluginAuditDialog"
+        x:DataType="vm:PluginAuditViewModel"
+        Title="{loc:Loc Plugin.Audit.Title}"
+        Width="880" Height="720"
+        MinWidth="620" MinHeight="460"
+        CanResize="True"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource Surface1Brush}">
+
+    <Window.Resources>
+        <DataTemplate x:Key="AuditEntryTemplate" x:DataType="vm:PluginAuditEntryViewModel">
+            <Border Background="{DynamicResource Surface2Brush}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="1" CornerRadius="6"
+                    Padding="12">
+                <StackPanel Spacing="6">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Border Background="{DynamicResource Surface3Brush}"
+                                CornerRadius="4" Padding="8,2"
+                                VerticalAlignment="Top">
+                            <TextBlock Text="{Binding KindText}"
+                                       FontSize="11" FontWeight="Medium"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Spacing="2">
+                            <TextBlock Text="{Binding Action}"
+                                       FontSize="13" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Summary}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       TextWrapping="Wrap" LineHeight="18"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Top">
+                            <Border IsVisible="{Binding IsSensitive}"
+                                    Background="{DynamicResource Surface3Brush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="999" Padding="8,2">
+                                <TextBlock Text="{loc:Loc Plugin.Audit.Sensitive}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </Border>
+                            <Border IsVisible="{Binding IsRedacted}"
+                                    Background="{DynamicResource Surface3Brush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="999" Padding="8,2">
+                                <TextBlock Text="{loc:Loc Plugin.Audit.Redacted}"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </Border>
+                            <Border IsVisible="{Binding IsSuccess}"
+                                    Background="{DynamicResource Surface3Brush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="999" Padding="8,2">
+                                <TextBlock Text="{Binding StatusText}"
+                                           FontSize="11" FontWeight="Medium"
+                                           Foreground="{DynamicResource SuccessBrush}"/>
+                            </Border>
+                            <Border IsVisible="{Binding IsBadStatus}"
+                                    Background="{DynamicResource ErrorBackgroundBrush}"
+                                    BorderBrush="{DynamicResource ErrorBrush}"
+                                    BorderThickness="1" CornerRadius="999" Padding="8,2">
+                                <TextBlock Text="{Binding StatusText}"
+                                           FontSize="11" FontWeight="Medium"
+                                           Foreground="{DynamicResource ErrorBrush}"/>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                        <TextBlock Text="{Binding StartTimeText}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center"/>
+                        <TextBlock Text="{Binding DurationText}"
+                                   FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}"
+                                   VerticalAlignment="Center"/>
+                        <ToggleButton IsVisible="{Binding HasDetail}"
+                                      IsChecked="{Binding IsDetailExpanded, Mode=TwoWay}"
+                                      Content="{loc:Loc Plugin.Audit.Detail}"
+                                      Padding="8,1" FontSize="11" MinHeight="0"/>
+                    </StackPanel>
+                    <Border IsVisible="{Binding IsDetailExpanded}"
+                            Background="{DynamicResource Surface1Brush}"
+                            BorderBrush="{DynamicResource BorderBrush}"
+                            BorderThickness="1" CornerRadius="4" Padding="8">
+                        <SelectableTextBlock Text="{Binding DetailText}"
+                                             FontFamily="Consolas"
+                                             FontSize="11"
+                                             Foreground="{DynamicResource TextSecondaryBrush}"
+                                             TextWrapping="Wrap"/>
+                    </Border>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Header -->
+        <Border Grid.Row="0" Background="{DynamicResource Surface2Brush}"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="24,18">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
+                <StackPanel Spacing="4">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Text="{loc:Loc Plugin.Audit.Title}"
+                                   FontSize="18" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center"/>
+                        <Border Background="{DynamicResource Surface3Brush}"
+                                CornerRadius="999" Padding="10,3" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PluginName}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </Border>
+                    </StackPanel>
+                    <TextBlock Text="{loc:Loc Plugin.Audit.Subtitle}"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Text="{Binding SummaryText}"
+                                   IsVisible="{Binding HasRecords}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"/>
+                        <Border IsVisible="{Binding IsIntegrityOk}"
+                                Background="{DynamicResource Surface3Brush}"
+                                BorderBrush="{DynamicResource SuccessBrush}"
+                                BorderThickness="1" CornerRadius="999" Padding="10,2">
+                            <TextBlock Text="{Binding IntegrityText}"
+                                       FontSize="11" FontWeight="Medium"
+                                       Foreground="{DynamicResource SuccessBrush}"/>
+                        </Border>
+                        <Border IsVisible="{Binding IsIntegrityBroken}"
+                                Background="{DynamicResource ErrorBackgroundBrush}"
+                                BorderBrush="{DynamicResource ErrorBrush}"
+                                BorderThickness="1" CornerRadius="999" Padding="10,2">
+                            <TextBlock Text="{Binding IntegrityText}"
+                                       FontSize="11" FontWeight="Medium"
+                                       Foreground="{DynamicResource ErrorBrush}"/>
+                        </Border>
+                    </StackPanel>
+                </StackPanel>
+                <Button Grid.Column="1" Content="{loc:Loc UI.Refresh}"
+                        Command="{Binding RefreshCommand}"
+                        VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+
+        <!-- Traces / Empty state -->
+        <Grid Grid.Row="1">
+            <ScrollViewer IsVisible="{Binding HasRecords}" VerticalScrollBarVisibility="Auto">
+                <ItemsControl ItemsSource="{Binding Traces}" Margin="24,16">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:PluginAuditTraceViewModel">
+                            <Border Background="{DynamicResource Surface1Brush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="8"
+                                    Padding="12" Margin="0,0,0,10">
+                                <StackPanel Spacing="8">
+                                    <ContentControl Content="{Binding Root}"
+                                                    ContentTemplate="{StaticResource AuditEntryTemplate}"/>
+                                    <StackPanel IsVisible="{Binding HasChildren}" Margin="18,0,0,0" Spacing="6">
+                                        <TextBlock Text="{Binding ChildCountText}"
+                                                   FontSize="11" FontWeight="Medium"
+                                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                                        <ItemsControl ItemsSource="{Binding Children}"
+                                                      ItemTemplate="{StaticResource AuditEntryTemplate}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <StackPanel IsVisible="{Binding IsEmpty}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="8">
+                <TextBlock Text="{loc:Loc Plugin.Audit.Empty}"
+                           FontSize="15" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="{loc:Loc Plugin.Audit.EmptyHint}"
+                           FontSize="12"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           HorizontalAlignment="Center" TextAlignment="Center"
+                           TextWrapping="Wrap" MaxWidth="420"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- Footer -->
+        <Border Grid.Row="2" Padding="24,14"
+                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                <TextBlock Text="{Binding StatusMessage}"
+                           FontSize="12"
+                           Foreground="{DynamicResource ErrorBrush}"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <Button Grid.Column="1" Content="{loc:Loc Common.Close}"
+                        Click="OnCloseClick" Classes="accent" MinWidth="100"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

@@ -81,8 +81,14 @@ internal static class LuaJson
         return JsonSerializer.Serialize(clr, PluginJsonOptions);
     }
 
+    /// <summary>嵌套深度上限：循环引用或过深嵌套截断为 null，避免递归到栈溢出杀死宿主进程。</summary>
+    private const int MaxDepth = 64;
+
     /// <summary>Lua 值 → 可序列化的 CLR 对象图。</summary>
     public static object? ToClr(DynValue value)
+        => ToClr(value, 0);
+
+    private static object? ToClr(DynValue value, int depth)
     {
         switch (value.Type)
         {
@@ -96,14 +102,14 @@ internal static class LuaJson
             case DataType.String:
                 return value.String;
             case DataType.Table:
-                return TableToClr(value.Table!);
+                return depth >= MaxDepth ? null : TableToClr(value.Table!, depth);
             default:
                 // 函数、协程、userdata 不向外传递
                 return null;
         }
     }
 
-    private static object? TableToClr(Table table)
+    private static object? TableToClr(Table table, int depth)
     {
         var length = table.Length;
         if (length > 0)
@@ -111,7 +117,7 @@ internal static class LuaJson
             var list = new List<object?>(length);
             for (var i = 1; i <= length; i++)
             {
-                list.Add(ToClr(table.Get(i)));
+                list.Add(ToClr(table.Get(i), depth + 1));
             }
             return list;
         }
@@ -127,7 +133,7 @@ internal static class LuaJson
             var key = pair.Key.Type == DataType.String
                 ? pair.Key.String
                 : pair.Key.Number.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
-            map[key] = ToClr(pair.Value);
+            map[key] = ToClr(pair.Value, depth + 1);
         }
         return map;
     }

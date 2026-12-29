@@ -145,7 +145,7 @@ HD2Mimnt.Cli schema --json
 ### 插件
 
 - `plugin list` / `plugin permissions <id>` / `plugin commands <id>` / `plugin history <id>`。
-- `plugin install <包>` ✱ / `enable|disable|uninstall <id>` ✱ / `grant|revoke <id> <权限>` ✱ / `exec <id> <命令> [--args JSON]` ✱。
+- `plugin install <包> [--full-access]` ✱（默认按沙盒安装，清单声明的完全访问不生效；带 `--full-access` 才以完全访问安装）/ `enable|disable|uninstall <id>` ✱ / `grant|revoke <id> <权限>` ✱ / `exec <id> <命令> [--args JSON]` ✱。
 - 插件的声明式 UI 面板与权限弹窗只在 GUI 呈现；CLI 走参数路径。
 
 ### 外部工具与迁移

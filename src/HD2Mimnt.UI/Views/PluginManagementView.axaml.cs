@@ -17,8 +17,34 @@ public partial class PluginManagementView : UserControl
             {
                 viewModel.PermissionEditorRequested -= OnPermissionEditorRequested;
                 viewModel.PermissionEditorRequested += OnPermissionEditorRequested;
+                viewModel.ExecutionHistoryRequested -= OnExecutionHistoryRequested;
+                viewModel.ExecutionHistoryRequested += OnExecutionHistoryRequested;
+                viewModel.AuditRequested -= OnAuditRequested;
+                viewModel.AuditRequested += OnAuditRequested;
             }
         };
+    }
+
+    private async void OnAuditRequested(object? sender, PluginAuditViewModel audit)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        await PluginAuditDialog.ShowAsync(owner, audit);
+    }
+
+    private async void OnExecutionHistoryRequested(object? sender, PluginExecutionHistoryViewModel history)
+    {
+        if (DataContext is not PluginManagementViewModel viewModel ||
+            TopLevel.GetTopLevel(this) is not Window owner)
+        {
+            return;
+        }
+
+        await PluginExecutionHistoryDialog.ShowAsync(owner, history);
+        viewModel.CloseHistoryCommand.Execute(null);
     }
 
     private async void OnPermissionEditorRequested(object? sender, PluginItemViewModel plugin)
@@ -32,7 +58,7 @@ public partial class PluginManagementView : UserControl
         var dialogViewModel = await PluginPermissionDialog.ShowManagementAsync(owner, plugin);
         if (dialogViewModel.Result == PluginPermissionDialogResult.AllowAlways)
         {
-            await viewModel.ApplyPermissionsAsync(plugin, dialogViewModel.RequestedPermissions);
+            await viewModel.ApplyPermissionsAsync(plugin, dialogViewModel.RequestedPermissions, dialogViewModel.SelectedPermissionMode);
         }
     }
 
@@ -74,12 +100,13 @@ public partial class PluginManagementView : UserControl
 
             if (dialogViewModel.Result == PluginPermissionDialogResult.Deny) return;
 
-            // 用户勾选的权限集合直接决定安装后的授权：
+            // 用户勾选的权限集合与模式直接决定安装后的授权：
             // 始终允许写入数据库；“仅本次允许”只在本进程有效。
             var consent = new HD2Mimnt.Core.Interfaces.PluginInstallConsent
             {
                 PersistGrants = dialogViewModel.Result == PluginPermissionDialogResult.AllowAlways,
-                GrantedPermissions = dialogViewModel.SelectedPermissions
+                GrantedPermissions = dialogViewModel.SelectedPermissions,
+                PermissionMode = dialogViewModel.SelectedPermissionMode
             };
 
             await vm.InstallPluginAsync(path, consent);

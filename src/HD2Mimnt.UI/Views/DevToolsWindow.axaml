@@ -3,6 +3,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:vm="using:HD2Mimnt.UI.ViewModels"
+        xmlns:motion="using:HD2Mimnt.UI.Services"
         mc:Ignorable="d" d:DesignWidth="600" d:DesignHeight="720"
         x:Class="HD2Mimnt.UI.Views.DevToolsWindow"
         x:DataType="vm:DevToolsViewModel"
@@ -18,8 +19,9 @@
         <vm:DevToolsViewModel />
     </Design.DataContext>
 
+    <Grid x:Name="MotionRoot">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
+    <Grid Margin="24" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto">
 
         <!-- Title -->
         <TextBlock Grid.Row="0"
@@ -29,7 +31,50 @@
                   Foreground="{DynamicResource TextPrimaryBrush}"
                   Margin="0,0,0,24"/>
 
+        <!-- 动画测试：默认折叠，展开后逐个触发界面动效或查看常驻演示。 -->
         <Border Grid.Row="1" Classes="card" Margin="0,0,0,16">
+            <Expander x:Name="AnimationTestsExpander" IsExpanded="False"
+                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                      Background="Transparent" BorderThickness="0" Padding="0">
+                <Expander.Header>
+                    <TextBlock Text="{loc:Loc UI.AnimationTests}" Classes="section-title"/>
+                </Expander.Header>
+                <StackPanel Spacing="12" Margin="0,8,0,0">
+                    <TextBlock Text="{loc:Loc UI.AnimationTestsHint}" Classes="muted" TextWrapping="Wrap"/>
+                    <WrapPanel Orientation="Horizontal">
+                        <Button x:Name="AnimationTestPopButton" Content="{loc:Loc UI.AnimationTestPop}"
+                                Command="{Binding ShowPopPreviewCommand}" Margin="0,0,8,8"/>
+                        <Button x:Name="AnimationTestSlideButton" Content="{loc:Loc UI.AnimationTestSlide}"
+                                Command="{Binding ShowSlidePreviewCommand}" Margin="0,0,8,8"/>
+                        <Button x:Name="AnimationTestPageRiseButton" Content="{loc:Loc UI.AnimationTestPageRise}"
+                                Command="{Binding PlayPageRisePreviewCommand}" Margin="0,0,8,8"/>
+                        <Button x:Name="AnimationTestToastButton" Content="{loc:Loc UI.AnimationTestToast}"
+                                Command="{Binding PlayToastPreviewCommand}" Margin="0,0,8,8"/>
+                        <Button x:Name="AnimationTestJellyButton" Content="{loc:Loc UI.AnimationTestJelly}"
+                                Command="{Binding ToggleJellyPreviewCommand}" Margin="0,0,8,8"/>
+                    </WrapPanel>
+                    <!-- 常驻演示：循环动效由合成器执行，按下回缩、箭头旋转与悬停底色走 XAML 过渡。 -->
+                    <WrapPanel Orientation="Horizontal">
+                        <Border Classes="notice-chip blinking" Margin="0,0,12,8" VerticalAlignment="Center">
+                            <TextBlock Classes="notice-chip-text" Text="{loc:Loc UI.AnimationTestBlink}"/>
+                        </Border>
+                        <Grid Width="120" Height="32" Margin="0,0,12,8" VerticalAlignment="Center">
+                            <Border Classes="notice-outline"/>
+                            <TextBlock Text="{loc:Loc UI.AnimationTestBreathe}" FontSize="12"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                        <Button Content="{loc:Loc UI.AnimationTestPress}" Margin="0,0,12,8" VerticalAlignment="Center"/>
+                        <ToggleButton Classes="expand-chevron" Theme="{StaticResource ExpandChevronToggleTheme}"
+                                      ToolTip.Tip="{loc:Loc UI.AnimationTestChevron}" Margin="0,0,12,8"/>
+                        <Border Classes="mod-card" Width="160" Margin="0,0,12,8" VerticalAlignment="Center">
+                            <TextBlock Text="{loc:Loc UI.AnimationTestHover}" FontSize="12" HorizontalAlignment="Center"/>
+                        </Border>
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+        </Border>
+
+        <Border Grid.Row="2" Classes="card" Margin="0,0,0,16">
             <StackPanel Spacing="10">
                 <TextBlock Text="{loc:Loc TutorialMaker.EntryTitle}" Classes="section-title" />
                 <TextBlock Text="{loc:Loc TutorialMaker.EntryHint}" Classes="muted" TextWrapping="Wrap" />
@@ -38,7 +83,7 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="2" Classes="card" Margin="0,0,0,16">
+        <Border Grid.Row="3" Classes="card" Margin="0,0,0,16">
             <StackPanel Spacing="12">
                 <TextBlock Text="{loc:Loc Nexus.ClientIdTesting}" Classes="section-title" />
                 <TextBlock Text="{loc:Loc Nexus.ClientIdTestingHint}" Classes="muted" TextWrapping="Wrap" />
@@ -50,7 +95,7 @@
             </StackPanel>
         </Border>
 
-        <Border Grid.Row="7" Classes="card" Margin="0,16,0,0">
+        <Border Grid.Row="4" Classes="card" Margin="0,0,0,16">
             <StackPanel Spacing="12">
             <StackPanel DataContext="{Binding AyakaAccount}" x:DataType="vm:AyakaModsAccountViewModel" Spacing="12">
                 <TextBlock Text="{loc:Loc Ayaka.KeyTitle}" Classes="section-title"/>
@@ -78,7 +123,7 @@
             </StackPanel>
         </Border>
         <!-- Mod Count Input -->
-        <Border Grid.Row="3"
+        <Border Grid.Row="5"
                Background="Transparent"
                Padding="16"
                CornerRadius="0"
@@ -100,7 +145,7 @@
         </Border>
 
         <!-- Action Buttons -->
-        <StackPanel Grid.Row="4" Spacing="12">
+        <StackPanel Grid.Row="6" Spacing="12">
             <Button Content="{loc:Loc UI.GenerateTestMods}"
                    Command="{Binding GenerateTestModsCommand}"
                    IsEnabled="{Binding !IsGenerating}"
@@ -131,7 +176,7 @@
         </StackPanel>
 
         <!-- Progress Bar -->
-        <Border Grid.Row="5"
+        <Border Grid.Row="7"
                IsVisible="{Binding IsGenerating}"
                Background="Transparent"
                Padding="16"
@@ -150,7 +195,7 @@
         </Border>
 
         <!-- Status Message -->
-        <Border Grid.Row="6"
+        <Border Grid.Row="8"
                Background="Transparent"
                Padding="16"
                CornerRadius="0"
@@ -163,4 +208,35 @@
 
     </Grid>
     </ScrollViewer>
+
+    <!-- 弹窗入场预览（Entrance 淡入 + Surface Pop）。 -->
+    <Grid x:Name="PopPreviewOverlay" IsVisible="{Binding IsPopPreviewOpen}"
+          Background="{DynamicResource OverlayScrimBrush}" ZIndex="100"
+          motion:MotionEffects.Entrance="True">
+        <Border Classes="card" Width="360" Padding="20"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                motion:MotionEffects.Surface="Pop">
+            <StackPanel Spacing="12">
+                <TextBlock Text="{loc:Loc UI.AnimationTestPopTitle}" Classes="section-title"/>
+                <TextBlock Text="{loc:Loc UI.AnimationTestPopBody}" Classes="muted" TextWrapping="Wrap"/>
+                <Button Content="{loc:Loc Common.Close}" Command="{Binding ClosePreviewsCommand}" HorizontalAlignment="Right"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+
+    <!-- 抽屉滑入预览（Entrance 淡入 + Surface SlideFromRight）。 -->
+    <Grid x:Name="SlidePreviewOverlay" IsVisible="{Binding IsSlidePreviewOpen}"
+          Background="{DynamicResource OverlayScrimBrush}" ZIndex="100"
+          motion:MotionEffects.Entrance="True">
+        <Border Classes="card" Width="280" Padding="20" Margin="0,16,16,16"
+                HorizontalAlignment="Right" VerticalAlignment="Stretch"
+                motion:MotionEffects.Surface="SlideFromRight">
+            <StackPanel Spacing="12">
+                <TextBlock Text="{loc:Loc UI.AnimationTestSlideTitle}" Classes="section-title"/>
+                <TextBlock Text="{loc:Loc UI.AnimationTestSlideBody}" Classes="muted" TextWrapping="Wrap"/>
+                <Button Content="{loc:Loc Common.Close}" Command="{Binding ClosePreviewsCommand}" HorizontalAlignment="Left"/>
+            </StackPanel>
+        </Border>
+    </Grid>
+    </Grid>
 </Window>

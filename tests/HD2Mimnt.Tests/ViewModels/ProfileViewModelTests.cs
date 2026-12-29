@@ -265,7 +265,10 @@ public sealed class ProfileViewModelTests : IDisposable
         _dbContext.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _modRepository = new ModRepository(_dbContext);
         _profileRepository = new ProfileRepository(_dbContext);
-        _profileService = new ProfileService(_profileRepository, _modRepository);
+        // 本类既有用例覆盖固定分组、Lua 分隔符与数字定位，显式开启锁定以不受新默认值影响。
+        var settings = new SettingsService(_storageDirectory);
+        settings.SetSettingAsync(SettingKeys.ProfilesLockLoaders, true).GetAwaiter().GetResult();
+        _profileService = new ProfileService(_profileRepository, _modRepository, settings);
         _modService = new ModService(_modRepository, _storageDirectory, new SharpCompressArchiveExtractor(), profileService: _profileService);
     }
 

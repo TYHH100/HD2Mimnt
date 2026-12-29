@@ -106,7 +106,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _enableAnimations = true;
     [ObservableProperty] private bool _autoSwitchProfileOnSelect = true;
     [ObservableProperty] private bool _autoCheckConflicts;
-    [ObservableProperty] private bool _lockLoaders = true;
+    [ObservableProperty] private bool _lockLoaders;
     [ObservableProperty] private bool _freeLoaderOrder;
     [ObservableProperty] private bool _autoAddImportedMods;
     [ObservableProperty] private bool _chooseGroupWhenAdding;
@@ -384,7 +384,7 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             AutoSwitchProfileOnSelect = await _settingsService.GetSettingAsync(SettingKeys.ProfilesAutoSwitchOnSelect, true);
             AutoCheckConflicts = await _settingsService.GetSettingAsync(SettingKeys.ProfilesAutoCheckConflicts, false);
             FreeLoaderOrder = await _settingsService.GetSettingAsync(SettingKeys.ProfilesFreeLoaderOrder, false);
-            LockLoaders = await _settingsService.GetSettingAsync(SettingKeys.ProfilesLockLoaders, true);
+            LockLoaders = await _settingsService.GetSettingAsync(SettingKeys.ProfilesLockLoaders, false);
             AutoAddImportedMods = await _settingsService.GetSettingAsync(SettingKeys.ProfilesAutoAddImportedMods, false);
             ChooseGroupWhenAdding = await _settingsService.GetSettingAsync(SettingKeys.ProfilesChooseGroupWhenAdding, false);
             PinExpandedGroups = await _settingsService.GetSettingAsync(SettingKeys.ProfilesPinExpandedGroups, false);

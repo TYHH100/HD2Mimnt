@@ -8,6 +8,7 @@ using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Migration;
 using HD2Mimnt.Core.Services;
 using HD2Mimnt.Core.Storage;
+using HD2Mimnt.PluginSDK;
 using Microsoft.Extensions.Logging;
 using HD2Mimnt.Core.Analysis;
 
@@ -37,6 +38,7 @@ public partial class ModService
     private readonly TagColorStore _tagColors;
     private readonly SettingsService? _settingsService;
     private readonly ProfileService? _profileService;
+    private readonly IPluginEventDispatcher? _pluginEventDispatcher;
     private readonly SemaphoreSlim _hashGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
 
@@ -73,11 +75,13 @@ public partial class ModService
         DeploymentService? deploymentService = null,
         string? tempDirectory = null,
         SettingsService? settingsService = null,
-        ProfileService? profileService = null)
+        ProfileService? profileService = null,
+        IPluginEventDispatcher? pluginEventDispatcher = null)
     {
         _modRepository = modRepository;
         _settingsService = settingsService;
         _profileService = profileService;
+        _pluginEventDispatcher = pluginEventDispatcher;
         _storageDirectory = storageDirectory;
         _metadata = new ModMetadataStore(storageDirectory, logger);
         _tagColors = new TagColorStore(storageDirectory, logger);
@@ -736,7 +740,19 @@ public partial class ModService
     public async Task<bool> DeleteModAsync(Guid id, CancellationToken cancellationToken = default)
     {
         await _mutationGate.WaitAsync(cancellationToken);
-        try { return await DeleteModCoreAsync(id, cancellationToken); }
+        try
+        {
+            // 删除前先取快照：删库后记录已不可读，事件负载仍需模组展示信息
+            var mod = await _modRepository.GetByIdAsync(id, cancellationToken);
+            var deleted = await DeleteModCoreAsync(id, cancellationToken);
+            if (deleted && mod is not null && _pluginEventDispatcher is not null)
+            {
+                var payload = JsonSerializer.Serialize(PluginDataMapper.ToModInfo(mod), Core.IPC.PluginDataJson.Options);
+                _pluginEventDispatcher.Publish(new PluginEvent(PluginEventNames.ModDeleted, payload));
+            }
+
+            return deleted;
+        }
         finally { _mutationGate.Release(); }
     }
 
@@ -959,7 +975,36 @@ public partial class ModService
         _logger?.LogInformation(
             "模组导入流程完成: ModId={ModId}，Updated={Updated}，自动增量部署={Deployment}",
             modId, updated, deploymentNotice?.Message ?? "<未触发>");
+
+        // 插件事件为通知型：入队后立即返回，不阻塞导入主流程
+        await PublishModEventAsync(modId, PluginEventNames.ModImported, CancellationToken.None);
+        await PublishModEventAsync(modId, PluginEventNames.ModAnalyze, CancellationToken.None);
         return new ModImportResult(modId, updated, deploymentNotice?.Message, deploymentNotice?.IsWarning ?? false);
+    }
+
+    /// <summary>把模组事件负载交给插件事件分发器；未注册分发器或模组已不存在时静默跳过。</summary>
+    private async Task PublishModEventAsync(Guid modId, string eventName, CancellationToken cancellationToken)
+    {
+        if (_pluginEventDispatcher is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var mod = await _modRepository.GetByIdAsync(modId, cancellationToken);
+            if (mod is null)
+            {
+                return;
+            }
+
+            var payload = JsonSerializer.Serialize(PluginDataMapper.ToModInfo(mod), Core.IPC.PluginDataJson.Options);
+            _pluginEventDispatcher.Publish(new PluginEvent(eventName, payload));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(ex, "发布插件事件 {Event} 失败: ModId={ModId}", eventName, modId);
+        }
     }
 
     /// <summary>

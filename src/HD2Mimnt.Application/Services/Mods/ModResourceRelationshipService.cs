@@ -156,7 +156,7 @@ public sealed class ModResourceRelationshipService
                     : await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString());
                 var sequence = BslProfilePolicy.DeploymentSequence(profile, modsById,
                     savedDirection == DeploymentOrder.BottomToTop.ToString() ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom,
-                    _settingsService?.IsLoaderOrderLocked() ?? true);
+                    _settingsService?.IsLoaderOrderLocked() ?? false);
                 if (sequence.Any(item => item.ModId == modId))
                 {
                     var scope = new List<(Mod, string?, int)>(sequence.Count);

@@ -20,10 +20,27 @@ public partial class DevToolsViewModel : ObservableObject
     public IRelayCommand? OpenTutorialMakerCommand { get; init; }
 
     public BrowseModsViewModel? BrowseMods { get; init; }
+
+    /// <summary>由主窗口提供：开发工具动画测试触发通知横幅。</summary>
+    public NotificationService? Notifications { get; init; }
+
+    /// <summary>由主窗口提供：开发工具动画测试切换 Q 弹彩蛋。</summary>
+    public Action? ToggleJelly { get; init; }
+
+    /// <summary>由主窗口提供：开发工具动画测试在主窗口内容面播放一次切页上浮。</summary>
+    public Action? PlayPageRise { get; init; }
+
     private readonly TestDataService _testDataService;
     private readonly ProfileService _profileService;
     private readonly NexusModsTestService _nexusModsTestService;
     private CancellationTokenSource? _operationCts;
+    private int _toastPreviewCount;
+
+    [ObservableProperty]
+    private bool _isPopPreviewOpen;
+
+    [ObservableProperty]
+    private bool _isSlidePreviewOpen;
 
     [ObservableProperty]
     private int _modCount = 100;
@@ -63,6 +80,44 @@ public partial class DevToolsViewModel : ObservableObject
 
     [RelayCommand]
     private void Cancel() => _operationCts?.Cancel();
+
+    [RelayCommand]
+    private void ShowPopPreview()
+    {
+        IsSlidePreviewOpen = false;
+        IsPopPreviewOpen = true;
+    }
+
+    [RelayCommand]
+    private void ShowSlidePreview()
+    {
+        IsPopPreviewOpen = false;
+        IsSlidePreviewOpen = true;
+    }
+
+    [RelayCommand]
+    private void ClosePreviews()
+    {
+        IsPopPreviewOpen = false;
+        IsSlidePreviewOpen = false;
+    }
+
+    [RelayCommand]
+    private void PlayPageRisePreview() => PlayPageRise?.Invoke();
+
+    [RelayCommand]
+    private void ToggleJellyPreview() => ToggleJelly?.Invoke();
+
+    [RelayCommand]
+    private void PlayToastPreview()
+    {
+        if (Notifications == null) return;
+        // 通知服务会在 5 秒内丢弃重复文案，追加序号保证连续点击都能看到横幅入场。
+        var sequence = ++_toastPreviewCount;
+        Notifications.ShowInfo(
+            $"{UiLocalization.Current["UI.AnimationTestToastBody"]} #{sequence}",
+            UiLocalization.Current["UI.AnimationTestToastTitle"]);
+    }
 
     /// <summary>
     /// 生成测试模组

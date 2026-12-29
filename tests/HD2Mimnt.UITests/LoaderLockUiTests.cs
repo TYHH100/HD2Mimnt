@@ -32,6 +32,7 @@ public sealed partial class FluentAvaloniaUiTests
         var settings = scope.Services.GetRequiredService<SettingsService>();
         await settings.SetSettingAsync(SettingKeys.DefaultDeploymentOrder,
             (bottomToTop ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom).ToString());
+        await settings.SetSettingAsync(SettingKeys.ProfilesLockLoaders, true);
         await settings.SetSettingAsync(SettingKeys.ProfilesFreeLoaderOrder, true);
         var id = await profiles.CreateProfileAsync("自由排序保留分组");
         await profiles.SetActiveProfileAsync(id);
@@ -91,12 +92,13 @@ public sealed partial class FluentAvaloniaUiTests
     [AvaloniaTheory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task LoaderLock_ShouldDefaultOnUnlockActualDragAndNumericMoveThenRelock(bool bottomToTop)
+    public async Task LoaderLock_WhenEnabled_ShouldUnlockActualDragAndNumericMoveThenRelock(bool bottomToTop)
     {
         await using var scope = await UiScope.CreateAsync();
         var profiles = scope.Services.GetRequiredService<ProfileService>();
         var repository = scope.Services.GetRequiredService<IModRepository>();
         var settings = scope.Services.GetRequiredService<SettingsService>();
+        await settings.SetSettingAsync(SettingKeys.ProfilesLockLoaders, true);
         await settings.SetSettingAsync(SettingKeys.DefaultDeploymentOrder,
             (bottomToTop ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom).ToString());
         var id = await profiles.CreateProfileAsync("加载器锁定");
@@ -149,7 +151,7 @@ public sealed partial class FluentAvaloniaUiTests
             Click(view.FindControl<Button>("SaveSettingsButton")!);
             await preferences.SaveCommand.ExecutionTask!;
             await WaitForLock(false);
-            Assert.False(settings.GetSetting(SettingKeys.ProfilesLockLoaders, true));
+            Assert.False(settings.GetSetting(SettingKeys.ProfilesLockLoaders, false));
             Assert.All(vm.ProfileMods, mod => Assert.True(mod.CanSelect && mod.CanDrag));
             Assert.DoesNotContain(vm.ProfileRows, row => row.IsSeparator && !row.IsUserSeparator);
 

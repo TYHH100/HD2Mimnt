@@ -107,7 +107,8 @@ public class PluginStorage : IPluginStorage
         var fullPath = Path.GetFullPath(filePath);
 
         // Ensure the path is within the plugin's data directory
-        if (!fullPath.StartsWith(_dataDirectory, StringComparison.OrdinalIgnoreCase))
+        // 带分隔符的严格包含判断：单纯前缀匹配会被同级目录（Foo 与 Foobar）绕过
+        if (!Core.IO.PathGuard.IsInsideRoot(_dataDirectory, fullPath))
         {
             throw new InvalidOperationException($"Access denied: Path '{fileName}' is outside plugin data directory");
         }

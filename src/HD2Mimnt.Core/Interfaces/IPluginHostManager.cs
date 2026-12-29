@@ -60,6 +60,11 @@ public interface IPluginHostManager
     Task<PluginOperationResult> ExecutePluginCommandAsync(string pluginId, string methodName, string? argumentsJson = null, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 向插件宿主投递事件通知。超时后宿主进程会被回收，避免迟到的回执污染后续命令。
+    /// </summary>
+    Task<PluginOperationResult> ExecutePluginEventAsync(string pluginId, string eventName, string? payloadJson, TimeSpan timeout, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Get all running plugin hosts
     /// </summary>
     IReadOnlyList<PluginHostInfo> GetRunningPlugins();
@@ -68,6 +73,9 @@ public interface IPluginHostManager
     /// Force terminate a plugin host
     /// </summary>
     void ForceTerminate(string pluginId);
+
+    /// <summary>获取插件宿主最近一次启动使用的 OS 沙箱状态（未启动或 FullAccess 时 IsIsolated 为 false）。</summary>
+    PluginSandboxStatus GetSandboxStatus(string pluginId);
 }
 
 /// <summary>

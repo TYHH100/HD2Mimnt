@@ -357,6 +357,122 @@ public class LuaPluginRuntimeTests
             new FakePluginContext(directory)));
     }
 
+    [Fact]
+    public async Task Execute_ModsNamespace_ExposesReadOnlyModData()
+    {
+        var manifest = """
+            {
+              "id": "test.lua.plugin", "name": "Lua 测试插件", "version": "1.0.0",
+              "apiVersion": "1.6.0", "kind": "lua", "script": "main.lua",
+              "commands": [{ "name": "report", "displayName": "报告" }]
+            }
+            """;
+        var directory = CreatePluginDirectory(manifest, """
+            function on_command(name, args)
+              local all = hd2.mods.all()
+              local mod = hd2.mods.get(all[1].id)
+              local page = hd2.mods.search("armor", { skip = 0, take = 5 })
+              local files = hd2.mods.files(all[1].id)
+              local resources = hd2.mods.resources(all[1].id)
+              return hd2.result.ok(string.format("%s|%d|%d|%d|%d|%s",
+                mod.name, #all, page.total, #files, #resources, resources[1].typeName))
+            end
+            """);
+
+        var context = new FakePluginContext(directory, modAccess: new StubModAccess());
+        using var runtime = new LuaPluginRuntime("test.lua.plugin");
+        await runtime.InitializeAsync(Path.Combine(directory, "main.lua"), Path.Combine(directory, "manifest.json"), context);
+
+        var result = await runtime.ExecuteCommandAsync("report", new PluginCommandContext(
+            new CapturingLogger(), new MemoryStorage(directory), new MemoryConfiguration(), "{}",
+            modAccess: new StubModAccess()));
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("示例模组|1|1|2|1|texture", result.Message);
+    }
+
+    [Fact]
+    public async Task Execute_DeployAndArchiveNamespaces_ExposeReadOnlyData()
+    {
+        var manifest = """
+            {
+              "id": "test.lua.plugin", "name": "Lua 测试插件", "version": "1.0.0",
+              "apiVersion": "1.6.0", "kind": "lua", "script": "main.lua",
+              "commands": [{ "name": "report", "displayName": "报告" }]
+            }
+            """;
+        var directory = CreatePluginDirectory(manifest, """
+            function on_command(name, args)
+              local profiles = hd2.deploy.profiles()
+              local active = hd2.deploy.active_profile()
+              local current = hd2.deploy.current()
+              local plan = hd2.deploy.plan()
+              local rt = hd2.archive.resource_type("0xcd4238c6a0c69e32")
+              local hash = hd2.archive.hash(profiles[1].id)
+              local file = hd2.archive.read(profiles[1].id, "readme.txt", 16)
+              local compat = hd2.archive.compatibility()
+              local diff = hd2.archive.diff(profiles[1].id, profiles[1].id)
+              return hd2.result.ok(string.format("%d|%s|%d|%d|%s|%s|%s|%d|%d",
+                #profiles, active.name, #current, plan.modCount, rt.name, hash.hash, file.text, #compat, #diff.addedPaths))
+            end
+            """);
+
+        var context = new FakePluginContext(directory,
+            deployment: new StubDeploymentAccess(),
+            archive: new StubArchiveAccess());
+        using var runtime = new LuaPluginRuntime("test.lua.plugin");
+        await runtime.InitializeAsync(Path.Combine(directory, "main.lua"), Path.Combine(directory, "manifest.json"), context);
+
+        var result = await runtime.ExecuteCommandAsync("report", new PluginCommandContext(
+            new CapturingLogger(), new MemoryStorage(directory), new MemoryConfiguration(), "{}",
+            deployment: new StubDeploymentAccess(), archive: new StubArchiveAccess()));
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("1|默认配置|1|1|texture|hash123|hello|1|0", result.Message);
+    }
+
+    [Fact]
+    public async Task ExecuteEvent_InvokesMatchingHookAndIgnoresUndeclaredHooks()
+    {
+        var manifest = """
+            {
+              "id": "test.lua.plugin", "name": "Lua 测试插件", "version": "1.0.0",
+              "apiVersion": "1.6.0", "kind": "lua", "script": "main.lua",
+              "events": ["mod.imported", "mod.analyze"]
+            }
+            """;
+        var directory = CreatePluginDirectory(manifest, """
+            function on_mod_imported(mod)
+              return hd2.result.ok("imported:" .. tostring(mod.name))
+            end
+
+            function on_analyze(mod)
+              return hd2.result.ok("checked", nil, { issues = { "问题1" } })
+            end
+            """);
+
+        using var runtime = new LuaPluginRuntime("test.lua.plugin");
+        await runtime.InitializeAsync(
+            Path.Combine(directory, "main.lua"),
+            Path.Combine(directory, "manifest.json"),
+            new FakePluginContext(directory));
+
+        var imported = await runtime.ExecuteEventAsync("mod.imported", "{\"name\":\"示例\"}");
+        Assert.NotNull(imported);
+        Assert.True(imported!.Success, imported.Error);
+        Assert.Equal("imported:示例", imported.Message);
+
+        var analyzed = await runtime.ExecuteEventAsync("mod.analyze", "{\"name\":\"示例\"}");
+        Assert.NotNull(analyzed);
+        Assert.True(analyzed!.Success, analyzed.Error);
+        Assert.NotNull(analyzed.Data);
+        Assert.Equal("问题1", analyzed.Data!.Value.GetProperty("issues")[0].GetString());
+
+        // 脚本没有定义 on_mod_deleted：返回 null，宿主按“无需处理”回执
+        Assert.Null(await runtime.ExecuteEventAsync("mod.deleted", "{}"));
+        Assert.False(runtime.HasRunawayExecution);
+    }
+
     private static string CreatePluginDirectory(string manifestJson, string luaSource)
     {
         var directory = Path.Combine(Path.GetTempPath(), "hd2-lua-" + Guid.NewGuid().ToString("N"));
@@ -370,20 +486,107 @@ public class LuaPluginRuntimeTests
 
     private sealed class FakePluginContext : IPluginContext
     {
-        public FakePluginContext(string dataDirectory)
+        public FakePluginContext(
+            string dataDirectory,
+            IPluginModAccess? modAccess = null,
+            IPluginDeploymentAccess? deployment = null,
+            IPluginArchiveAccess? archive = null)
         {
             Storage = new MemoryStorage(dataDirectory);
+            ModAccess = modAccess ?? UnavailablePluginModAccess.Instance;
+            Deployment = deployment ?? UnavailablePluginDeploymentAccess.Instance;
+            Archive = archive ?? UnavailablePluginArchiveAccess.Instance;
         }
 
         public IPluginLogger Logger { get; } = new CapturingLogger();
 
         public IPluginStorage Storage { get; }
 
-        public IPluginModAccess ModAccess { get; } = new EmptyModAccess();
+        public IPluginModAccess ModAccess { get; }
 
         public IPluginConfiguration Configuration { get; } = new MemoryConfiguration();
 
         public IPluginAiClient AI { get; } = new EchoAi();
+
+        public IPluginDeploymentAccess Deployment { get; }
+
+        public IPluginArchiveAccess Archive { get; }
+    }
+
+    private sealed class StubModAccess : IPluginModAccess
+    {
+        private static readonly Guid ModId = Guid.Parse("11111111-1111-1111-1111-111111111111");
+
+        public Task<PluginModInfo?> GetModAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginModInfo?>(new PluginModInfo { Id = ModId, Name = "示例模组" });
+
+        public Task<List<PluginModInfo>> GetAllModsAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModInfo> { new() { Id = ModId, Name = "示例模组" } });
+
+        public Task<List<PluginModInfo>> GetModsByCategoryAsync(string category, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModInfo>());
+
+        public Task<List<PluginModInfo>> GetModsByTagAsync(string tag, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModInfo>());
+
+        public Task<PluginModSearchResult> SearchModsAsync(string? query, int skip = 0, int take = 50, CancellationToken cancellationToken = default)
+            => Task.FromResult(new PluginModSearchResult
+            {
+                Total = 1,
+                Skip = skip,
+                Take = take,
+                Items = new List<PluginModInfo> { new() { Id = ModId, Name = "示例模组" } }
+            });
+
+        public Task<List<PluginModFileInfo>> GetModFilesAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModFileInfo>
+            {
+                new() { RelativePath = "readme.txt", Size = 5 },
+                new() { RelativePath = "data.patch_0", Size = 100 }
+            });
+
+        public Task<List<PluginModResourceInfo>> GetModResourcesAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModResourceInfo>
+            {
+                new() { RelativePath = "data.patch_0", TypeId = "cd4238c6a0c69e32", TypeName = "texture" }
+            });
+    }
+
+    private sealed class StubDeploymentAccess : IPluginDeploymentAccess
+    {
+        private static readonly Guid ProfileId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+
+        public Task<List<PluginProfileInfo>> GetProfilesAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginProfileInfo> { new() { Id = ProfileId, Name = "默认配置", IsActive = true } });
+
+        public Task<PluginProfileInfo?> GetActiveProfileAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginProfileInfo?>(new PluginProfileInfo { Id = ProfileId, Name = "默认配置", IsActive = true });
+
+        public Task<List<PluginDeploymentRecordInfo>> GetCurrentDeploymentsAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginDeploymentRecordInfo> { new() { ModId = Guid.NewGuid(), ModName = "示例模组", Status = "Completed" } });
+
+        public Task<PluginDeploymentPlanInfo?> GetDeploymentPlanAsync(Guid? profileId = null, CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginDeploymentPlanInfo?>(new PluginDeploymentPlanInfo { ProfileId = ProfileId, ProfileName = "默认配置", ModCount = 1 });
+    }
+
+    private sealed class StubArchiveAccess : IPluginArchiveAccess
+    {
+        public Task<PluginModFileContent?> ReadFileAsync(Guid modId, string relativePath, int maxBytes = 262144, CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginModFileContent?>(new PluginModFileContent { RelativePath = relativePath, Text = "hello", Size = 5, ReturnedBytes = 5 });
+
+        public Task<PluginModHashInfo?> GetModHashAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginModHashInfo?>(new PluginModHashInfo { ModId = modId, Hash = "hash123" });
+
+        public Task<PluginResourceTypeInfo?> GetResourceTypeAsync(ulong typeId, CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginResourceTypeInfo?>(typeId == 0xcd4238c6a0c69e32UL
+                ? new PluginResourceTypeInfo { Id = typeId, Name = "texture", DisplayName = "纹理" }
+                : null);
+
+        public Task<List<PluginModCompatibilityInfo>> GetCompatibilityResultsAsync(CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModCompatibilityInfo> { new() { ModId = Guid.NewGuid(), Status = "Compatible" } });
+
+        public Task<PluginModDiffInfo?> CompareModsAsync(Guid leftModId, Guid rightModId, CancellationToken cancellationToken = default)
+            => Task.FromResult<PluginModDiffInfo?>(new PluginModDiffInfo { LeftModId = leftModId, RightModId = rightModId, UnchangedCount = 3 });
     }
 
     private sealed class CapturingLogger : IPluginLogger
@@ -472,6 +675,15 @@ public class LuaPluginRuntimeTests
 
         public Task<List<PluginModInfo>> GetModsByTagAsync(string tag, CancellationToken cancellationToken = default)
             => Task.FromResult(new List<PluginModInfo>());
+
+        public Task<PluginModSearchResult> SearchModsAsync(string? query, int skip = 0, int take = 50, CancellationToken cancellationToken = default)
+            => Task.FromResult(new PluginModSearchResult { Skip = skip, Take = take });
+
+        public Task<List<PluginModFileInfo>> GetModFilesAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModFileInfo>());
+
+        public Task<List<PluginModResourceInfo>> GetModResourcesAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModResourceInfo>());
     }
 
     /// <summary>模拟混合插件的 DLL 那一半。</summary>

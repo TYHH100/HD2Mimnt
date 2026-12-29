@@ -4,6 +4,8 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
 using System.Collections.ObjectModel;
+using System.Text.Json;
+using HD2Mimnt.UI.Localization;
 using HD2Mimnt.UI.Services;
 
 namespace HD2Mimnt.UI.ViewModels;
@@ -48,6 +50,11 @@ public partial class PluginManagementViewModel : ObservableObject
 
     public event EventHandler? InstallManifestRequested;
     public event EventHandler<PluginItemViewModel>? PermissionEditorRequested;
+    /// <summary>请求打开插件运行记录窗口；视图订阅后展示历史对话框。</summary>
+    public event EventHandler<PluginExecutionHistoryViewModel>? ExecutionHistoryRequested;
+
+    /// <summary>请求打开插件操作审计窗口（全部操作及调用链）。</summary>
+    public event EventHandler<PluginAuditViewModel>? AuditRequested;
 
     /// <summary>插件安装/启停/授权/卸载后触发，供主窗口刷新页面与功能菜单入口。</summary>
     public event EventHandler? ContributionsChanged;
@@ -101,7 +108,9 @@ public partial class PluginManagementViewModel : ObservableObject
                     .ToList();
 
                 bundleByPlugin.TryGetValue(plugin.Id, out var bundle);
-                InstalledPlugins.Add(new PluginItemViewModel(plugin, permissions.ToList(), commands, RunCommandAsync, bundle));
+                var item = new PluginItemViewModel(plugin, permissions.ToList(), commands, RunCommandAsync, bundle);
+                item.ApplySandboxStatus(_pluginService.GetSandboxStatus(plugin.Id));
+                InstalledPlugins.Add(item);
             }
 
             UpdateStatistics();
@@ -130,17 +139,45 @@ public partial class PluginManagementViewModel : ObservableObject
         if (plugin != null) PermissionEditorRequested?.Invoke(this, plugin);
     }
 
-    public async Task ApplyPermissionsAsync(PluginItemViewModel plugin, IEnumerable<PermissionItemViewModel> items)
+    public async Task ApplyPermissionsAsync(
+        PluginItemViewModel plugin,
+        IEnumerable<PermissionItemViewModel> items,
+        string? permissionMode = null)
     {
-        foreach (var item in items)
+        var targetMode = HD2Mimnt.PluginSDK.PluginPermissions.NormalizeMode(permissionMode) ?? plugin.PermissionMode;
+        if (!string.Equals(targetMode, plugin.PermissionMode, StringComparison.OrdinalIgnoreCase))
         {
-            var result = item.IsGranted
-                ? await _pluginService.GrantPermissionAsync(plugin.PluginId, item.Permission)
-                : await _pluginService.RevokePermissionAsync(plugin.PluginId, item.Permission);
-            if (!result.Success)
+            if (targetMode == HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode
+                && !await _confirmationService.ConfirmAsync(
+                    "切换为完全访问模式",
+                    $"确定将“{plugin.Name}”切换为完全访问模式吗？该模式会绕过所有权限检查，仅对可信插件使用。"))
             {
-                StatusMessage = $"权限更新失败：{result.Error ?? result.Message}";
                 return;
+            }
+
+            var modeResult = await _pluginService.SetPermissionModeAsync(plugin.PluginId, targetMode);
+            if (!modeResult.Success)
+            {
+                StatusMessage = $"权限模式更新失败：{modeResult.Error ?? modeResult.Message}";
+                return;
+            }
+
+            plugin.ApplyPermissionMode(targetMode);
+        }
+
+        // 完全访问模式绕过权限列表：不逐项改动已保存的授权记录，切回沙盒时仍按原授权生效
+        if (targetMode != HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode)
+        {
+            foreach (var item in items)
+            {
+                var result = item.IsGranted
+                    ? await _pluginService.GrantPermissionAsync(plugin.PluginId, item.Permission)
+                    : await _pluginService.RevokePermissionAsync(plugin.PluginId, item.Permission);
+                if (!result.Success)
+                {
+                    StatusMessage = $"权限更新失败：{result.Error ?? result.Message}";
+                    return;
+                }
             }
         }
 
@@ -148,6 +185,50 @@ public partial class PluginManagementViewModel : ObservableObject
         StatusMessage = $"已更新 {plugin.Name} 的权限";
         // 菜单项的可用状态依赖授权结果，撤销授权后必须同步禁用对应入口
         NotifyContributionsChanged();
+    }
+
+    /// <summary>
+    /// 插件卡片上的快速模式切换：在沙盒与完全访问之间切换。
+    /// 开发者清单只提供初始模式，用户可随时调整；切到完全访问前需要确认。
+    /// </summary>
+    [RelayCommand]
+    private async Task TogglePermissionModeAsync(PluginItemViewModel? plugin)
+    {
+        if (plugin == null) return;
+
+        var isFullAccess = string.Equals(plugin.PermissionMode,
+            HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode, StringComparison.OrdinalIgnoreCase);
+        var target = isFullAccess
+            ? HD2Mimnt.PluginSDK.PluginPermissions.SandboxMode
+            : HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode;
+
+        if (target == HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode
+            && !await _confirmationService.ConfirmAsync(
+                "切换为完全访问模式",
+                $"确定将“{plugin.Name}”切换为完全访问模式吗？该模式会绕过所有权限检查，仅对可信插件使用。"))
+        {
+            return;
+        }
+
+        try
+        {
+            var result = await _pluginService.SetPermissionModeAsync(plugin.PluginId, target);
+            if (!result.Success)
+            {
+                StatusMessage = $"权限模式更新失败：{result.Error ?? result.Message}";
+                return;
+            }
+
+            plugin.ApplyPermissionMode(target);
+            StatusMessage = target == HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode
+                ? $"已将 {plugin.Name} 切换为完全访问模式"
+                : $"已将 {plugin.Name} 切换为沙盒模式";
+            NotifyContributionsChanged();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"权限模式更新失败：{ex.Message}";
+        }
     }
 
     public async Task RefreshPermissionsAsync(PluginItemViewModel plugin)
@@ -296,17 +377,52 @@ public partial class PluginManagementViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private async Task ViewAuditAsync(PluginItemViewModel? plugin)
+    {
+        if (plugin == null) return;
+
+        try
+        {
+            // limit = 0：读取该插件的全部审计记录
+            var entries = await _pluginService.GetAuditEntriesAsync(plugin.PluginId, 0);
+            PluginAuditIntegrity? integrity = null;
+            try
+            {
+                integrity = await _pluginService.VerifyAuditIntegrityAsync(plugin.PluginId);
+            }
+            catch
+            {
+                // 完整性校验异常不阻断记录查看，窗口中仍展示记录列表
+            }
+
+            var auditViewModel = new PluginAuditViewModel(_pluginService);
+            auditViewModel.Initialize(plugin.PluginId, plugin.Name, entries, integrity);
+            StatusMessage = UiLocalization.Current.Format("UI.FoundExecutionRecordsFor", plugin.Name, entries.Count);
+            AuditRequested?.Invoke(this, auditViewModel);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"读取审计记录失败：{ex.Message}";
+        }
+    }
+
+    [RelayCommand]
     private async Task ViewExecutionHistoryAsync(PluginItemViewModel? plugin)
     {
         if (plugin == null) return;
 
         try
         {
-            var history = await _pluginService.GetExecutionHistoryAsync(plugin.PluginId, 50);
+            // limit = 0：读取该插件的全部执行记录，而不是仅最近 50 条
+            var history = await _pluginService.GetExecutionHistoryAsync(plugin.PluginId, 0);
             HistoryPlugin = plugin;
             ExecutionHistory = new ObservableCollection<PluginExecutionHistory>(history);
             IsHistoryOpen = true;
-            StatusMessage = $"已找到 {plugin.Name} 的 {history.Count} 条运行记录";
+            StatusMessage = UiLocalization.Current.Format("UI.FoundExecutionRecordsFor", plugin.Name, history.Count);
+
+            var historyViewModel = new PluginExecutionHistoryViewModel(_pluginService);
+            historyViewModel.Initialize(plugin.PluginId, plugin.Name, history);
+            ExecutionHistoryRequested?.Invoke(this, historyViewModel);
         }
         catch (Exception ex)
         {
@@ -346,6 +462,10 @@ public partial class PluginManagementViewModel : ObservableObject
         }
         finally
         {
+            // 命令可能按需拉起宿主：刷新该插件卡片的 OS 沙箱隔离状态
+            var item = InstalledPlugins.FirstOrDefault(p =>
+                string.Equals(p.PluginId, command.PluginId, StringComparison.OrdinalIgnoreCase));
+            item?.ApplySandboxStatus(_pluginService.GetSandboxStatus(command.PluginId));
             IsLoading = false;
         }
     }
@@ -370,17 +490,40 @@ public partial class PluginManagementViewModel : ObservableObject
     {
         if (option is null) return;
 
-        if (!option.Bundle.HasPermission("ui.theme"))
+        if (!option.Bundle.HasPermission(HD2Mimnt.PluginSDK.PluginPermissions.UiTheme))
         {
-            StatusMessage = "该主题需要权限 ui.theme，请在权限设置中授予后再试。";
+            StatusMessage = $"该主题需要权限 {HD2Mimnt.PluginSDK.PluginPermissions.UiTheme}，请在权限设置中授予后再试。";
+            _ = _pluginService.RecordUiOperationAsync(
+                option.Bundle.PluginId,
+                PluginAuditKinds.Theme,
+                "theme.apply",
+                $"应用主题 {option.Theme.Name} 被拒绝：缺少权限 {HD2Mimnt.PluginSDK.PluginPermissions.UiTheme}",
+                JsonSerializer.Serialize(new Dictionary<string, object?>
+                {
+                    ["theme"] = option.Theme.Name,
+                    ["success"] = false,
+                    ["error"] = "missing ui.theme permission"
+                }));
             return;
         }
 
         var ignored = PluginThemeService.Apply(option.Bundle, option.Theme);
         ActiveThemeName = $"{option.Bundle.PluginName} · {option.Theme.Name}";
+        _activeThemePluginId = option.Bundle.PluginId;
         StatusMessage = ignored.Count == 0
             ? $"已应用主题 {ActiveThemeName}"
             : $"已应用主题 {ActiveThemeName}；已忽略不支持的令牌：{string.Join(", ", ignored)}";
+        _ = _pluginService.RecordUiOperationAsync(
+            option.Bundle.PluginId,
+            PluginAuditKinds.Theme,
+            "theme.apply",
+            $"应用主题 {option.Theme.Name}",
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["theme"] = option.Theme.Name,
+                ["ignoredTokens"] = ignored,
+                ["success"] = true
+            }));
     }
 
     /// <summary>恢复管理器自带配色。</summary>
@@ -390,7 +533,18 @@ public partial class PluginManagementViewModel : ObservableObject
         PluginThemeService.Reset();
         ActiveThemeName = string.Empty;
         StatusMessage = "已恢复默认主题";
+        if (!string.IsNullOrWhiteSpace(_activeThemePluginId))
+        {
+            _ = _pluginService.RecordUiOperationAsync(
+                _activeThemePluginId,
+                PluginAuditKinds.Theme,
+                "theme.reset",
+                "恢复默认主题");
+            _activeThemePluginId = null;
+        }
     }
+
+    private string? _activeThemePluginId;
 
     private void UpdateStatistics()
     {
@@ -464,6 +618,40 @@ public partial class PluginItemViewModel : ObservableObject
     public string PermissionModeIcon => PermissionMode == "FullAccess" ? "全" : "沙";
 
     public string PermissionModeDisplay => PermissionMode == "FullAccess" ? "Full Access" : "Sandbox";
+
+    private PluginSandboxStatus _sandboxStatus = PluginSandboxStatus.None("插件宿主尚未启动");
+
+    /// <summary>宿主是否已按 OS 级沙箱隔离运行（AppContainer / bubblewrap）。</summary>
+    public bool IsSandboxIsolated => _sandboxStatus.IsIsolated;
+
+    /// <summary>隔离方式名称（AppContainer / bubblewrap / none）。</summary>
+    public string SandboxDisplay => _sandboxStatus.DisplayName;
+
+    /// <summary>未隔离时的原因说明（FullAccess、环境不支持或启动降级原因）。</summary>
+    public string SandboxReason => string.IsNullOrWhiteSpace(_sandboxStatus.Reason)
+        ? _sandboxStatus.Kind.ToString()
+        : _sandboxStatus.Reason;
+
+    /// <summary>宿主启动/停止后刷新卡片上的 OS 沙箱隔离状态。</summary>
+    public void ApplySandboxStatus(PluginSandboxStatus status)
+    {
+        _sandboxStatus = status;
+        OnPropertyChanged(nameof(IsSandboxIsolated));
+        OnPropertyChanged(nameof(SandboxDisplay));
+        OnPropertyChanged(nameof(SandboxReason));
+    }
+
+    partial void OnPermissionModeChanged(string value)
+    {
+        OnPropertyChanged(nameof(PermissionModeIcon));
+        OnPropertyChanged(nameof(PermissionModeDisplay));
+    }
+
+    /// <summary>权限模式切换后刷新卡片上的模式徽标与按钮状态。</summary>
+    public void ApplyPermissionMode(string mode)
+    {
+        PermissionMode = mode;
+    }
 
     public int GrantedPermissionsCount => Permissions.Count(p => p.Granted);
 

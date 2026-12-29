@@ -43,13 +43,19 @@ public class PluginCommandContext
         IPluginStorage storage,
         IPluginConfiguration configuration,
         string? arguments = null,
-        IPluginAiClient? ai = null)
+        IPluginAiClient? ai = null,
+        IPluginModAccess? modAccess = null,
+        IPluginDeploymentAccess? deployment = null,
+        IPluginArchiveAccess? archive = null)
     {
         Logger = logger;
         Storage = storage;
         Configuration = configuration;
         Arguments = arguments;
         AI = ai ?? UnavailablePluginAiClient.Instance;
+        ModAccess = modAccess ?? UnavailablePluginModAccess.Instance;
+        Deployment = deployment ?? UnavailablePluginDeploymentAccess.Instance;
+        Archive = archive ?? UnavailablePluginArchiveAccess.Instance;
     }
 
     /// <summary>
@@ -76,6 +82,15 @@ public class PluginCommandContext
     /// 受限 AI 能力；宿主未提供时返回“不可用”实现，调用不会抛异常。
     /// </summary>
     public IPluginAiClient AI { get; }
+
+    /// <summary>只读模组访问能力（1.6.0 起命令上下文同样可用）。</summary>
+    public IPluginModAccess ModAccess { get; }
+
+    /// <summary>只读部署与档案能力（1.6.0 新增）。</summary>
+    public IPluginDeploymentAccess Deployment { get; }
+
+    /// <summary>只读归档与资源解析能力（1.6.0 新增）。</summary>
+    public IPluginArchiveAccess Archive { get; }
 }
 
 /// <summary>

@@ -407,6 +407,15 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>开发工具动画测试：切换 Q 弹彩蛋。</summary>
+    public void ToggleJellyPreview() => _pageJelly.Toggle();
+
+    /// <summary>开发工具动画测试：在主窗口内容面播放一次切页上浮。</summary>
+    public void PlayPageRisePreview()
+    {
+        if (UiMotion.IsEnabled) MotionEffects.PlayRise(PageContentSurface, PageRise);
+    }
+
     private void OnNavigationSelectionChanged(object? sender, FANavigationViewSelectionChangedEventArgs e)
     {
         if (_viewModel == null) return;

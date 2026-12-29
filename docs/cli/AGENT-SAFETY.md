@@ -15,7 +15,7 @@ MCP 使用同一套命令目录与安全守卫：破坏性工具必须经 elicit
    - `game launch` — 启动游戏
    - `game scheduling set|apply|restore` — 修改并应用游戏进程 CPU 调度（可能影响正在运行的游戏）
    - `hellforge profile create|select` / `hellforge session` / `hellforge mods` / `hellforge settings` / `hellforge sync` — HellForge 侧写操作
-   - `plugin install|enable|disable|uninstall` / `plugin grant|revoke` / `plugin exec` — 插件管理（exec 可执行任意插件命令）
+   - `plugin install|enable|disable|uninstall` / `plugin grant|revoke` / `plugin exec` — 插件管理（`install` 默认沙盒；`--full-access` 等同于让插件以当前账户权限不受限运行，`ai.use` 会让插件消耗用户的 AI 额度；exec 可执行任意插件命令）
    - `browse download` / `download direct` — 网络下载
    - `account nexus logout` / `account ayaka api-key|logout` — 写入或清除凭据
    - `tool register|delete|launch` / `tool soundfix repair` / `tool lua-extract` — 外部工具与结构修复

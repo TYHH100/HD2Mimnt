@@ -77,7 +77,7 @@ public sealed class ModGpuUsageService(IProfileRepository profiles, IModReposito
             var direction = settings?.GetSetting(SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString());
             var sequence = BslProfilePolicy.DeploymentSequence(profile, sources,
                 direction == DeploymentOrder.BottomToTop.ToString() ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom,
-                settings?.IsLoaderOrderLocked() ?? true);
+                settings?.IsLoaderOrderLocked() ?? false);
             var scans = new Dictionary<Guid, Scan>();
             // 禁用项保留参考值，但不参与最终资源覆盖和总计。
             foreach (var item in profile.Mods)

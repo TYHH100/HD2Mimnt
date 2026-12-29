@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Text.Json;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginSDK;
@@ -110,7 +111,7 @@ public sealed partial class PluginUiSurfaceViewModel : ObservableObject
         PluginWebView2Environment? webViewEnvironment)
     {
         var isWebView = PluginUiPageKinds.IsWebView2(page.Kind);
-        return new PluginUiSurfaceViewModel(
+        var surface = new PluginUiSurfaceViewModel(
             bundle,
             page.Id,
             page.Title,
@@ -124,6 +125,21 @@ public sealed partial class PluginUiSurfaceViewModel : ObservableObject
             webViewEnvironment,
             isWebView && page.KeepAlive,
             isWebView && page.FillWindow);
+
+        // 纯网页插件没有命令运行时，页面访问本身即其主要操作，纳入审计以便追溯
+        _ = pluginService?.RecordUiOperationAsync(
+            bundle.PluginId,
+            PluginAuditKinds.Ui,
+            "page.open",
+            $"打开页面 {page.Title}（{(isWebView ? "WebView2" : "声明式")}）",
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["surfaceId"] = page.Id,
+                ["title"] = page.Title,
+                ["kind"] = isWebView ? "webView2" : "declarative",
+                ["entry"] = page.Entry
+            }));
+        return surface;
     }
 
     /// <summary>请求打开同插件的另一个浮窗。</summary>
@@ -149,7 +165,7 @@ public sealed partial class PluginUiSurfaceViewModel : ObservableObject
             d => string.Equals(d.Id, dialogId, StringComparison.OrdinalIgnoreCase));
         if (dialog is null || bundle is null) return null;
 
-        return new PluginUiSurfaceViewModel(
+        var surface = new PluginUiSurfaceViewModel(
             bundle,
             dialog.Id,
             dialog.Title,
@@ -158,6 +174,18 @@ public sealed partial class PluginUiSurfaceViewModel : ObservableObject
             dialog.Blocks,
             isPage: false,
             pluginService);
+
+        _ = pluginService?.RecordUiOperationAsync(
+            bundle.PluginId,
+            PluginAuditKinds.Ui,
+            "dialog.open",
+            $"打开浮窗 {dialog.Title}",
+            JsonSerializer.Serialize(new Dictionary<string, object?>
+            {
+                ["surfaceId"] = dialog.Id,
+                ["title"] = dialog.Title
+            }));
+        return surface;
     }
 
     /// <summary>

@@ -49,8 +49,22 @@ class Program
         try
         {
             // Connect to main application via IPC
-            pipeClient = new PluginHostPipeClient(pipeName);
+            pipeClient = new PluginHostPipeClient(pipeName, Environment.GetEnvironmentVariable("HD2MIMNT_IPC_DIR"));
             await pipeClient.ConnectAsync(timeoutMilliseconds: 10000);
+
+            // 第一帧先自报本次启动的握手令牌：主程序据此确认连接来自本次启动的宿主，而不是抢连的其它进程
+            var ipcToken = Environment.GetEnvironmentVariable(PluginHello.TokenEnvironmentVariable);
+            if (string.IsNullOrWhiteSpace(ipcToken))
+            {
+                throw new InvalidOperationException("缺少插件宿主握手令牌，拒绝连接主程序");
+            }
+
+            await pipeClient.SendMessageAsync(new PluginHello
+            {
+                Type = nameof(PluginHello),
+                PluginId = pluginId,
+                Token = ipcToken
+            });
 
             // Create logger first: 运行时加载阶段（含脚本解释）就要能回传日志
             var logger = new PluginHostLogger((level, message, exception) =>
@@ -82,11 +96,41 @@ class Program
                 || loadCommand.GrantedPermissions.Contains(permission, StringComparer.OrdinalIgnoreCase);
 
             // Create plugin context
-            var storage = new PluginHostStorage(pluginId, HasPermission);
-            var modAccess = new PluginHostModAccess(HasPermission);
-            var configuration = new PluginHostConfiguration(pluginId, HasPermission);
-            var ai = new PluginHostAiClient(pipeClient, pluginId);
-            var context = new PluginHostContext(logger, storage, modAccess, configuration, ai);
+            // AI 与只读数据能力共用同一请求通道：管道同一时刻只允许一个读取者
+            var requestChannel = new PluginHostRequestChannel(pipeClient);
+
+            // 存储/配置等宿主本地操作上报主程序写审计日志；上报失败不影响操作本身
+            async Task ReportAuditAsync(string kind, string action, string? target, string? detail, bool success, string? error)
+            {
+                try
+                {
+                    await pipeClient.SendMessageAsync(new PluginAuditMessage
+                    {
+                        Type = nameof(PluginAuditMessage),
+                        PluginId = pluginId,
+                        Kind = kind,
+                        Action = action,
+                        Target = target,
+                        Detail = detail,
+                        Success = success,
+                        Error = error
+                    });
+                }
+                catch
+                {
+                    // 管道断开时忽略，宿主退出由主程序统一清理
+                }
+            }
+
+            var auditReporter = new PluginAuditReporter(ReportAuditAsync);
+            var storage = new PluginHostStorage(pluginId, HasPermission, auditReporter);
+            var dataClient = new PluginHostDataClient(requestChannel, pluginId);
+            var modAccess = new PluginHostModAccess(dataClient, HasPermission);
+            var deployment = new PluginHostDeploymentAccess(dataClient, HasPermission);
+            var archive = new PluginHostArchiveAccess(dataClient, HasPermission);
+            var configuration = new PluginHostConfiguration(pluginId, HasPermission, auditReporter);
+            var ai = new PluginHostAiClient(requestChannel, pluginId);
+            var context = new PluginHostContext(logger, storage, modAccess, configuration, ai, deployment, archive);
 
             // Initialize plugin
             await runtime.InitializeAsync(context);
@@ -120,6 +164,16 @@ class Program
                     if (runtime.HasRunawayExecution)
                     {
                         logger.Error("检测到失控执行，插件宿主进程即将退出");
+                        return 70;
+                    }
+                }
+                else if (PluginHostMessage.ParseFromManager(json) is PluginEventMessage eventMsg)
+                {
+                    await HandleEventAsync(runtime, context, eventMsg, pipeClient, pluginId);
+
+                    if (runtime.HasRunawayExecution)
+                    {
+                        logger.Error("事件处理失控，插件宿主进程即将退出");
                         return 70;
                     }
                 }
@@ -188,7 +242,10 @@ class Program
                 context.Storage,
                 context.Configuration,
                 command.ArgumentsJson,
-                context.AI);
+                context.AI,
+                context.ModAccess,
+                context.Deployment,
+                context.Archive);
 
             var result = await handler.ExecuteAsync(commandContext, CancellationToken.None);
 
@@ -205,6 +262,57 @@ class Program
                     ? JsonSerializer.Serialize(data, PluginManifestJson.Options)
                     : null,
                 Errors = result.Success ? null : new List<string> { result.Error ?? "命令执行失败" }
+            });
+        }
+        catch (Exception ex)
+        {
+            await pipeClient.SendMessageAsync(new PluginErrorResponse
+            {
+                Type = nameof(PluginErrorResponse),
+                PluginId = pluginId,
+                ErrorMessage = ex.Message,
+                StackTrace = ex.StackTrace
+            });
+        }
+    }
+
+    static async Task HandleEventAsync(
+        IPluginRuntime runtime,
+        PluginHostContext context,
+        PluginEventMessage message,
+        PluginHostPipeClient pipeClient,
+        string pluginId)
+    {
+        try
+        {
+            var result = await runtime.HandleEventAsync(message.EventName, message.PayloadJson, context, CancellationToken.None);
+
+            if (result is null)
+            {
+                // 插件未实现对应事件处理器：按“已接收、无需处理”回执
+                await pipeClient.SendMessageAsync(new PluginCompletedResponse
+                {
+                    Type = nameof(PluginCompletedResponse),
+                    PluginId = pluginId,
+                    Success = true
+                });
+                return;
+            }
+
+            var dataJson = result.Data is { } data
+                ? JsonSerializer.Serialize(data, PluginDataJson.Options)
+                : result is PluginAnalysisResult analysis
+                    ? JsonSerializer.Serialize(analysis, PluginDataJson.Options)
+                    : null;
+
+            await pipeClient.SendMessageAsync(new PluginCompletedResponse
+            {
+                Type = nameof(PluginCompletedResponse),
+                PluginId = pluginId,
+                Success = result.Success,
+                ResultJson = result.Success ? result.Message : null,
+                DataJson = dataJson,
+                Errors = result.Success ? null : new List<string> { result.Error ?? "事件处理失败" }
             });
         }
         catch (Exception ex)

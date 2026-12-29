@@ -58,6 +58,9 @@ internal sealed class LuaApiBridge
         hd2.Set("ui", BuildUi());
         hd2.Set("result", BuildResult());
         hd2.Set("dll", BuildDll());
+        hd2.Set("mods", BuildMods());
+        hd2.Set("deploy", BuildDeploy());
+        hd2.Set("archive", BuildArchive());
         hd2.Set("require", Callback((_, args) => Require(StrArg(args, 0))));
 
         _script.Globals.Set("hd2", DynValue.NewTable(hd2));
@@ -372,9 +375,147 @@ internal sealed class LuaApiBridge
         return table;
     }
 
-    private Table BuildResult()
+    private Table BuildMods()
     {
         var table = new Table(_script);
+
+        table.Set("all", Callback((_, _) => ToLua(Sync(_services().ModAccess.GetAllModsAsync()))));
+
+        table.Set("get", Callback((_, args) =>
+            TryGuid(args[0], out var id)
+                ? ToLua(Sync(_services().ModAccess.GetModAsync(id)))
+                : DynValue.Nil));
+
+        table.Set("by_category", Callback((_, args) =>
+            ToLua(Sync(_services().ModAccess.GetModsByCategoryAsync(StrArg(args, 0))))));
+
+        table.Set("by_tag", Callback((_, args) =>
+            ToLua(Sync(_services().ModAccess.GetModsByTagAsync(StrArg(args, 0))))));
+
+        // search(query, { skip = 0, take = 50 }) 或 search(query, take)
+        table.Set("search", Callback((_, args) =>
+        {
+            var query = args[0].Type is DataType.Nil or DataType.Void ? null : StrArg(args, 0);
+            var skip = 0;
+            var take = 50;
+            if (args[1].Type == DataType.Table)
+            {
+                skip = LuaTables.Int(args[1].Table!, "skip", 0);
+                take = LuaTables.Int(args[1].Table!, "take", 50);
+            }
+            else if (args[1].Type == DataType.Number)
+            {
+                take = (int)args[1].Number;
+            }
+
+            return ToLua(Sync(_services().ModAccess.SearchModsAsync(query, skip, take)));
+        }));
+
+        table.Set("files", Callback((_, args) =>
+            TryGuid(args[0], out var id)
+                ? ToLua(Sync(_services().ModAccess.GetModFilesAsync(id)))
+                : DynValue.Nil));
+
+        table.Set("resources", Callback((_, args) =>
+            TryGuid(args[0], out var id)
+                ? ToLua(Sync(_services().ModAccess.GetModResourcesAsync(id)))
+                : DynValue.Nil));
+
+        return table;
+    }
+
+    private Table BuildDeploy()
+    {
+        var table = new Table(_script);
+
+        table.Set("profiles", Callback((_, _) => ToLua(Sync(_services().Deployment.GetProfilesAsync()))));
+        table.Set("active_profile", Callback((_, _) => ToLua(Sync(_services().Deployment.GetActiveProfileAsync()))));
+        table.Set("current", Callback((_, _) => ToLua(Sync(_services().Deployment.GetCurrentDeploymentsAsync()))));
+
+        table.Set("plan", Callback((_, args) =>
+        {
+            Guid? profileId = TryGuid(args[0], out var id) ? id : null;
+            return ToLua(Sync(_services().Deployment.GetDeploymentPlanAsync(profileId)));
+        }));
+
+        return table;
+    }
+
+    private Table BuildArchive()
+    {
+        var table = new Table(_script);
+
+        table.Set("read", Callback((_, args) =>
+        {
+            if (!TryGuid(args[0], out var modId))
+            {
+                return DynValue.Nil;
+            }
+
+            var relativePath = StrArg(args, 1);
+            var maxBytes = args[2].Type == DataType.Number ? (int)args[2].Number : 262144;
+            return ToLua(Sync(_services().Archive.ReadFileAsync(modId, relativePath, maxBytes)));
+        }));
+
+        table.Set("hash", Callback((_, args) =>
+            TryGuid(args[0], out var modId)
+                ? ToLua(Sync(_services().Archive.GetModHashAsync(modId)))
+                : DynValue.Nil));
+
+        // Type ID 超过 Lua 数字精度，优先传十六进制字符串："0xcd4238c6a0c69e32"
+        table.Set("resource_type", Callback((_, args) =>
+            TryTypeId(args[0], out var typeId)
+                ? ToLua(Sync(_services().Archive.GetResourceTypeAsync(typeId)))
+                : DynValue.Nil));
+
+        table.Set("compatibility", Callback((_, _) =>
+            ToLua(Sync(_services().Archive.GetCompatibilityResultsAsync()))));
+
+        table.Set("diff", Callback((_, args) =>
+            TryGuid(args[0], out var left) && TryGuid(args[1], out var right)
+                ? ToLua(Sync(_services().Archive.CompareModsAsync(left, right)))
+                : DynValue.Nil));
+
+        return table;
+    }
+
+    /// <summary>宿主 DTO → Lua 表（统一 camelCase，与事件负载字段名一致）。</summary>
+    private DynValue ToLua(object? value)
+        => value is null
+            ? DynValue.Nil
+            : LuaJson.Parse(_script, System.Text.Json.JsonSerializer.Serialize(value, HD2Mimnt.Core.IPC.PluginDataJson.Options));
+
+    private static bool TryGuid(DynValue value, out Guid id)
+    {
+        id = Guid.Empty;
+        return value.Type == DataType.String && Guid.TryParse(value.String, out id);
+    }
+
+    private static bool TryTypeId(DynValue value, out ulong typeId)
+    {
+        typeId = 0;
+        if (value.Type == DataType.String)
+        {
+            var text = value.String.Trim();
+            if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
+            {
+                text = text[2..];
+            }
+
+            return ulong.TryParse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out typeId);
+        }
+
+        if (value.Type == DataType.Number)
+        {
+            typeId = unchecked((ulong)value.Number);
+            return true;
+        }
+
+        return false;
+    }
+
+    private Table BuildResult()
+    {        var table = new Table(_script);
 
         table.Set("ok", Callback((_, args) =>
         {
@@ -456,7 +597,10 @@ internal sealed class LuaApiBridge
                 services.Storage,
                 services.Configuration,
                 arguments,
-                services.AI);
+                services.AI,
+                services.ModAccess,
+                services.Deployment,
+                services.Archive);
 
             var result = Sync(command.ExecuteAsync(context, CancellationToken.None));
             return DynValue.NewTable(ToLuaResult(result));

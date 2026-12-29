@@ -23,4 +23,11 @@ public interface IPluginRuntime : IDisposable
     Task InitializeAsync(IPluginContext context, CancellationToken cancellationToken = default);
 
     Task ShutdownAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 处理主程序投递的宿主事件（导入/删除/部署/分析）。
+    /// 返回 null 表示当前运行时/插件未实现该事件（宿主按“无需处理”回执）。
+    /// </summary>
+    Task<PluginResult?> HandleEventAsync(string eventName, string? payloadJson, IPluginContext context,
+        CancellationToken cancellationToken = default);
 }

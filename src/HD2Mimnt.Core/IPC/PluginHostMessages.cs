@@ -31,22 +31,27 @@ public abstract class PluginHostMessage
         }
     }
 
-    /// <summary>解析宿主发给主程序的消息（命令结果、错误、日志、AI 请求）；类型未知或 JSON 损坏时返回 null。</summary>
+    /// <summary>解析宿主发给主程序的消息（命令结果、错误、日志、AI 请求、能力请求）；类型未知或 JSON 损坏时返回 null。</summary>
     public static PluginHostMessage? ParseFromHost(string json) => Safely(() => ReadType(json) switch
     {
+        nameof(PluginHello) => JsonSerializer.Deserialize<PluginHello>(json),
         nameof(PluginCompletedResponse) => JsonSerializer.Deserialize<PluginCompletedResponse>(json),
         nameof(PluginErrorResponse) => JsonSerializer.Deserialize<PluginErrorResponse>(json),
         nameof(PluginLogMessage) => JsonSerializer.Deserialize<PluginLogMessage>(json),
         nameof(PluginAiRequest) => JsonSerializer.Deserialize<PluginAiRequest>(json),
+        nameof(PluginDataRequest) => JsonSerializer.Deserialize<PluginDataRequest>(json),
+        nameof(PluginAuditMessage) => JsonSerializer.Deserialize<PluginAuditMessage>(json),
         _ => null,
     });
 
-    /// <summary>解析主程序发给宿主的消息（加载、执行命令、AI 响应）；类型未知或 JSON 损坏时返回 null。</summary>
+    /// <summary>解析主程序发给宿主的消息（加载、执行命令、事件通知、AI 响应、能力响应）；类型未知或 JSON 损坏时返回 null。</summary>
     public static PluginHostMessage? ParseFromManager(string json) => Safely(() => ReadType(json) switch
     {
         nameof(LoadPluginCommand) => JsonSerializer.Deserialize<LoadPluginCommand>(json),
         nameof(ExecutePluginCommand) => JsonSerializer.Deserialize<ExecutePluginCommand>(json),
+        nameof(PluginEventMessage) => JsonSerializer.Deserialize<PluginEventMessage>(json),
         nameof(PluginAiResponse) => JsonSerializer.Deserialize<PluginAiResponse>(json),
+        nameof(PluginDataResponse) => JsonSerializer.Deserialize<PluginDataResponse>(json),
         _ => null,
     });
 
@@ -62,6 +67,22 @@ public abstract class PluginHostMessage
             return null;
         }
     }
+}
+
+/// <summary>
+/// 宿主 → 主程序：连接建立后的第一帧，用于确认对端就是本次启动的宿主进程。
+/// 令牌经环境变量 <see cref="TokenEnvironmentVariable"/> 交给宿主。命名管道与 Unix socket 的服务端
+/// 只接受首个连接且不校验对端身份，没有这一步时同机其它进程（例如 Linux 沙箱共享 IPC 目录下的
+/// 其它插件）可以抢在真实宿主之前连上并冒充它。
+/// </summary>
+public class PluginHello : PluginHostMessage
+{
+    /// <summary>主程序把本次启动的握手令牌放在这个环境变量里传给宿主。</summary>
+    public const string TokenEnvironmentVariable = "HD2MIMNT_IPC_TOKEN";
+
+    public PluginHello() => Type = nameof(PluginHello);
+
+    public string Token { get; set; } = string.Empty;
 }
 
 /// <summary>主程序 → 宿主：加载并初始化插件。</summary>
@@ -143,4 +164,68 @@ public class PluginAiResponse : PluginHostMessage
     public string Content { get; set; } = string.Empty;
     public string? Error { get; set; }
     public int TokensUsed { get; set; }
+}
+
+/// <summary>
+/// 宿主 → 主程序：通用只读能力请求（模组/部署/归档数据）。
+/// 与 AI 请求同属“宿主发起、主程序代理取数”的请求-响应模式：
+/// 主程序完成权限校验、取数与脱敏后以 <see cref="PluginDataResponse"/> 回包。
+/// </summary>
+public class PluginDataRequest : PluginHostMessage
+{
+    public PluginDataRequest() => Type = nameof(PluginDataRequest);
+
+    public string RequestId { get; set; } = string.Empty;
+    /// <summary>能力名，取值见 <see cref="PluginDataCapabilities"/>。</summary>
+    public string Capability { get; set; } = string.Empty;
+    /// <summary>操作名，取值见 <see cref="PluginDataOperations"/>。</summary>
+    public string Operation { get; set; } = string.Empty;
+    /// <summary>操作参数（JSON 对象，camelCase），无参数时为 null。</summary>
+    public string? PayloadJson { get; set; }
+}
+
+/// <summary>主程序 → 宿主：能力请求的响应。</summary>
+public class PluginDataResponse : PluginHostMessage
+{
+    public PluginDataResponse() => Type = nameof(PluginDataResponse);
+
+    public string RequestId { get; set; } = string.Empty;
+    public bool Success { get; set; }
+    /// <summary>成功时的结果 JSON（camelCase），无结果时为 null。</summary>
+    public string? ResultJson { get; set; }
+    public string? Error { get; set; }
+}
+
+/// <summary>
+/// 主程序 → 宿主：事件通知（mod.imported / mod.deleted / mod.analyze / deployment.pre / deployment.post）。
+/// 宿主处理完成后以 <see cref="PluginCompletedResponse"/> 回执，DataJson 可携带分析结果。
+/// </summary>
+public class PluginEventMessage : PluginHostMessage
+{
+    public PluginEventMessage() => Type = nameof(PluginEventMessage);
+
+    /// <summary>标准事件名，取值见 PluginSDK 的 PluginEventNames。</summary>
+    public string EventName { get; set; } = string.Empty;
+    /// <summary>事件负载（JSON，camelCase），与事件对应的 PluginSDK DTO 对应。</summary>
+    public string? PayloadJson { get; set; }
+}
+
+/// <summary>
+/// 宿主 → 主程序：宿主侧 SDK 能力操作上报（存储读写、配置读写等本地操作），
+/// 仅供主程序追加审计记录；主程序不提供任何反向写入/删除审计的通道。
+/// </summary>
+public class PluginAuditMessage : PluginHostMessage
+{
+    public PluginAuditMessage() => Type = nameof(PluginAuditMessage);
+
+    /// <summary>操作类别：storage / config。</summary>
+    public string Kind { get; set; } = string.Empty;
+    /// <summary>操作动作，如 read / write / delete / exists / get / set / list。</summary>
+    public string Action { get; set; } = string.Empty;
+    /// <summary>操作目标（文件名或配置键）。</summary>
+    public string? Target { get; set; }
+    /// <summary>附加说明（如字节数、字符数；不包含内容原文）。</summary>
+    public string? Detail { get; set; }
+    public bool Success { get; set; } = true;
+    public string? Error { get; set; }
 }

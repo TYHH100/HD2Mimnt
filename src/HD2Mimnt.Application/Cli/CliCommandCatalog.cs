@@ -124,7 +124,7 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("hellforge sync", "hellforge sync <配置> [--order top|bottom] [--remove]", "把配置同步到 HellForge（Worker 任务）。", RequiresYes: true), CliHandlers.HellForge.SyncAsync);
 
         Add(new CliCommandDescriptor("plugin list", "plugin list", "列出已安装插件。"), CliHandlers.Plugins.ListAsync);
-        Add(new CliCommandDescriptor("plugin install", "plugin install <插件包路径>", "安装插件。", RequiresYes: true), CliHandlers.Plugins.InstallAsync);
+        Add(new CliCommandDescriptor("plugin install", "plugin install <插件包路径> [--full-access]", "安装插件（默认沙盒；--full-access 以完全访问安装）。", RequiresYes: true), CliHandlers.Plugins.InstallAsync);
         Add(new CliCommandDescriptor("plugin enable", "plugin enable <插件ID>", "启用插件。", RequiresYes: true), CliHandlers.Plugins.EnableAsync);
         Add(new CliCommandDescriptor("plugin disable", "plugin disable <插件ID>", "停用插件。", RequiresYes: true), CliHandlers.Plugins.DisableAsync);
         Add(new CliCommandDescriptor("plugin uninstall", "plugin uninstall <插件ID>", "卸载插件。", RequiresYes: true), CliHandlers.Plugins.UninstallAsync);

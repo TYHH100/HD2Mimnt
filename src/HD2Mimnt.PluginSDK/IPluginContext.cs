@@ -30,6 +30,12 @@ public interface IPluginContext
     /// 需要 manifest 声明 "ai.use" 权限。
     /// </summary>
     IPluginAiClient AI { get; }
+
+    /// <summary>只读部署与档案能力（1.6.0 新增，需要 "mods.read" 权限）。</summary>
+    IPluginDeploymentAccess Deployment { get; }
+
+    /// <summary>只读归档与资源解析能力（1.6.0 新增，需要 "mods.read" 权限）。</summary>
+    IPluginArchiveAccess Archive { get; }
 }
 
 /// <summary>
@@ -90,7 +96,8 @@ public interface IPluginStorage
 }
 
 /// <summary>
-/// Mod access interface for plugins
+/// Mod access interface for plugins (read-only, via host IPC).
+/// 1.6.0 扩展了搜索分页、文件清单与 TOC 资源清单；宿主侧仍需 "mods.read" 权限。
 /// </summary>
 public interface IPluginModAccess
 {
@@ -113,6 +120,18 @@ public interface IPluginModAccess
     /// Get mods by tag
     /// </summary>
     Task<List<PluginModInfo>> GetModsByTagAsync(string tag, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 按名称/描述/作者/标签搜索并分页（1.6.0 新增）。
+    /// <paramref name="query"/> 为空时返回全部模组；skip/take 会被收敛到合法范围。
+    /// </summary>
+    Task<PluginModSearchResult> SearchModsAsync(string? query, int skip = 0, int take = 50, CancellationToken cancellationToken = default);
+
+    /// <summary>列出模组目录内的普通文件（相对路径，1.6.0 新增）。</summary>
+    Task<List<PluginModFileInfo>> GetModFilesAsync(Guid modId, CancellationToken cancellationToken = default);
+
+    /// <summary>列出模组补丁 TOC 中的资源条目（1.6.0 新增）。</summary>
+    Task<List<PluginModResourceInfo>> GetModResourcesAsync(Guid modId, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

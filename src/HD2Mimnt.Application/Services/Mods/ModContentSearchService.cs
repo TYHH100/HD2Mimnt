@@ -186,7 +186,7 @@ public sealed class ModContentSearchService
                 DeploymentOrder.TopToBottom.ToString()) == DeploymentOrder.BottomToTop.ToString()
                 ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom;
             var sequence = BslProfilePolicy.DeploymentSequence(profile, modsById, direction,
-                _settingsService?.IsLoaderOrderLocked() ?? true);
+                _settingsService?.IsLoaderOrderLocked() ?? false);
             orderByMod = new Dictionary<Guid, int>();
             selectedByMod = new Dictionary<Guid, HashSet<string>>();
             for (var index = 0; index < sequence.Count; index++)

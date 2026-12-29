@@ -44,6 +44,13 @@
                 <TextBlock
                   Text="{loc:LocalizedBinding PermissionModeDisplay, FormatKey=UI.PermissionMode, TranslateValue=True}"
                   Classes="muted" FontSize="12" />
+                <TextBlock
+                  Text="{loc:LocalizedBinding SandboxDisplay, FormatKey=UI.PluginSandboxIsolated}"
+                  IsVisible="{Binding IsSandboxIsolated}" Classes="muted" FontSize="12" />
+                <TextBlock
+                  Text="{loc:LocalizedBinding SandboxReason, FormatKey=UI.PluginSandboxNotIsolated}"
+                  IsVisible="{Binding !IsSandboxIsolated}" Classes="muted" FontSize="12"
+                  TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Commands}"
                   IsVisible="{Binding !!Commands.Count}" Margin="0,6,0,0">
                   <ItemsControl.ItemsPanel>
@@ -86,8 +93,14 @@
                 <Button Content="{loc:Loc UI.Permissions}"
                   Command="{Binding $parent[ListBox].((vm:PluginManagementViewModel)DataContext).EditPermissionsCommand}"
                   CommandParameter="{Binding}" />
+                <Button Content="{loc:Loc UI.SwitchPermissionMode}"
+                  Command="{Binding $parent[ListBox].((vm:PluginManagementViewModel)DataContext).TogglePermissionModeCommand}"
+                  CommandParameter="{Binding}" />
                 <Button Content="{loc:Loc UI.History}"
                   Command="{Binding $parent[ListBox].((vm:PluginManagementViewModel)DataContext).ViewExecutionHistoryCommand}"
+                  CommandParameter="{Binding}" />
+                <Button Content="{loc:Loc UI.Audit}"
+                  Command="{Binding $parent[ListBox].((vm:PluginManagementViewModel)DataContext).ViewAuditCommand}"
                   CommandParameter="{Binding}" />
                 <Button Content="{loc:Loc UI.Uninstall}" Classes="danger"
                   Command="{Binding $parent[ListBox].((vm:PluginManagementViewModel)DataContext).UninstallPluginCommand}"

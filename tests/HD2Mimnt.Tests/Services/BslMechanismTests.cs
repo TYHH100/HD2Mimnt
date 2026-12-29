@@ -30,8 +30,12 @@ public sealed class BslMechanismTests : IDisposable
         _db.InitializeDatabaseAsync().GetAwaiter().GetResult();
         _mods = new ModRepository(_db);
         _profiles = new ProfileRepository(_db);
-        _service = new ProfileService(_profiles, _mods);
-        _deployment = new DeploymentService(_profiles, _mods, new DeploymentRepository(_db), new[] { new CopyDeploymentMethod() });
+        // 本类多数用例验证固定分组与优先级的既有规则，显式开启锁定以不受新默认值影响。
+        var settings = new SettingsService(_root);
+        settings.SetSettingAsync(SettingKeys.ProfilesLockLoaders, true).GetAwaiter().GetResult();
+        _service = new ProfileService(_profiles, _mods, settings);
+        _deployment = new DeploymentService(_profiles, _mods, new DeploymentRepository(_db),
+            new[] { new CopyDeploymentMethod() }, settingsService: settings);
     }
 
     [Fact]

@@ -13,19 +13,25 @@ public class PluginContext : IPluginContext
     public IPluginModAccess ModAccess { get; }
     public IPluginConfiguration Configuration { get; }
     public IPluginAiClient AI { get; }
+    public IPluginDeploymentAccess Deployment { get; }
+    public IPluginArchiveAccess Archive { get; }
 
     public PluginContext(
         IPluginLogger logger,
         IPluginStorage storage,
         IPluginModAccess modAccess,
         IPluginConfiguration configuration,
-        IPluginAiClient? ai = null)
+        IPluginAiClient? ai = null,
+        IPluginDeploymentAccess? deployment = null,
+        IPluginArchiveAccess? archive = null)
     {
         Logger = logger;
         Storage = storage;
         ModAccess = modAccess;
         Configuration = configuration;
         AI = ai ?? DisabledPluginAiClient.Instance;
+        Deployment = deployment ?? UnavailablePluginDeploymentAccess.Instance;
+        Archive = archive ?? UnavailablePluginArchiveAccess.Instance;
     }
 
     /// <summary>未接入 AI 中介时的占位实现：明确拒绝，不产生任何网络请求。</summary>

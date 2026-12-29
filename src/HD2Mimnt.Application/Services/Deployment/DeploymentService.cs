@@ -2,7 +2,9 @@
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IO;
+using HD2Mimnt.PluginSDK;
 using Microsoft.Extensions.Logging;
+using System.Text.Json;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -21,6 +23,7 @@ public class DeploymentService
     private readonly IDeploymentStateMigration? _stateMigration;
     private readonly DeploymentPlanBuilder _planBuilder;
     private readonly DeploymentReconciler _reconciler;
+    private readonly IPluginEventDispatcher? _pluginEventDispatcher;
     private readonly SemaphoreSlim _applyGate = new(1, 1);
     public event EventHandler? DeploymentsChanged;
     private void RaiseDeploymentsChanged() => DeploymentsChanged?.Invoke(this, EventArgs.Empty);
@@ -32,7 +35,8 @@ public class DeploymentService
         IEnumerable<IDeploymentMethod> deploymentMethods,
         ILogger<DeploymentService>? logger = null,
         SettingsService? settingsService = null,
-        IDeploymentStateMigration? stateMigration = null)
+        IDeploymentStateMigration? stateMigration = null,
+        IPluginEventDispatcher? pluginEventDispatcher = null)
     {
         _profileRepository = profileRepository;
         _modRepository = modRepository;
@@ -40,6 +44,7 @@ public class DeploymentService
         _logger = logger;
         _settingsService = settingsService;
         _stateMigration = stateMigration;
+        _pluginEventDispatcher = pluginEventDispatcher;
 
         _deploymentMethods = new Dictionary<DeploymentMethod, IDeploymentMethod>();
         foreach (var method in deploymentMethods)
@@ -711,11 +716,16 @@ public class DeploymentService
             foreach (var mod in modsById.Values)
                 await BslProfilePolicy.EnsureDetectedAsync(mod, _modRepository, cancellationToken);
 
-            var lockLoaders = _settingsService?.IsLoaderOrderLocked() ?? true;
+            var lockLoaders = _settingsService?.IsLoaderOrderLocked() ?? false;
             var trackedTargets = await LoadTrackedTargetsAsync(gamePath, cancellationToken);
             var plan = await _planBuilder.BuildProfilePlanAsync(profile, modsById, method, order, gamePath,
                 lockLoaders, trackedTargets, cancellationToken);
-            return await ApplyPlanAsync(plan, profile, progress, targeted: false, cancellationToken);
+
+            // 插件部署事件为通知型：入队后立即返回，不阻塞部署主流程
+            PublishDeploymentEvent(PluginEventNames.DeploymentPre, profile, plan, method, gameDirectory);
+            var result = await ApplyPlanAsync(plan, profile, progress, targeted: false, cancellationToken);
+            PublishDeploymentEvent(PluginEventNames.DeploymentPost, profile, plan, method, gameDirectory);
+            return result;
         }
         catch (OperationCanceledException)
         {
@@ -799,7 +809,7 @@ public class DeploymentService
                     SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString()))
                 ?? DeploymentOrder.TopToBottom;
             // 与手动部署一致：关闭“锁定加载器”后不再要求依赖/SmoothBoot 必须有宿主加载器。
-            var lockLoaders = _settingsService?.IsLoaderOrderLocked() ?? true;
+            var lockLoaders = _settingsService?.IsLoaderOrderLocked() ?? false;
             var plan = await _planBuilder.BuildTargetedPlanAsync(effective, modId, profile, current, modsById,
                 fallbackMethod, fallbackOrder, lockLoaders, cancellationToken);
             return await ApplyPlanAsync(plan, profile, progress, targeted: true, cancellationToken);
@@ -1000,6 +1010,36 @@ public class DeploymentService
             .Select(file => DeploymentPlanBuilder.NormalizePath(file.TargetPath))
             .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 发布部署事件：负载为 PluginDeploymentContext（档案信息 + 计划内模组元数据 + 部署方式 + 目标目录）。
+    /// 分发失败只记日志，不影响部署流程。
+    /// </summary>
+    private void PublishDeploymentEvent(string eventName, Profile profile, DeploymentPlan plan,
+        DeploymentMethod method, string gameDirectory)
+    {
+        if (_pluginEventDispatcher is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var context = new PluginDeploymentContext
+            {
+                Profile = PluginDataMapper.ToProfileInfo(profile),
+                Mods = plan.Mods.Select(planned => PluginDataMapper.ToModInfo(planned.Mod)).ToList(),
+                DeploymentMethod = method.ToString(),
+                TargetDirectory = gameDirectory
+            };
+            var payload = JsonSerializer.Serialize(context, Core.IPC.PluginDataJson.Options);
+            _pluginEventDispatcher.Publish(new PluginEvent(eventName, payload));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger?.LogWarning(ex, "发布插件事件 {Event} 失败: ProfileId={ProfileId}", eventName, profile.Id);
+        }
     }
 
     /// <summary>

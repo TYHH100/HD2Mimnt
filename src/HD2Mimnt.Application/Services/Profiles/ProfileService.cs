@@ -18,7 +18,7 @@ public class ProfileService
     private readonly IModRepository _modRepository;
     private readonly IDeploymentRepository? _deploymentRepository;
     private readonly SettingsService? _settingsService;
-    private bool LoaderOrderLocked => _settingsService?.IsLoaderOrderLocked() ?? true;
+    private bool LoaderOrderLocked => _settingsService?.IsLoaderOrderLocked() ?? false;
 
     /// <summary>同一配置的成员、选项、排序、元数据和规范化共用读改写闸门。</summary>
     private readonly SemaphoreSlim _mutationGate = new(1, 1);

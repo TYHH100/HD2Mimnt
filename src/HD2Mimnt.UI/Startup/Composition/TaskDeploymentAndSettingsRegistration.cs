@@ -71,7 +71,8 @@ internal static class TaskDeploymentAndSettingsRegistration
             sp.GetServices<IDeploymentMethod>(),
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<DeploymentStateMigrationService>()));
+            sp.GetRequiredService<DeploymentStateMigrationService>(),
+            sp.GetRequiredService<IPluginEventDispatcher>()));
 
         // 新增核心服务
         services.AddSingleton(sp =>

@@ -47,7 +47,8 @@ internal static class ModManagementRegistration
             sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetService<ILogger<ModService>>(),
             sp.GetRequiredService<DeploymentService>(), storageLocations.TempPath,
-            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ProfileService>()));
+            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ProfileService>(),
+            sp.GetRequiredService<IPluginEventDispatcher>()));
         services.AddSingleton(sp => new TestDataService(
             sp.GetRequiredService<ModService>()));
 
@@ -140,7 +141,9 @@ internal static class ModManagementRegistration
             sp.GetRequiredService<IPluginExecutionRepository>(),
             sp.GetRequiredService<IPluginHostManager>(),
             permissionChecker: sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker>(),
-            installedPluginsPath: storageLocations.InstalledPluginsPath));
+            installedPluginsPath: storageLocations.InstalledPluginsPath,
+            auditService: sp.GetRequiredService<IPluginAuditService>(),
+            auditContext: sp.GetRequiredService<PluginAuditContext>()));
 
         services.AddSingleton(sp => new SearchService(
             sp.GetRequiredService<IModRepository>(),

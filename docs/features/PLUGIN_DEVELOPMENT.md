@@ -21,8 +21,10 @@
 | 纯网页插件 | 可用 | `kind: "web"`，只提供 WebView2 页面，无需 DLL 或 Lua |
 | Lua 脚本插件 | 可用 | `kind: "lua"` + `script`，宿主内置解释器执行，无需编译 |
 | 脚本 + DLL 混合 | 可用 | 脚本主控，`hd2.dll.call` 调用程序集里的命令 |
-| 模组数据读取 | 未接通 | `IPluginModAccess` 在宿主侧仍抛 `NotImplementedException` |
-| 导入/部署事件 | 未接通 | `IModPlugin` / `IDeploymentPlugin` / `IAnalysisPlugin` 无调用点 |
+| 模组只读数据（1.6.0） | 可用 | `IPluginModAccess`（上下文与命令均可用）：列表/分类/标签/搜索分页（`mods.read`）、文件清单（`mods.files.read`）、TOC 资源清单（`mods.resources.read`） |
+| 部署与档案只读（1.6.0） | 可用 | `IPluginDeploymentAccess`：档案列表、激活档案、当前部署记录、部署计划预览（不写文件）；需要 `deployment.read` |
+| 归档与资源解析（1.6.0） | 可用 | `IPluginArchiveAccess`：读模组内文件（`mods.files.read`）、哈希（`mods.files.read`）、两模组文件比较（`mods.files.read`）、兼容性摘要（`mods.resources.read`）、资源类型目录（无需权限） |
+| 事件钩子（1.6.0） | 可用 | manifest 声明 `events` 后收到 `mod.imported` / `mod.deleted` / `mod.analyze` / `deployment.pre` / `deployment.post`；通知型，5 秒超时且不阻断主流程 |
 
 > 为什么界面扩展必须保持数据边界：插件业务程序集运行在独立进程，一旦让插件程序集加载进 UI 进程，它就能读取主程序内存中的 API Key，第 6 节的安全边界将完全失效。WebView2 页面同样只通过受限消息桥调用命令，不暴露宿主对象或密钥。
 
@@ -209,7 +211,12 @@ end
 | `hd2.ui` | `markdown` / `text` / `heading` / `divider` / `notice` / `facts` / `list` / `input` / `actions` / `update` / `status` | 构造声明式界面 |
 | `hd2.result` | `ok(message, ui, data)` / `fail` / `ui` | 构造返回值；第三个参数用于 WebView2 结构化数据 |
 | `hd2.dll` | `available()` / `names()` / `has(name)` / `call(name, args)` | 混合插件调用 DLL 命令 |
+| `hd2.mods` | `all()` / `get(id)` / `by_category(c)` / `by_tag(t)` / `search(q, opts)` / `files(id)` / `resources(id)` | 只读模组数据（1.6.0）：列表/详情/搜索需 `mods.read`，`files` 需 `mods.files.read`，`resources` 需 `mods.resources.read` |
+| `hd2.deploy` | `profiles()` / `active_profile()` / `current()` / `plan(profileId?)` | 只读部署与档案（1.6.0，需要 `deployment.read`） |
+| `hd2.archive` | `read(id, path, maxBytes?)` / `hash(id)` / `resource_type(typeId)` / `compatibility()` / `diff(leftId, rightId)` | 只读归档与资源解析（1.6.0） |
 | `hd2.require` | `require("util")` | 加载插件目录内的 `.lua`，拒绝 `..` 与绝对路径 |
+
+`hd2.mods` / `hd2.deploy` / `hd2.archive` 的返回值统一是 camelCase 表（与事件负载字段名一致）；查询不到时返回 `nil`，权限不足或主程序拒绝时抛出脚本错误（命令失败）。资源 Type ID 超过 Lua 数字精度，`resource_type` 请传十六进制字符串（如 `"0xcd4238c6a0c69e32"`）。`hd2.archive.read` 默认最多返回 256 KiB，最大可请求 1 MiB，超出部分截断并标记 `isTruncated`；二进制或非 UTF-8 内容按 Base64 返回（`isBinary = true`）。
 
 `hd2.ai.chat` 成功返回文本，失败返回 `nil, 原因`：
 
@@ -256,6 +263,36 @@ public sealed class DigestCommand : IPluginCommand
 - 模块加载限定在插件目录内，路径穿越会被拒绝并报错。
 - **沙箱不提供 `pcall` / `xpcall`，脚本无法捕获运行时错误**：任何一次被拒绝的调用都会让当前命令以失败结束，无法在脚本内降级处理。需要“尝试失败就换路径”的逻辑时，拆成多个命令，让宿主逐次返回错误，不要在单个命令里假设可以 try/catch。`collectgarbage` 仍在但为桩实现（`count` 返回 nil），`_MOONSHARP` 仅暴露版本与平台元数据，无可调用入口。
 
+### 3.7 只读数据能力与事件钩子（1.6.0）
+
+编译型插件在 `IPluginContext` 与 `PluginCommandContext` 上都能拿到 `ModAccess` / `Deployment` / `Archive`，全部经主程序代理取数，宿主进程不直接访问数据库、配置或游戏目录：
+
+| 接口 | 能力 | 权限 |
+|---|---|---|
+| `IPluginModAccess` | 列表 / 按 ID / 分类 / 标签、搜索分页 | `mods.read` |
+| `IPluginModAccess` | 文件清单（相对路径） | `mods.files.read` |
+| `IPluginModAccess` | TOC 资源清单 | `mods.resources.read` |
+| `IPluginDeploymentAccess` | 档案列表、激活档案、当前部署记录、部署计划预览（不写文件） | `deployment.read` |
+| `IPluginArchiveAccess` | 读模组内文件（默认 256 KiB、上限 1 MiB，路径越界与符号链接拒绝）、哈希、两模组文件比较 | `mods.files.read` |
+| `IPluginArchiveAccess` | 兼容性摘要 | `mods.resources.read` |
+| `IPluginArchiveAccess` | 资源类型目录 | 无需权限 |
+
+权限细化（1.6.0）：`mods.read` 是模组只读总权限，安装时展开为 `mods.read`、`mods.files.read`、`mods.resources.read`、`deployment.read` 四项，安装后可在插件管理页逐项开关。事件钩子需要 `events.receive`，不会随 `mods.read` 自动授予。旧的 `mods.read` 声明保持兼容，但只会自动授予元数据读取；需要文件、资源或部署能力的插件应在 `requestedPermissions` 中同时声明对应细粒度权限（或保留 `mods.read` 让安装时展开后由用户勾选）。
+
+`PluginModInfo.SourcePath` 自 1.6.0 起恒为空字符串，不再暴露宿主路径；需要读取内容请使用 `IPluginArchiveAccess.ReadFileAsync`。
+
+事件钩子：manifest 声明 `events` 后，宿主事件以通知方式投递给插件（失败或超时只记日志与执行历史，不阻断导入、删除、部署）：
+
+| 事件 | .NET 接口 | Lua 钩子 | 负载 |
+|---|---|---|---|
+| `mod.imported` | `IModPlugin.OnModImportedAsync` | `on_mod_imported(mod)` | `PluginModInfo` |
+| `mod.deleted` | `IModPlugin.OnModDeletedAsync` | `on_mod_deleted(mod)` | `PluginModInfo` |
+| `mod.analyze` | `IAnalysisPlugin.AnalyzeModAsync` | `on_analyze(mod)` | `PluginModInfo`；返回的 `PluginAnalysisResult` 摘要记入主程序日志 |
+| `deployment.pre` | `IDeploymentPlugin.OnPreDeployAsync` | `on_pre_deploy(ctx)` | `PluginDeploymentContext` |
+| `deployment.post` | `IDeploymentPlugin.OnPostDeployAsync` | `on_post_deploy(ctx)` | `PluginDeploymentContext` |
+
+事件在后台队列分发，调用方（导入/删除/部署）立即返回；每个插件 5 秒超时（Lua 钩子 3 秒），超时后宿主进程被回收，下次命令按需重启。`mod.analyze` 在模组导入或更新完成后触发；`deployment.*` 在完整配置部署前后触发。插件正忙（正在执行命令）时事件会被跳过并记日志。事件投递要求插件已授予 `events.receive` 权限，未授权时跳过并记录日志，不会报错打断主流程。
+
 ## 4. manifest.json
 
 字段大小写不敏感，枚举可用字符串（`"Sandbox"`）或数字，允许注释与尾逗号。
@@ -266,15 +303,33 @@ public sealed class DigestCommand : IPluginCommand
 | `name` / `version` / `author` / `description` | 是 / 是 / 否 / 否 | 展示信息；`version` 需为 2–4 段数字 |
 | `apiVersion` | 建议 | SDK 契约版本；主版本高于宿主会被拒绝安装 |
 | `runtime` | 否 | 目标运行时元数据，如 `net10.0` / `net48`；入口实际按根目录、`net10.0/`、`net48/` 布局选择，纯网页插件可写 `web` |
-| `permissionMode` | 否 | `Sandbox`（默认）或 `FullAccess` |
+| `permissionMode` | 否 | 初始权限模式：`Sandbox`（默认）或 `FullAccess`；用户可在安装确认与应用内插件管理页覆盖 |
 | `requestedPermissions` | 否 | 权限标识列表，见下表 |
 | `commands` | 否 | 命令声明，供界面在宿主启动前展示 |
 | `ui` | 否 | 界面贡献：`pages` / `dialogs` / `menus` / `themes`；页面支持声明式区块与 WebView2，见第 5 节 |
 | `kind` | 否 | `web`、`dotnet`（缺省）或 `lua`；缺省时按编译型处理，旧清单无需改动 |
 | `script` | 脚本型必填 | 入口脚本（如 `main.lua`），必须是 `.lua` 文件 |
 | `assembly` / `entryType` | 编译型必填 | 程序集文件名与入口类型全名；脚本型不需要 `entryType`，`assembly` 仅混合插件填 |
+| `events` | 否 | 订阅的宿主事件列表（1.6.0）：`mod.imported`、`mod.deleted`、`mod.analyze`、`deployment.pre`、`deployment.post`；未知事件名会在安装校验时报错 |
 
-权限标识：`mods.read`、`mods.write`、`storage.read`、`storage.write`、`config.write`、`network`、`ai.use`、`ui.theme`。
+权限标识（1.6.0 起按能力细化）：
+
+| 权限 | 分组 | 说明 | 敏感/高风险 |
+|---|---|---|---|
+| `mods.read` | 模组 | 读取模组列表、详情、分类、标签与搜索结果（总权限，安装时展开为下列三项 + `deployment.read`） | 否 |
+| `mods.files.read` | 模组 | 列出并读取模组内文件、计算哈希、比较两模组文件差异 | 否 |
+| `mods.resources.read` | 模组 | 读取补丁 TOC 资源清单与持久化的兼容性摘要 | 否 |
+| `mods.write` | 模组 | 创建/修改/删除模组（预留，宿主尚未提供） | 是 |
+| `deployment.read` | 部署 | 查看档案、当前部署记录与部署计划预览 | 否 |
+| `events.receive` | 事件 | 接收 `mod.imported` / `mod.deleted` / `mod.analyze` / `deployment.pre` / `deployment.post` 通知 | 否 |
+| `storage.read` | 存储 | 读取插件专用存储 | 否 |
+| `storage.write` | 存储 | 写入插件专用存储 | 是 |
+| `config.write` | 配置 | 修改插件配置 | 否 |
+| `network` | 网络 | 允许插件进程访问外部网络；OS 沙箱据此决定是否放行出站连接（宿主未隔离时无法约束联网） | 是（必须显式勾选） |
+| `ai.use` | AI | 通过主程序代理调用 AI | 是（必须显式勾选） |
+| `ui.theme` | 界面 | 用设计令牌覆盖主题配色 | 否 |
+
+权限模式：`permissionMode` 与 `requestedPermissions` 只是开发者的**申请**，不决定安装结果——安装对话框一律默认沙盒，清单声明的 `FullAccess` 只显示为警示，必须由用户主动切换才生效；CLI `plugin install` 同样默认沙盒，只有显式带 `--full-access` 才以完全访问安装。用户在安装确认对话框与「设置 → 插件」的权限对话框中都可以把模式在 `Sandbox` / `FullAccess` 之间切换，并逐项开关权限。`FullAccess` 绕过权限列表检查，只有可信插件才应使用；切换到 `FullAccess` 前会二次确认，且不会改写已保存的逐项授权记录，切回 `Sandbox` 后仍按原授权生效。切换模式会停止插件宿主进程，下次执行命令时按新快照重启。开发者应在 `requestedPermissions` 中列出所需的最小权限集合。
 
 > `ai.use` 是敏感权限：**任何模式下都不会随安装自动勾选**，必须在权限对话框中主动勾选。安装对话框支持逐项勾选，只授予勾选项；“仅本次允许”的授权只留在内存，重启后失效。`ui.theme` 用于应用插件主题，属于低风险外观权限，但同样受“只授予勾选项”约束。
 
@@ -298,7 +353,7 @@ public sealed class DigestCommand : IPluginCommand
 
 别名 `mod`、`context-menu`、`menu`、`toolbar`、`library` 等会归一化为上述四种之一。未授权（缺少 `requiredPermission`）的命令在菜单中以禁用状态显示，并标注“需要授权”，不会静默消失。
 
-模组上下文只包含展示信息：**不含文件路径，也不含任何密钥**。插件想读文件仍需 `mods.read` 与后续的 `IPluginModAccess` IPC 通道。
+模组上下文只包含展示信息：**不含文件路径，也不含任何密钥**。插件想读文件仍需 `mods.files.read` 与后续的 `IPluginArchiveAccess` / `IPluginModAccess` IPC 通道。
 
 ## 5. 界面：页面 / 浮窗 / 菜单 / 主题
 
@@ -453,7 +508,7 @@ return PluginResult.Ok(null, new PluginUiUpdate
 2. **提示词会被扫描**。插件可控文本（AI 提示词、系统提示词、日志、命令结果、错误信息）都会与当前真实密钥精确匹配，同时兜底识别 `sk-*`、`sk-ant-*`、`AKIA*`、`ghp_*`、`Bearer` 等格式。
 3. **命中真实密钥立即终止**：宿主进程被强杀，插件被停用，`PluginExecutionHistory` 写入一条 `security-violation` / `Blocked` 记录。AI 请求命中时不会发出，模型返回内容命中时不会交给插件。
 4. **疑似格式只脱敏不终止**：避免误伤正常文本，替换为 `***` 并记警告。
-5. **频率限制**：每个插件每分钟最多 20 次 AI 调用，单次提示词上限 16000 字符，系统提示词上限 4000 字符；输出上限不超过用户配置。
+5. **频率限制**：每个插件每分钟最多 20 次 AI 调用，单次提示词上限 16000 字符，系统提示词上限 4000 字符；输出上限不超过用户配置。AI 请求只接受在命令或事件处理期间发起（含加载初始化），宿主空闲时后台线程的调用会被拒绝并记审计；宿主没有命令/事件执行且持续空闲 10 分钟后会被回收，下次调用按需重启。
 
 正确的用法是只传业务文本：
 
@@ -472,14 +527,67 @@ var result = await context.AI.CompleteAsync(
 | 读插件目录外的文件 | 可读 `C:\Windows\win.ini` 与应用数据目录下的定位文件 |
 | 写插件目录外的文件 | 可写系统临时目录 |
 | 启动子进程 | 可执行 `whoami` / `hostname` 并拿到输出 |
-| 枚举环境变量 | 可枚举进程全部环境变量名，其中含疑似凭据变量 |
+| 枚举环境变量 | 只能看到宿主自己的最小环境（系统目录、.NET 运行时、插件私有目录与本次启动的 IPC 变量）；主进程环境里的凭据变量不再继承 |
 | 外联 | DNS 解析成功；TCP 直连受本机网络策略影响，不属于沙箱拦截 |
 
 因此 `permissionMode` 与 `requestedPermissions` 约束的是**经 SDK 的调用**（`hd2.storage`、`hd2.ai` 等），而不是进程能力。`ai.use` 的提示词扫描与终止机制只覆盖经过 SDK 的通道；插件若自行读取 DPAPI 密文，同样不受该机制管辖。
 
-要真正阻断，需要 OS 级沙箱（受限令牌 / AppContainer / 独立低权限账户），尚未实现。任何“插件已隔离”的表述都应带上这个前提。
+`Sandbox` 模式已默认尝试 OS 级沙箱（见 6.2），但受平台支持与降级条件影响：宿主未隔离（`FullAccess`、环境缺少隔离能力或隔离启动失败降级）时仍存在上述越界风险。任何“插件已隔离”的表述都应以 `GetSandboxStatus` 返回的实际状态为准。
 
 验证方式：独立插件模板仓库中的 `SandboxProbe`（脚本层）与 `EscapeProbe`（进程层）分别覆盖这两层边界。本仓库保留 SandboxProbe 测试夹具和 `net48` 插件加载回归，EscapeProbe 测试随示例迁移到模板仓库。
+
+## 6.1 操作审计与调用链
+
+插件的每次操作都会由主程序写入审计日志（`PluginAuditLog`），与只记录命令/事件结果的执行历史（`PluginExecutionHistory`）相互独立：
+
+| 类别（Kind） | 覆盖内容 |
+| --- | --- |
+| `host` | 宿主启动/加载成功与失败、启用/停用/卸载（`plugin.*`）、被丢弃的上报汇总（`audit.suppressed`）与非存储/配置类别的宿主上报 |
+| `command` | 命令执行（成功、失败、未声明、缺少权限、插件停用、纯网页插件拒绝等全部路径） |
+| `event` | 宿主事件投递（含缺少 `events.receive` 被拒绝） |
+| `ui` | 界面发起的操作：声明式按钮与 WebView2 `window.hd2.invoke` 调用（命令参数带 `ui.actionId` 时归类为界面操作）、`page.open`、`dialog.open` |
+| `theme` | 主题应用/被拒绝/恢复默认 |
+| `data` | 插件经代理读取模组/部署/档案/资源（`{capability}.{operation}`，文件读取只记字节数） |
+| `ai` | AI 调用（提示词/响应预览、token 消耗、安全拦截） |
+| `storage` / `config` | 插件数据目录读写与配置读写（由宿主进程经单向 `PluginAuditMessage` 上报） |
+| `security` | 安全策略拦截、权限模式切换（`permission.mode`）、授权/撤销（`permission.grant` / `permission.revoke`）、沙箱降级（`sandbox.degraded`）、审计链异常（`audit.chain`） |
+
+**宿主上报的约束**：宿主经 `PluginAuditMessage` 上报时只能使用 `storage` / `config` 两个类别，其它类别一律记为 `host`（动作加 `report.` 前缀），插件不能伪造 `command` / `security` / `ai` 记录；每个宿主每分钟最多接受 300 条上报，超出部分丢弃并在下一分钟合并成一条 `host` / `audit.suppressed`。授权、撤销、启用、停用、卸载同样写入审计（`security` / `permission.grant`、`permission.revoke`；`host` / `plugin.enable`、`plugin.disable`、`plugin.uninstall`）。
+
+**调用链**：一次顶层操作（命令、事件、界面操作、主题、权限模式、宿主启动）生成一个 `TraceId` 作为根节点，其内部子调用（AI、数据、存储、配置、安全拦截等）共享同一 `TraceId` 且 `ParentId` 指向根节点。`PluginService` 在调用宿主前通过 `PluginAuditContext.BeginTrace` 登记追踪标识，`PluginHostManager` 处理宿主消息时读取同一标识，从而把跨进程的调用串成调用链。界面在「设置 → 插件」的插件卡片点击「审计」查看全部记录、调用链、敏感/脱敏标记、详情 JSON 与完整性校验结果。
+
+**自动脱敏**：所有审计条目在落库前统一经过 `PluginAuditRedactor`：
+
+- 先经 `PluginSecretGuard` 处理真实密钥与 `sk-*`、`Bearer` 等凭据格式；
+- JSON 详情中命中敏感键名（`password` / `secret` / `token` / `apiKey` / `authorization` / `cookie` / `credential` 等）的值整体替换为 `***`，其余字符串递归脱敏；
+- 文本中的敏感赋值（`password=...`、`token: ...`）、用户主目录路径（`C:\Users\<name>`）、邮箱与高熵 token 按启发式规则替换；
+- 摘要上限 600 字符、详情字符串 1200 字符、详情 JSON 16000 字符，超出截断并标记 `…[已截断]`。
+
+`PluginAuditService` 会自动把 AI、存储、配置、安全事件与文件内容读取标记为 `IsSensitive`，发生替换时标记 `IsRedacted`。
+
+**插件无法删改审计日志**：
+
+- 审计仓库 `IPluginAuditRepository` 只暴露追加与查询，没有更新或删除方法；写入入口 `PluginAuditService` 只在主程序侧注册，插件进程不持有它；
+- 每条记录按固定字段计算 SHA-256，并以 `PrevHash` 串成按插件维度的哈希链；`PluginAuditChainHeads` 记录每个插件的记录数与链头哈希，用于发现尾部删除或截断。`VerifyAuditIntegrityAsync` 会重算整条链并比对链头，界面会展示校验结果；
+- 宿主与主程序之间只有单向的 `PluginAuditMessage` 追加通道（宿主 → 主程序），没有修改或删除审计记录的消息；AI 通道也不暴露审计表或审计接口；
+- 已知边界：插件与主程序以同一 Windows 用户身份运行时，恶意插件绕过 SDK 直接改写 SQLite 数据库在技术上仍有可能。哈希链没有密钥，只能发现**未重算哈希**的删改（链头登记被删后再次写入会追加一条 `security` / `audit.chain` 记录留痕）；能整库重写并重算哈希的攻击者不在防护范围内，彻底阻断需要 OS 级沙箱隔离（见 6.2）。
+
+## 6.2 OS 级沙箱（跨平台）
+
+`Sandbox` 模式启动插件宿主时按平台启用 OS 级隔离，`FullAccess` 模式不启用。策略模型（`PluginSandboxPolicy`）与状态（`PluginSandboxStatus`）在 Core，启动实现位于 `Application/Services/Plugins/Sandbox/`：
+
+| 平台 | 机制 | 隔离内容 |
+| --- | --- | --- |
+| Windows 10 1809+ | AppContainer（LowBox）+ Job Object | 每个插件按 id 哈希派生确定性的 AppContainer SID；仅应用目录与插件安装目录授予只读 ACL，插件私有数据目录可写；命名管道单独授予 AppContainer SID 读写权限；`AllowNetwork`（`network` 权限）决定是否附加 `internetClient` 能力；Job Object 设置 `KILL_ON_JOB_CLOSE`、禁止子进程（活跃进程数 1），可按策略限制内存；环境变量使用最小集合（`TEMP` / `LOCALAPPDATA` 指向插件私有目录），不继承主进程环境 |
+| Linux | bubblewrap（`bwrap`） | `--unshare-user/pid/ipc/uts/cgroup`，未授权网络时追加 `--unshare-net`；系统目录与应用/插件目录只读挂载，插件私有数据目录与 IPC 目录可写；私有 `/tmp`，`--clearenv` 后仅注入最小环境；IPC 改用 Unix domain socket（`<ipcDirectory>/<pipeName>.sock`，宿主经 `HD2MIMNT_IPC_DIR` 连接） |
+| 其它平台 | 无 | 返回未隔离与原因，按普通进程启动 |
+
+- **降级策略**：隔离准备失败（如缺少 `bwrap`）、启动抛错，或隔离宿主在连接管道前退出（例如部分 Windows 版本或安全策略禁止未打包 AppContainer 进程）时，会清理隔离资源后按普通进程重试一次，状态记为未隔离并附带原因（含退出码），不阻断插件使用。Job Object 创建或绑定失败同样按隔离启动失败处理。降级属于安全事件：宿主启动成功后会额外写入一条 `security` / `sandbox.degraded` 审计记录。设置环境变量 `HD2MIMNT_PLUGIN_REQUIRE_SANDBOX=1` 可切换为**严格模式**：沙箱不可用或启动失败时拒绝启动插件，不再降级。
+- **资源与环境**：隔离宿主的进程内存上限默认 4096 MB（`HD2MIMNT_PLUGIN_MAX_MEMORY_MB` 以 MB 覆盖，0 表示不限制；Windows 经 Job Object，bubblewrap 经 `--rlimit-as`）。降级启动的宿主不继承主进程环境变量，只注入与 AppContainer 相同的最小集合。
+- **宿主握手**：管道与 Unix socket 的服务端只接受首个连接，主程序为每次启动生成随机令牌，经 `HD2MIMNT_IPC_TOKEN` 交给宿主；宿主连上后的第一帧必须是携带该令牌的 `PluginHello`，令牌不符或首帧不是握手直接按启动失败处理，不降级重试。没有这一步时，能访问该管道/Socket 的其它进程可以抢连并冒充宿主。
+- **Win32 启动参数易错点**：`CreateProcessW` 启动 AppContainer 时，`STARTF_USESTDHANDLES` 要求 `hStdInput`/`hStdOutput`/`hStdError` 全部有效，`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`（`0x00020002`）只接收**去重后**的可继承句柄；`hStdInput` 留 NULL 且白名单重复写入同一句柄会稳定返回 `ERROR_INVALID_PARAMETER (87)`（`参数错误`）。主程序是 GUI 进程，须显式打开可继承的 `NUL` 作为 stdin，并用 `BuildInheritedHandles` 去重，不能假定 `GetStdHandle` 有效。另：显式传 UTF-16 环境块必须带 `CREATE_UNICODE_ENVIRONMENT`，且包含 `SystemRoot`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` 等最小集合，否则可能报 87 或 `ERROR_ENVVAR_NOT_FOUND (203)`。参考：[Launch an AppContainer](https://learn.microsoft.com/windows/win32/secauthz/implementing-an-appcontainer)、[CreateProcessW](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)、[UpdateProcThreadAttribute](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)。
+- **状态可见**：`IPluginHostManager.GetSandboxStatus` / `IPluginService.GetSandboxStatus` 返回隔离方式、是否隔离与降级原因；插件管理页卡片显示“OS 沙箱：已隔离（AppContainer / bubblewrap）”或“OS 沙箱：未隔离（原因）”；宿主启动审计（`host`）的摘要与详情包含 `sandbox`、`sandboxIsolated`、`sandboxReason`。
+- **验证范围**：`PluginSandboxTests` 覆盖策略探测、bubblewrap 参数拼装、Windows 命令行转义、继承句柄白名单去重、进程退出码读取与降级路径；Linux bubblewrap 需在装有 `bwrap` 的 Linux 环境实测。受安全策略限制的会话中未打包 AppContainer 进程仍可能被系统拒绝（如以 `0x5` 退出），此时自动走降级路径并记录原因。
 
 ## 7. 版本策略：SDK 不单独拉分支
 

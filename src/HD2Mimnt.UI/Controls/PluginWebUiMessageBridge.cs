@@ -10,8 +10,10 @@ namespace HD2Mimnt.UI.Controls;
 /// <summary>WebView2 页面与插件命令之间的受限 JSON 消息桥。</summary>
 internal sealed class PluginWebUiMessageBridge
 {
-    internal const int MaxMessageBytes = 256 * 1024;
-    private const int MaxCommandLength = 128;
+        internal const int MaxMessageBytes = 256 * 1024;
+        private const int MaxCommandLength = 128;
+        /// <summary>同时在途的请求数上限：命令串行执行，页面脚本无限 invoke 时不能让排队请求撑大 UI 进程内存。</summary>
+        internal const int MaxPendingRequests = 64;
 
     private readonly string _hostName;
     private readonly string _pluginId;
@@ -90,6 +92,12 @@ internal sealed class PluginWebUiMessageBridge
                 || commandElement.GetString()!.Length > MaxCommandLength)
             {
                 CompleteError(requestId, "Invalid command.");
+                return;
+            }
+
+            if (_pending.Count >= MaxPendingRequests)
+            {
+                CompleteError(requestId, "Too many pending requests.");
                 return;
             }
 

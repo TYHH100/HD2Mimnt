@@ -405,8 +405,8 @@ public partial class ProfileViewModel : ObservableObject
 
     private bool _bottomToTop;
     private bool _pinExpandedGroups;
-    private bool _loaderOrderLocked = true;
-    private bool _keepLoaderGroups = true;
+    private bool _loaderOrderLocked;
+    private bool _keepLoaderGroups;
     public event EventHandler? DeploymentDirectionChanged;
 
     [ObservableProperty]
@@ -1245,7 +1245,7 @@ public partial class ProfileViewModel : ObservableObject
             _bottomToTop = await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString())
                 == DeploymentOrder.BottomToTop.ToString();
             _pinExpandedGroups = await _settingsService.GetSettingAsync(SettingKeys.ProfilesPinExpandedGroups, false);
-            var lockLoaders = await _settingsService.GetSettingAsync(SettingKeys.ProfilesLockLoaders, true);
+            var lockLoaders = await _settingsService.GetSettingAsync(SettingKeys.ProfilesLockLoaders, false);
             var freeLoaderOrder = await _settingsService.GetSettingAsync(SettingKeys.ProfilesFreeLoaderOrder, false);
             _keepLoaderGroups = lockLoaders;
             _loaderOrderLocked = lockLoaders && !freeLoaderOrder;

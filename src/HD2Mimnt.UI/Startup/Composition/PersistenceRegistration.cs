@@ -44,20 +44,47 @@ internal static class PersistenceRegistration
         services.AddSingleton<IPluginRepository, PluginRepository>();
         services.AddSingleton<IPluginPermissionRepository, PluginPermissionRepository>();
         services.AddSingleton<IPluginExecutionRepository, PluginExecutionRepository>();
+        services.AddSingleton<IPluginAuditRepository, PluginAuditRepository>();
         services.AddSingleton<IPlatformCredentialStore, PlatformCredentialStore>();
         services.AddSingleton<IAIProviderConfigRepository, AIProviderConfigRepository>();
         services.AddSingleton<IAIService, AIService>();
 
-        // 插件安全边界：密钥守卫、AI 中介、违规上报
+        // 插件安全边界：密钥守卫、AI 中介、违规上报、只读数据代理、事件分发
         services.AddSingleton<IPluginSecretGuard, PluginSecretGuard>();
         services.AddSingleton<IPluginAiBroker, PluginAiBroker>();
+        services.AddSingleton<IPluginDataBroker>(sp => new PluginDataBroker(
+            sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker>(),
+            sp.GetRequiredService<IModRepository>(),
+            sp.GetRequiredService<IProfileRepository>(),
+            sp.GetRequiredService<IDeploymentRepository>(),
+            sp.GetService<IModContentIndexRepository>(),
+            sp.GetService<ModContentIndexService>(),
+            sp.GetService<ICompatibilityResultStore>(),
+            sp.GetService<SettingsService>(),
+            sp.GetService<ILogger<PluginDataBroker>>()));
+        services.AddSingleton<IPluginEventDispatcher, PluginEventDispatcher>();
         // 会话级授权：安装时选“仅本次允许”的权限只留在内存，重启失效
         services.AddSingleton<HD2Mimnt.Core.Interfaces.IPluginGrantSession, HD2Mimnt.Core.Interfaces.PluginGrantSession>();
         // 权限统一判定：PluginService 的权限检查与宿主启动快照共用
         services.AddSingleton<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker, HD2Mimnt.Application.Services.PluginPermissionChecker>();
         services.AddSingleton<IPluginSecurityReporter, PluginSecurityReporter>();
+        // 审计日志：唯一写入入口负责脱敏与敏感分类；追踪上下文串联一次顶层操作及其内部子调用
+        services.AddSingleton<PluginAuditContext>();
+        services.AddSingleton<IPluginAuditService>(sp => new PluginAuditService(
+            sp.GetRequiredService<IPluginAuditRepository>(),
+            sp.GetRequiredService<IPluginSecretGuard>(),
+            sp.GetService<ILogger<PluginAuditService>>()));
         services.AddSingleton<IPluginHostManager>(sp => new PluginHostManager(
-            permissionChecker: sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker>()));
+            storage: composition.Storage,
+            logger: sp.GetService<ILogger<PluginHostManager>>(),
+            aiBroker: sp.GetRequiredService<IPluginAiBroker>(),
+            securityReporter: sp.GetRequiredService<IPluginSecurityReporter>(),
+            secretGuard: sp.GetRequiredService<IPluginSecretGuard>(),
+            loggerFactory: sp.GetService<ILoggerFactory>(),
+            permissionChecker: sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker>(),
+            dataBroker: sp.GetRequiredService<IPluginDataBroker>(),
+            auditService: sp.GetRequiredService<IPluginAuditService>(),
+            auditContext: sp.GetRequiredService<PluginAuditContext>()));
         services.AddSingleton<OptionTranslationService>();
     }
 }

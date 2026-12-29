@@ -66,7 +66,7 @@ public class SettingsService
     {
         // 两个键必须取自同一份已发布的只读快照，避免切换设置时读到混合状态。
         var settings = Volatile.Read(ref _settings);
-        return ReadSetting(settings, SettingKeys.ProfilesLockLoaders, true)
+        return ReadSetting(settings, SettingKeys.ProfilesLockLoaders, false)
             && !ReadSetting(settings, SettingKeys.ProfilesFreeLoaderOrder, false);
     }
 

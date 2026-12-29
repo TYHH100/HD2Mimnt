@@ -1,4 +1,4 @@
-<?xml version='1.0' encoding='utf-8'?>
+﻿<?xml version='1.0' encoding='utf-8'?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -764,6 +764,12 @@ Close the program using the folder and delete it manually, or use "Clean leftove
   </data>
   <data name="UI.PermissionMode" xml:space="preserve">
     <value>Permission mode: {0}</value>
+  </data>
+  <data name="UI.PluginSandboxIsolated" xml:space="preserve">
+    <value>OS sandbox: isolated ({0})</value>
+  </data>
+  <data name="UI.PluginSandboxNotIsolated" xml:space="preserve">
+    <value>OS sandbox: not isolated ({0})</value>
   </data>
   <data name="UI.PluginPermissionRequest" xml:space="preserve">
     <value>Plugin permission request</value>
@@ -3515,7 +3521,7 @@ Cache: {2}</value>
   <data name="Settings.Entries.Saved" xml:space="preserve"><value>Entry visibility saved and applied</value></data>
   <data name="Settings.Entries.Reset" xml:space="preserve"><value>All entries are visible again</value></data>
   <data name="Settings.Profiles.LockLoaders" xml:space="preserve"><value>Lock loader positions</value></data>
-  <data name="Settings.Profiles.LockLoadersHelp" xml:space="preserve"><value>On by default: keep Lua dependencies, BSL/MDL/Boot Mod Loader, Chef Shared Loader and SmoothBoot in their fixed group. Turn off to select and reorder them like other mods; deployment follows the saved order and no longer requires a host loader for Lua dependencies or SmoothBoot. BSL, MDL and Boot Mod Loader remain mutually exclusive; Chef Shared Loader and MDL3 can be enabled alongside Boot Mod Loader and deploy right before it.</value></data>
+  <data name="Settings.Profiles.LockLoadersHelp" xml:space="preserve"><value>Off by default: Lua dependencies, BSL/MDL/Boot Mod Loader, Chef Shared Loader and SmoothBoot can be selected and reordered like other mods; deployment follows the saved order and no longer requires a host loader for Lua dependencies or SmoothBoot. Turn on to keep them in their fixed group and position. BSL, MDL and Boot Mod Loader remain mutually exclusive; Chef Shared Loader and MDL3 can be enabled alongside Boot Mod Loader and deploy right before it.</value></data>
   <data name="Settings.Profiles.FreeLoaderOrder" xml:space="preserve"><value>Free sorting (keep groups)</value></data>
   <data name="Settings.Profiles.FreeLoaderOrderHelp" xml:space="preserve"><value>Available when loader positions are locked. Lua dependencies and loader groups stay visible and keep being classified automatically, but every mod — including loaders — can be dragged anywhere. Deployment follows the saved order and no longer requires a host loader for Lua dependencies or SmoothBoot.</value></data>
   <data name="Browse.ModNotPublished" xml:space="preserve"><value>This mod has not been published yet. Try again later or check its publication status on Nexus Mods.</value></data>
@@ -5131,5 +5137,203 @@ Resources read: {3}</value>
   </data>
   <data name="UI.RelationshipsLoaderRoleIas" xml:space="preserve">
     <value>IAS 2.0 loader</value>
+  </data>
+  <data name="UI.AnimationTests" xml:space="preserve">
+    <value>Animation tests</value>
+  </data>
+  <data name="UI.AnimationTestsHint" xml:space="preserve">
+    <value>Trigger each interface animation to preview its effect. These demos only affect the current development session.</value>
+  </data>
+  <data name="UI.AnimationTestPop" xml:space="preserve">
+    <value>Pop-up entrance (Pop)</value>
+  </data>
+  <data name="UI.AnimationTestSlide" xml:space="preserve">
+    <value>Drawer slide (SlideFromRight)</value>
+  </data>
+  <data name="UI.AnimationTestPageRise" xml:space="preserve">
+    <value>Page transition rise</value>
+  </data>
+  <data name="UI.AnimationTestToast" xml:space="preserve">
+    <value>Notification toast</value>
+  </data>
+  <data name="UI.AnimationTestJelly" xml:space="preserve">
+    <value>Q-jelly easter egg (toggle)</value>
+  </data>
+  <data name="UI.AnimationTestBlink" xml:space="preserve">
+    <value>Badge blink</value>
+  </data>
+  <data name="UI.AnimationTestBreathe" xml:space="preserve">
+    <value>Outline breathe</value>
+  </data>
+  <data name="UI.AnimationTestPress" xml:space="preserve">
+    <value>Press scale</value>
+  </data>
+  <data name="UI.AnimationTestChevron" xml:space="preserve">
+    <value>Chevron rotate</value>
+  </data>
+  <data name="UI.AnimationTestHover" xml:space="preserve">
+    <value>Card hover transition</value>
+  </data>
+  <data name="UI.AnimationTestPopTitle" xml:space="preserve">
+    <value>Pop-up entrance preview</value>
+  </data>
+  <data name="UI.AnimationTestPopBody" xml:space="preserve">
+    <value>Fades in, lifts slightly and scales from the center.</value>
+  </data>
+  <data name="UI.AnimationTestSlideTitle" xml:space="preserve">
+    <value>Drawer slide preview</value>
+  </data>
+  <data name="UI.AnimationTestSlideBody" xml:space="preserve">
+    <value>Slides in from the right edge while the scrim fades in.</value>
+  </data>
+  <data name="UI.AnimationTestToastTitle" xml:space="preserve">
+    <value>Animation test toast</value>
+  </data>
+  <data name="UI.AnimationTestToastBody" xml:space="preserve">
+    <value>A sample notification slides in from the right.</value>
+  </data>
+  <data name="UI.PermissionModeSection" xml:space="preserve">
+    <value>Permission mode</value>
+  </data>
+  <data name="UI.PermissionModeSwitchHint" xml:space="preserve">
+    <value>The manifest only declares an initial mode; you can switch between Sandbox and Full Access here at any time. Full Access bypasses permission checks and is only for trusted plugins.</value>
+  </data>
+  <data name="UI.SwitchPermissionMode" xml:space="preserve">
+    <value>Switch permission mode</value>
+  </data>
+  <data name="Plugin.Execution.Title" xml:space="preserve">
+    <value>Execution History</value>
+  </data>
+  <data name="Plugin.Execution.Subtitle" xml:space="preserve">
+    <value>Review every execution of this plugin and its output</value>
+  </data>
+  <data name="Plugin.Execution.Summary" xml:space="preserve">
+    <value>{0} total · {1} succeeded · {2} failed</value>
+  </data>
+  <data name="Plugin.Execution.Empty" xml:space="preserve">
+    <value>This plugin has no execution records yet</value>
+  </data>
+  <data name="Plugin.Execution.EmptyHint" xml:space="preserve">
+    <value>Run a plugin command or trigger a subscribed event and its records will appear here.</value>
+  </data>
+  <data name="Plugin.Execution.LoadFailed" xml:space="preserve">
+    <value>Failed to load execution records: {0}</value>
+  </data>
+  <data name="Plugin.Execution.Command" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="Plugin.Execution.StartedAt" xml:space="preserve">
+    <value>Started</value>
+  </data>
+  <data name="Plugin.Execution.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Plugin.Execution.Result" xml:space="preserve">
+    <value>Result</value>
+  </data>
+  <data name="Plugin.Execution.Error" xml:space="preserve">
+    <value>Error</value>
+  </data>
+  <data name="Plugin.Execution.EventCommand" xml:space="preserve">
+    <value>Event {0}</value>
+  </data>
+  <data name="Plugin.Execution.StatusCompleted" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="Plugin.Execution.StatusFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Plugin.Execution.StatusRunning" xml:space="preserve">
+    <value>Running</value>
+  </data>
+  <data name="Plugin.Execution.StatusPending" xml:space="preserve">
+    <value>Pending</value>
+  </data>
+  <data name="Plugin.Execution.DurationMs" xml:space="preserve">
+    <value>{0} ms</value>
+  </data>
+  <data name="Plugin.Execution.DurationSeconds" xml:space="preserve">
+    <value>{0:0.##} s</value>
+  </data>
+  <data name="UI.Audit" xml:space="preserve">
+    <value>Audit</value>
+  </data>
+  <data name="Plugin.Audit.Title" xml:space="preserve">
+    <value>Operation Audit</value>
+  </data>
+  <data name="Plugin.Audit.Subtitle" xml:space="preserve">
+    <value>Every plugin operation and its call chain, including AI, data, storage, config, UI and security events. Sensitive values are redacted automatically.</value>
+  </data>
+  <data name="Plugin.Audit.Summary" xml:space="preserve">
+    <value>{0} records · {1} call chains · {2} sensitive · {3} redacted</value>
+  </data>
+  <data name="Plugin.Audit.Empty" xml:space="preserve">
+    <value>No audit records</value>
+  </data>
+  <data name="Plugin.Audit.EmptyHint" xml:space="preserve">
+    <value>Operations performed by this plugin, including web pages, scripts and native code, will appear here with their full call chains.</value>
+  </data>
+  <data name="Plugin.Audit.LoadFailed" xml:space="preserve">
+    <value>Failed to load audit log: {0}</value>
+  </data>
+  <data name="Plugin.Audit.IntegrityOk" xml:space="preserve">
+    <value>Integrity check passed ({0} records, hash chain intact)</value>
+  </data>
+  <data name="Plugin.Audit.IntegrityBroken" xml:space="preserve">
+    <value>Integrity check failed: {0}</value>
+  </data>
+  <data name="Plugin.Audit.Sensitive" xml:space="preserve">
+    <value>Sensitive</value>
+  </data>
+  <data name="Plugin.Audit.Redacted" xml:space="preserve">
+    <value>Redacted</value>
+  </data>
+  <data name="Plugin.Audit.Detail" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="Plugin.Audit.Children" xml:space="preserve">
+    <value>{0} sub-calls</value>
+  </data>
+  <data name="Plugin.Audit.StatusSuccess" xml:space="preserve">
+    <value>Succeeded</value>
+  </data>
+  <data name="Plugin.Audit.StatusFailed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Plugin.Audit.StatusDenied" xml:space="preserve">
+    <value>Denied</value>
+  </data>
+  <data name="Plugin.Audit.StatusBlocked" xml:space="preserve">
+    <value>Blocked</value>
+  </data>
+  <data name="Plugin.Audit.KindHost" xml:space="preserve">
+    <value>Host</value>
+  </data>
+  <data name="Plugin.Audit.KindCommand" xml:space="preserve">
+    <value>Command</value>
+  </data>
+  <data name="Plugin.Audit.KindEvent" xml:space="preserve">
+    <value>Event</value>
+  </data>
+  <data name="Plugin.Audit.KindData" xml:space="preserve">
+    <value>Data</value>
+  </data>
+  <data name="Plugin.Audit.KindAi" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="Plugin.Audit.KindStorage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Plugin.Audit.KindConfig" xml:space="preserve">
+    <value>Config</value>
+  </data>
+  <data name="Plugin.Audit.KindUi" xml:space="preserve">
+    <value>UI</value>
+  </data>
+  <data name="Plugin.Audit.KindTheme" xml:space="preserve">
+    <value>Theme</value>
+  </data>
+  <data name="Plugin.Audit.KindSecurity" xml:space="preserve">
+    <value>Security</value>
   </data>
 </root>

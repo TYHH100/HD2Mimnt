@@ -40,6 +40,9 @@ public interface IModContentIndexRepository
     Task<IReadOnlyList<ModContentEntry>> FindByTypeIdsAsync(IReadOnlyCollection<string> typeIds,
         CancellationToken cancellationToken = default);
 
+    /// <summary>读取单个模组的全部内容条目（普通文件 + 补丁资源），按路径与类型排序。</summary>
+    Task<IReadOnlyList<ModContentEntry>> GetByModAsync(Guid modId, CancellationToken cancellationToken = default);
+
     /// <summary>按相对路径片段返回普通文件与补丁条目。</summary>
     Task<IReadOnlyList<ModContentEntry>> FindByPathFragmentAsync(string fragment,
         CancellationToken cancellationToken = default);

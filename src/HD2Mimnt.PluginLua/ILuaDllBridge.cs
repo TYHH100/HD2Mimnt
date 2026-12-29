@@ -11,7 +11,10 @@ public sealed record LuaServices(
     IPluginLogger Logger,
     IPluginStorage Storage,
     IPluginConfiguration Configuration,
-    IPluginAiClient AI);
+    IPluginAiClient AI,
+    IPluginModAccess ModAccess,
+    IPluginDeploymentAccess Deployment,
+    IPluginArchiveAccess Archive);
 
 /// <summary>
 /// 混合插件里“底层用 DLL”的那一半。

@@ -95,7 +95,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="4">
                                 <controls:UtilityIcon Kind="{Binding PermissionModeIcon}" Width="16" Height="16"
                                          Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="{loc:LocalizedBinding PermissionMode}"
+                                <TextBlock Text="{loc:LocalizedBinding PermissionModeDisplay, TranslateValue=True}"
                                          FontSize="12"
                                          FontWeight="Medium"
                                          Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -103,6 +103,24 @@
                         </Border>
                     </Grid>
                 </Border>
+
+                <!-- Permission Mode Selector -->
+                <StackPanel Spacing="8">
+                    <TextBlock Text="{loc:Loc UI.PermissionModeSection}"
+                              FontSize="14"
+                              FontWeight="SemiBold"
+                              Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <ComboBox SelectedIndex="{Binding PermissionModeIndex, Mode=TwoWay}"
+                              MinWidth="220"
+                              HorizontalAlignment="Left">
+                        <ComboBoxItem Content="{loc:Loc Plugin.Sandboxed}"/>
+                        <ComboBoxItem Content="{loc:Loc Plugin.FullAccess}"/>
+                    </ComboBox>
+                    <TextBlock Text="{loc:Loc UI.PermissionModeSwitchHint}"
+                              FontSize="12"
+                              Foreground="{DynamicResource TextMutedBrush}"
+                              TextWrapping="Wrap"/>
+                </StackPanel>
 
                 <!-- Warning Banner -->
                 <fa:FAInfoBar IsOpen="{Binding ShowWarning}" Severity="Warning" IsClosable="False" Message="{loc:LocalizedBinding WarningMessage}"/>

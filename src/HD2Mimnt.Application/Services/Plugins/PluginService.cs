@@ -18,6 +18,8 @@ public class PluginService : IPluginService
     private readonly IPluginHostManager _pluginHostManager;
     private readonly IPluginGrantSession _grantSession;
     private readonly IPluginPermissionChecker _permissionChecker;
+    private readonly IPluginAuditService? _auditService;
+    private readonly PluginAuditContext _auditContext;
     private readonly string? _installedPluginsPath;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _commandGates = new(StringComparer.OrdinalIgnoreCase);
 
@@ -28,7 +30,9 @@ public class PluginService : IPluginService
         IPluginHostManager pluginHostManager,
         IPluginGrantSession? grantSession = null,
         IPluginPermissionChecker? permissionChecker = null,
-        string? installedPluginsPath = null)
+        string? installedPluginsPath = null,
+        IPluginAuditService? auditService = null,
+        PluginAuditContext? auditContext = null)
     {
         _pluginRepository = pluginRepository;
         _pluginPermissionRepository = pluginPermissionRepository;
@@ -38,6 +42,9 @@ public class PluginService : IPluginService
         _installedPluginsPath = string.IsNullOrWhiteSpace(installedPluginsPath) ? null : Path.GetFullPath(installedPluginsPath);
         // 权限判定与宿主启动快照共用同一实现；未注入时按现有依赖就地构造
         _permissionChecker = permissionChecker ?? new PluginPermissionChecker(pluginRepository, pluginPermissionRepository, _grantSession);
+        _auditService = auditService;
+        // 未注入审计上下文时使用独立实例，保证命令追踪标识仍可传给宿主管理器（若其共享同一实例则由 DI 注入）
+        _auditContext = auditContext ?? new PluginAuditContext();
     }
 
     public Task<PluginOperationResult> InstallPluginAsync(string manifestPath, CancellationToken cancellationToken = default)
@@ -145,6 +152,12 @@ public class PluginService : IPluginService
             var recordAdded = false;
             try
             {
+                // 权限模式只由用户的显式选择决定：安装对话框（consent.PermissionMode）或 CLI 的 --full-access。
+                // 未经确认的安装（consent 为空）一律按 Sandbox 落库，清单声明的 FullAccess 不直接生效。
+                var effectiveMode = PluginSDK.PluginPermissions.NormalizeMode(consent?.PermissionMode)
+                                    ?? PluginSDK.PluginPermissions.SandboxMode;
+                var requestedPermissions = PluginSDK.PluginPermissions.Expand(manifest.RequestedPermissions);
+
                 var plugin = new Plugin
                 {
                     Id = manifest.Id,
@@ -162,7 +175,7 @@ public class PluginService : IPluginService
                     HybridAssemblySha256 = await ComputeHybridAssemblySha256Async(manifest, installedDirectory, cancellationToken),
                     InstalledAt = DateTime.UtcNow,
                     Enabled = true,
-                    PermissionMode = manifest.PermissionMode.ToString()
+                    PermissionMode = effectiveMode
                 };
 
                 await _pluginRepository.AddAsync(plugin, cancellationToken);
@@ -172,14 +185,14 @@ public class PluginService : IPluginService
                     ? new HashSet<string>(granted, StringComparer.OrdinalIgnoreCase)
                     : null;
 
-                foreach (var permission in manifest.RequestedPermissions)
+                foreach (var permission in requestedPermissions)
                 {
                     var shouldGrant = selected is not null
                         // 用户在对话框中的勾选即最终结果：勾了才授予
                         ? selected.Contains(permission)
-                        // 未走对话框（CLI/测试）时沿用默认策略：
-                        // 敏感能力（AI 代理）必须由用户显式授权，任何权限模式下都不随安装自动放开
-                        : manifest.PermissionMode == PluginSDK.PluginPermissionMode.Sandbox
+                    // 未走对话框（CLI/测试）时沿用默认策略：
+                    // 非敏感权限随沙盒安装授予；敏感能力（AI 代理、外联等）必须由用户显式授权
+                        : string.Equals(effectiveMode, PluginSDK.PluginPermissions.SandboxMode, StringComparison.OrdinalIgnoreCase)
                           && !IsSensitivePermission(permission);
 
                     var persisted = shouldGrant && (consent?.PersistGrants ?? true);
@@ -423,6 +436,10 @@ public class PluginService : IPluginService
 
             await _pluginRepository.DeleteAsync(pluginId, cancellationToken);
 
+            await RecordSimpleAuditAsync(pluginId, PluginAuditKinds.Host, "plugin.uninstall",
+                $"卸载插件 {plugin.Name}", new Dictionary<string, object?> { ["success"] = true },
+                PluginAuditStatuses.Success);
+
             _grantSession.Forget(pluginId);
 
             if (_installedPluginsPath is not null && PluginSDK.PluginId.IsValid(pluginId))
@@ -463,6 +480,10 @@ public class PluginService : IPluginService
             plugin.Enabled = true;
             await _pluginRepository.UpdateAsync(plugin, cancellationToken);
 
+            await RecordSimpleAuditAsync(pluginId, PluginAuditKinds.Host, "plugin.enable",
+                $"启用插件 {plugin.Name}", new Dictionary<string, object?> { ["success"] = true },
+                PluginAuditStatuses.Success);
+
             return PluginOperationResult.SuccessResult("Plugin enabled successfully");
         }
         catch (Exception ex)
@@ -490,6 +511,10 @@ public class PluginService : IPluginService
 
             plugin.Enabled = false;
             await _pluginRepository.UpdateAsync(plugin, cancellationToken);
+
+            await RecordSimpleAuditAsync(pluginId, PluginAuditKinds.Host, "plugin.disable",
+                $"停用插件 {plugin.Name}", new Dictionary<string, object?> { ["success"] = true },
+                PluginAuditStatuses.Success);
 
             // 停用后本次会话的临时授权一并失效，重新启用需要重新授权
             _grantSession.Forget(pluginId);
@@ -624,6 +649,23 @@ public class PluginService : IPluginService
                 result.Warnings.Add($"Plugin requests {manifest.RequestedPermissions.Count} permissions");
             }
 
+            foreach (var eventName in manifest.Events)
+            {
+                if (!PluginSDK.PluginEventNames.IsKnown(eventName))
+                {
+                    result.Errors.Add(
+                        $"未知事件名：{eventName}（支持：{string.Join("、", PluginSDK.PluginEventNames.All)}）");
+                }
+            }
+
+            foreach (var permission in manifest.RequestedPermissions)
+            {
+                if (!PluginSDK.PluginPermissions.IsKnown(permission))
+                {
+                    result.Warnings.Add($"未知权限标识：{permission}（不会自动授予，界面按自定义权限显示）");
+                }
+            }
+
             ValidateUiContributions(manifest.Ui, Path.GetDirectoryName(manifestPath) ?? ".", result);
 
             var manifestDirectory = Path.GetDirectoryName(manifestPath);
@@ -679,6 +721,74 @@ public class PluginService : IPluginService
     public Task<bool> CheckPermissionAsync(string pluginId, string permission, CancellationToken cancellationToken = default)
         => _permissionChecker.CheckAsync(pluginId, permission, cancellationToken);
 
+    public async Task<PluginOperationResult> SetPermissionModeAsync(string pluginId, string permissionMode, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var normalized = PluginSDK.PluginPermissions.NormalizeMode(permissionMode);
+            if (normalized is null)
+            {
+                await RecordSimpleAuditAsync(
+                    pluginId,
+                    PluginAuditKinds.Security,
+                    "permission.mode",
+                    $"权限模式切换失败：无效的模式 {permissionMode}",
+                    new Dictionary<string, object?> { ["requestedMode"] = permissionMode, ["success"] = false },
+                    PluginAuditStatuses.Failed,
+                    sensitive: true);
+                return PluginOperationResult.ErrorResult(
+                    $"无效的权限模式：{permissionMode}（支持 {PluginSDK.PluginPermissions.SandboxMode} / {PluginSDK.PluginPermissions.FullAccessMode}）",
+                    pluginId);
+            }
+
+            var plugin = await _pluginRepository.GetByIdAsync(pluginId, cancellationToken);
+            if (plugin == null)
+            {
+                return PluginOperationResult.ErrorResult("Plugin not found", pluginId);
+            }
+
+            if (string.Equals(plugin.PermissionMode, normalized, StringComparison.OrdinalIgnoreCase))
+            {
+                return PluginOperationResult.SuccessResult("Permission mode unchanged");
+            }
+
+            var previousMode = plugin.PermissionMode;
+            plugin.PermissionMode = normalized;
+            await _pluginRepository.UpdateAsync(plugin, cancellationToken);
+
+            // 宿主启动时下发权限快照：模式切换后停宿主，下次命令按新模式重启
+            await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
+
+            await RecordSimpleAuditAsync(
+                pluginId,
+                PluginAuditKinds.Security,
+                "permission.mode",
+                $"权限模式切换：{previousMode} → {normalized}",
+                new Dictionary<string, object?>
+                {
+                    ["previousMode"] = previousMode,
+                    ["newMode"] = normalized,
+                    ["success"] = true
+                },
+                PluginAuditStatuses.Success,
+                sensitive: true);
+
+            return PluginOperationResult.SuccessResult($"Permission mode set to {normalized}");
+        }
+        catch (Exception ex)
+        {
+            await RecordSimpleAuditAsync(
+                pluginId,
+                PluginAuditKinds.Security,
+                "permission.mode",
+                $"权限模式切换失败：{ex.Message}",
+                new Dictionary<string, object?> { ["requestedMode"] = permissionMode, ["error"] = ex.Message, ["success"] = false },
+                PluginAuditStatuses.Failed,
+                sensitive: true);
+            return PluginOperationResult.ErrorResult(ex.Message, "Set permission mode failed");
+        }
+    }
+
     public async Task<PluginOperationResult> GrantPermissionAsync(string pluginId, string permission, CancellationToken cancellationToken = default)
     {
         try
@@ -720,6 +830,11 @@ public class PluginService : IPluginService
             // 权限快照在宿主启动时下发：授予后停宿主，下次命令以新快照重启
             await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
 
+            await RecordSimpleAuditAsync(pluginId, PluginAuditKinds.Security, "permission.grant",
+                $"授予插件 {plugin.Name} 权限 {permission}",
+                new Dictionary<string, object?> { ["permission"] = permission, ["success"] = true },
+                PluginAuditStatuses.Success, sensitive: true);
+
             return PluginOperationResult.SuccessResult("Permission granted successfully");
         }
         catch (Exception ex)
@@ -757,6 +872,11 @@ public class PluginService : IPluginService
 
             // 长驻宿主持有启动时的权限快照：撤销后停宿主，下次命令以新快照重启
             await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
+
+            await RecordSimpleAuditAsync(pluginId, PluginAuditKinds.Security, "permission.revoke",
+                $"撤销插件 {plugin.Name} 权限 {permission}",
+                new Dictionary<string, object?> { ["permission"] = permission, ["success"] = true },
+                PluginAuditStatuses.Success, sensitive: true);
 
             return PluginOperationResult.SuccessResult("Permission revoked successfully");
         }
@@ -861,15 +981,29 @@ public class PluginService : IPluginService
                 continue;
             }
 
+            // 界面贡献（含 web 插件的 WebView2 入口）全部来自清单内容，而纯网页插件从不启动宿主、
+            // 不会经过启动时的锚点校验：清单与安装时不一致就跳过该插件的界面贡献，直到重新安装
+            if (!await IsManifestAnchoredAsync(plugin, cancellationToken))
+            {
+                continue;
+            }
+
             if (ui.Pages.Count == 0 && ui.Dialogs.Count == 0 && ui.Menus.Count == 0 && ui.Themes.Count == 0)
             {
                 continue;
             }
 
             var granted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (string.Equals(plugin.PermissionMode, "FullAccess", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(plugin.PermissionMode, PluginSDK.PluginPermissions.FullAccessMode, StringComparison.OrdinalIgnoreCase))
             {
-                foreach (var permission in manifest.RequestedPermissions)
+                // 完全访问模式下所有已知权限都视为已授予（含展开后的细粒度权限），
+                // 避免声明式界面的 requiredPermission 门控把 FullAccess 插件的入口禁用。
+                foreach (var definition in PluginSDK.PluginPermissions.All)
+                {
+                    granted.Add(definition.Id);
+                }
+
+                foreach (var permission in PluginSDK.PluginPermissions.Expand(manifest.RequestedPermissions))
                 {
                     granted.Add(permission);
                 }
@@ -1036,6 +1170,25 @@ public class PluginService : IPluginService
         }
     }
 
+    /// <summary>清单与安装时记录的哈希是否一致；没有记录（旧数据）或文件缺失时不在本处判定，返回 true。</summary>
+    private async Task<bool> IsManifestAnchoredAsync(Plugin plugin, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(plugin.ManifestSha256) || !File.Exists(plugin.ManifestPath))
+        {
+            return true;
+        }
+
+        try
+        {
+            var current = await ComputeFileSha256Async(plugin.ManifestPath, cancellationToken);
+            return string.Equals(plugin.ManifestSha256, current, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>读取 manifest；文件缺失或损坏时返回 null，不影响其它插件展示。</summary>
     private static async Task<PluginSDK.PluginManifest?> ReadManifestAsync(
         string? manifestPath,
@@ -1077,23 +1230,31 @@ public class PluginService : IPluginService
     // 宿主每个插件进程只接受一个当前命令；在服务层串行化，避免网页或其它入口并发调用互相取消。
     private async Task<PluginOperationResult> ExecutePluginCommandCoreAsync(string pluginId, string command, string? arguments, CancellationToken cancellationToken)
     {
+        var startedAt = DateTime.UtcNow;
+        var traceId = Guid.NewGuid().ToString("N");
+        // 界面（声明式按钮 / WebView2 window.hd2.invoke）发起的命令在参数里带 ui.actionId，据此区分来源
+        var uiActionId = TryGetUiActionId(arguments);
         try
         {
             var plugin = await _pluginRepository.GetByIdAsync(pluginId, cancellationToken);
             if (plugin == null)
             {
+                await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Failed, "Plugin not found", startedAt);
                 return PluginOperationResult.ErrorResult("Plugin not found", pluginId);
             }
 
             if (!plugin.Enabled)
             {
+                await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Denied, "Plugin is disabled", startedAt);
                 return PluginOperationResult.ErrorResult("Plugin is disabled", pluginId);
             }
 
             var manifest = await ReadManifestAsync(plugin.ManifestPath, cancellationToken);
             if (manifest?.IsWebPlugin == true)
             {
-                return PluginOperationResult.ErrorResult("纯网页插件没有命令运行时；需要执行命令请改用 lua 或 dotnet。");
+                const string message = "纯网页插件没有命令运行时；需要执行命令请改用 lua 或 dotnet。";
+                await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Denied, message, startedAt);
+                return PluginOperationResult.ErrorResult(message);
             }
 
             var declared = await ReadDeclaredCommandsAsync(plugin.ManifestPath, cancellationToken);
@@ -1102,16 +1263,18 @@ public class PluginService : IPluginService
 
             if (descriptor == null)
             {
-                return PluginOperationResult.ErrorResult($"插件未声明命令 '{command}'", pluginId);
+                var message = $"插件未声明命令 '{command}'";
+                await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Denied, message, startedAt);
+                return PluginOperationResult.ErrorResult(message, pluginId);
             }
 
             // 受控入口的最小权限落地：命令声明的权限未授予时不启动宿主
             if (!string.IsNullOrWhiteSpace(descriptor.RequiredPermission) &&
                 !await CheckPermissionAsync(pluginId, descriptor.RequiredPermission, cancellationToken))
             {
-                return PluginOperationResult.ErrorResult(
-                    $"缺少权限 '{descriptor.RequiredPermission}'，已拒绝执行命令 '{command}'",
-                    pluginId);
+                var message = $"缺少权限 '{descriptor.RequiredPermission}'，已拒绝执行命令 '{command}'";
+                await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Denied, message, startedAt);
+                return PluginOperationResult.ErrorResult(message, pluginId);
             }
 
             var history = new PluginExecutionHistory
@@ -1124,6 +1287,9 @@ public class PluginService : IPluginService
             };
 
             await _pluginExecutionRepository.AddAsync(history, cancellationToken);
+
+            // 本次命令及其内部 AI / 数据 / 存储 / 配置等子调用共享同一追踪标识
+            using var auditScope = _auditContext.BeginTrace(pluginId, traceId);
 
             // 命令执行前按需拉起宿主；启动失败要落历史，避免留下永久 Running 记录
             var alreadyRunning = _pluginHostManager.GetRunningPlugins()
@@ -1138,6 +1304,7 @@ public class PluginService : IPluginService
                     history.Status = "Failed";
                     history.Error = startResult.Error ?? startResult.Message;
                     await _pluginExecutionRepository.UpdateAsync(history, cancellationToken);
+                    await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Failed, startResult.Error ?? startResult.Message, startedAt);
                     return startResult;
                 }
             }
@@ -1151,10 +1318,21 @@ public class PluginService : IPluginService
 
             await _pluginExecutionRepository.UpdateAsync(history, cancellationToken);
 
+            await RecordCommandAuditAsync(
+                pluginId,
+                traceId,
+                command,
+                arguments,
+                uiActionId,
+                result.Success ? PluginAuditStatuses.Success : PluginAuditStatuses.Failed,
+                result.Success ? null : (result.Error ?? result.Message),
+                startedAt);
+
             return result;
         }
         catch (Exception ex)
         {
+            await RecordCommandAuditAsync(pluginId, traceId, command, arguments, uiActionId, PluginAuditStatuses.Failed, ex.Message, startedAt);
             return PluginOperationResult.ErrorResult(ex.Message, "Execution failed");
         }
     }
@@ -1164,12 +1342,341 @@ public class PluginService : IPluginService
         return await _pluginExecutionRepository.GetByPluginIdAsync(pluginId, limit, cancellationToken);
     }
 
+    public PluginSandboxStatus GetSandboxStatus(string pluginId)
+        => _pluginHostManager.GetSandboxStatus(pluginId);
+
+    public Task<List<PluginAuditEntry>> GetAuditEntriesAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default)
+        => _auditService is null
+            ? Task.FromResult(new List<PluginAuditEntry>())
+            : _auditService.GetEntriesAsync(pluginId, limit, cancellationToken);
+
+    public Task<PluginAuditIntegrity> VerifyAuditIntegrityAsync(string pluginId, CancellationToken cancellationToken = default)
+        => _auditService is null
+            ? Task.FromResult(PluginAuditIntegrity.Ok(0))
+            : _auditService.VerifyIntegrityAsync(pluginId, cancellationToken);
+
+    public Task RecordUiOperationAsync(
+        string pluginId,
+        string kind,
+        string action,
+        string? summary = null,
+        string? detailJson = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (_auditService is null || string.IsNullOrWhiteSpace(pluginId))
+        {
+            return Task.CompletedTask;
+        }
+
+        var traceId = Guid.NewGuid().ToString("N");
+        return _auditService.RecordAsync(new PluginAuditEntry
+        {
+            Id = traceId,
+            TraceId = traceId,
+            PluginId = pluginId,
+            Kind = string.IsNullOrWhiteSpace(kind) ? PluginAuditKinds.Ui : kind,
+            Action = action,
+            Summary = string.IsNullOrWhiteSpace(summary) ? action : summary,
+            DetailJson = detailJson,
+            Status = PluginAuditStatuses.Success,
+            StartedAt = DateTime.UtcNow
+        }, cancellationToken);
+    }
+
+    private static readonly JsonSerializerOptions AuditJsonOptions = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    /// <summary>从命令参数中提取界面动作标识（声明式按钮 / WebView2 window.hd2.invoke 统一携带 ui.actionId）。</summary>
+    private static string? TryGetUiActionId(string? argumentsJson)
+    {
+        if (string.IsNullOrWhiteSpace(argumentsJson))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(argumentsJson);
+            if (document.RootElement.ValueKind == JsonValueKind.Object
+                && document.RootElement.TryGetProperty("ui", out var ui)
+                && ui.ValueKind == JsonValueKind.Object
+                && ui.TryGetProperty("actionId", out var actionId)
+                && actionId.ValueKind == JsonValueKind.String)
+            {
+                return actionId.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            // 非法 JSON 参数由宿主侧处理，这里只是尽力提取来源信息
+        }
+
+        return null;
+    }
+
+    private static string TruncateForAudit(string? value, int maxLength)
+    {
+        if (string.IsNullOrEmpty(value) || value.Length <= maxLength)
+        {
+            return value ?? string.Empty;
+        }
+
+        return value[..maxLength] + "…";
+    }
+
+    private static string SerializeAuditDetail(object detail)
+        => JsonSerializer.Serialize(detail, AuditJsonOptions);
+
+    private async Task RecordCommandAuditAsync(
+        string pluginId,
+        string traceId,
+        string command,
+        string? arguments,
+        string? uiActionId,
+        string status,
+        string? error,
+        DateTime startedAt)
+    {
+        if (_auditService is null)
+        {
+            return;
+        }
+
+        var isUi = uiActionId is not null;
+        var kind = isUi ? PluginAuditKinds.Ui : PluginAuditKinds.Command;
+        var summary = status switch
+        {
+            PluginAuditStatuses.Success => isUi ? $"界面操作 {uiActionId} 调用命令 {command}" : $"执行命令 {command}",
+            PluginAuditStatuses.Denied => $"拒绝{(isUi ? $"界面操作 {uiActionId} 调用" : "执行")}命令 {command}：{error}",
+            _ => $"{(isUi ? $"界面操作 {uiActionId} 调用" : "执行")}命令 {command} 失败：{error}"
+        };
+
+        await _auditService.RecordAsync(new PluginAuditEntry
+        {
+            Id = traceId,
+            TraceId = traceId,
+            PluginId = pluginId,
+            Kind = kind,
+            Action = command,
+            Summary = summary,
+            DetailJson = SerializeAuditDetail(new Dictionary<string, object?>
+            {
+                ["command"] = command,
+                ["origin"] = isUi ? "ui" : "api",
+                ["uiActionId"] = uiActionId,
+                ["argumentsPreview"] = TruncateForAudit(arguments, 800),
+                ["status"] = status,
+                ["error"] = error
+            }),
+            Status = status,
+            StartedAt = startedAt,
+            DurationMs = Math.Max(0, (long)(DateTime.UtcNow - startedAt).TotalMilliseconds)
+        });
+    }
+
+    private async Task RecordEventAuditAsync(
+        string pluginId,
+        string traceId,
+        string eventName,
+        string? payloadJson,
+        string status,
+        string? error,
+        DateTime startedAt)
+    {
+        if (_auditService is null)
+        {
+            return;
+        }
+
+        var summary = status switch
+        {
+            PluginAuditStatuses.Success => $"接收事件 {eventName}",
+            PluginAuditStatuses.Denied => $"拒绝事件 {eventName}：{error}",
+            _ => $"事件 {eventName} 处理失败：{error}"
+        };
+
+        await _auditService.RecordAsync(new PluginAuditEntry
+        {
+            Id = traceId,
+            TraceId = traceId,
+            PluginId = pluginId,
+            Kind = PluginAuditKinds.Event,
+            Action = eventName,
+            Summary = summary,
+            DetailJson = SerializeAuditDetail(new Dictionary<string, object?>
+            {
+                ["eventName"] = eventName,
+                ["payloadPreview"] = TruncateForAudit(payloadJson, 600),
+                ["status"] = status,
+                ["error"] = error
+            }),
+            Status = status,
+            StartedAt = startedAt,
+            DurationMs = Math.Max(0, (long)(DateTime.UtcNow - startedAt).TotalMilliseconds)
+        });
+    }
+
+    private async Task RecordSimpleAuditAsync(
+        string pluginId,
+        string kind,
+        string action,
+        string summary,
+        object detail,
+        string status,
+        bool sensitive = false)
+    {
+        if (_auditService is null || string.IsNullOrWhiteSpace(pluginId))
+        {
+            return;
+        }
+
+        var traceId = Guid.NewGuid().ToString("N");
+        await _auditService.RecordAsync(new PluginAuditEntry
+        {
+            Id = traceId,
+            TraceId = traceId,
+            PluginId = pluginId,
+            Kind = kind,
+            Action = action,
+            Summary = summary,
+            DetailJson = SerializeAuditDetail(detail),
+            Status = status,
+            IsSensitive = sensitive,
+            StartedAt = DateTime.UtcNow
+        });
+    }
+
+    /// <summary>单次事件处理的等待上限；超时由宿主管理器回收进程并返回明确错误。</summary>
+    private static readonly TimeSpan EventDispatchTimeout = TimeSpan.FromSeconds(5);
+
+    public async Task<PluginOperationResult> ExecutePluginEventAsync(
+        string pluginId,
+        string eventName,
+        string? payloadJson = null,
+        CancellationToken cancellationToken = default)
+    {
+        var normalized = PluginSDK.PluginEventNames.Normalize(eventName);
+        if (normalized is null)
+        {
+            return PluginOperationResult.ErrorResult($"未知事件：{eventName}", pluginId);
+        }
+
+        // 与命令共用同一把插件级串行门：宿主进程同一时刻只处理一条消息。
+        // 事件不阻塞主流程：拿不到门说明插件正忙，直接跳过本次事件。
+        var gate = _commandGates.GetOrAdd(pluginId, _ => new SemaphoreSlim(1, 1));
+        if (!await gate.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken))
+        {
+            return PluginOperationResult.ErrorResult("插件正忙，事件已跳过", pluginId);
+        }
+
+        var startedAt = DateTime.UtcNow;
+        var traceId = Guid.NewGuid().ToString("N");
+        try
+        {
+            var plugin = await _pluginRepository.GetByIdAsync(pluginId, cancellationToken);
+            if (plugin == null)
+            {
+                return PluginOperationResult.ErrorResult("Plugin not found", pluginId);
+            }
+
+            if (!plugin.Enabled)
+            {
+                return PluginOperationResult.SuccessResult("插件已停用，跳过事件");
+            }
+
+            var manifest = await ReadManifestAsync(plugin.ManifestPath, cancellationToken);
+            if (manifest is null || manifest.IsWebPlugin)
+            {
+                return PluginOperationResult.SuccessResult("插件没有命令运行时，跳过事件");
+            }
+
+            if (!manifest.Events.Any(e =>
+                    string.Equals(PluginSDK.PluginEventNames.Normalize(e), normalized, StringComparison.Ordinal)))
+            {
+                return PluginOperationResult.SuccessResult("插件未声明该事件，跳过");
+            }
+
+            if (!await CheckPermissionAsync(pluginId, PluginSDK.PluginPermissions.EventsReceive, cancellationToken))
+            {
+                var message = $"缺少权限 '{PluginSDK.PluginPermissions.EventsReceive}'，已跳过事件 '{normalized}'";
+                await RecordEventAuditAsync(pluginId, traceId, normalized, payloadJson, PluginAuditStatuses.Denied, message, startedAt);
+                return PluginOperationResult.ErrorResult(message, pluginId);
+            }
+
+            var history = new PluginExecutionHistory
+            {
+                Id = Guid.NewGuid().ToString(),
+                PluginId = pluginId,
+                Command = $"event:{normalized}",
+                StartTime = DateTime.UtcNow,
+                Status = "Running"
+            };
+            await _pluginExecutionRepository.AddAsync(history, cancellationToken);
+
+            using var auditScope = _auditContext.BeginTrace(pluginId, traceId);
+
+            var alreadyRunning = _pluginHostManager.GetRunningPlugins()
+                ?.Any(p => string.Equals(p.PluginId, pluginId, StringComparison.Ordinal)) == true;
+
+            if (!alreadyRunning)
+            {
+                var startResult = await StartPluginAsync(pluginId, cancellationToken);
+                if (!startResult.Success)
+                {
+                    history.EndTime = DateTime.UtcNow;
+                    history.Status = "Failed";
+                    history.Error = startResult.Error ?? startResult.Message;
+                    await _pluginExecutionRepository.UpdateAsync(history, cancellationToken);
+                    await RecordEventAuditAsync(pluginId, traceId, normalized, payloadJson, PluginAuditStatuses.Failed, startResult.Error ?? startResult.Message, startedAt);
+                    return startResult;
+                }
+            }
+
+            var result = await _pluginHostManager.ExecutePluginEventAsync(
+                pluginId, normalized, payloadJson, EventDispatchTimeout, cancellationToken);
+
+            history.EndTime = DateTime.UtcNow;
+            history.Status = result.Success ? "Completed" : "Failed";
+            history.Result = result.Message;
+            history.Error = result.Error;
+            await _pluginExecutionRepository.UpdateAsync(history, cancellationToken);
+
+            await RecordEventAuditAsync(
+                pluginId,
+                traceId,
+                normalized,
+                payloadJson,
+                result.Success ? PluginAuditStatuses.Success : PluginAuditStatuses.Failed,
+                result.Success ? null : (result.Error ?? result.Message),
+                startedAt);
+
+            return result;
+        }
+        catch (OperationCanceledException)
+        {
+            await RecordEventAuditAsync(pluginId, traceId, normalized, payloadJson, PluginAuditStatuses.Failed, "事件分发已取消", startedAt);
+            return PluginOperationResult.ErrorResult("事件分发已取消", pluginId);
+        }
+        catch (Exception ex)
+        {
+            await RecordEventAuditAsync(pluginId, traceId, normalized, payloadJson, PluginAuditStatuses.Failed, ex.Message, startedAt);
+            return PluginOperationResult.ErrorResult(ex.Message, "Event dispatch failed");
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
     /// <summary>
     /// 敏感权限：即使 Sandbox 安装也不自动授予，必须在权限对话框中显式勾选。
     /// ai.use 走主程序代理，插件本身拿不到密钥，但仍需用户知情授权。
     /// </summary>
     private static bool IsSensitivePermission(string permission)
-        => string.Equals(permission, PluginAiBroker.AiPermission, StringComparison.OrdinalIgnoreCase)
+        => PluginSDK.PluginPermissions.RequiresExplicitGrant(permission)
+           || string.Equals(permission, PluginAiBroker.AiPermission, StringComparison.OrdinalIgnoreCase)
            || string.Equals(permission, nameof(PluginSDK.PluginPermission.UseAI), StringComparison.OrdinalIgnoreCase);
 
     private static bool IsValidVersion(string version)

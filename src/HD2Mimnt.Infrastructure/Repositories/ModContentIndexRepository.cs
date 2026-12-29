@@ -284,6 +284,14 @@ public sealed class ModContentIndexRepository(HD2MimntDbContext dbContext) : IMo
         return QueryByIdsAsync("TypeId", typeIds, 0, cancellationToken);
     }
 
+    public Task<IReadOnlyList<ModContentEntry>> GetByModAsync(Guid modId,
+        CancellationToken cancellationToken = default)
+        => QueryAsync($"""
+            {SelectEntriesSql}
+            WHERE ModId = $ModId
+            ORDER BY RelativePath, Kind, TypeId, ResourceId
+            """, command => command.Parameters.AddWithValue("$ModId", modId.ToString()), cancellationToken);
+
     public Task<IReadOnlyList<ModContentEntry>> FindByPathFragmentAsync(string fragment,
         CancellationToken cancellationToken = default)
         => QueryAsync($"""

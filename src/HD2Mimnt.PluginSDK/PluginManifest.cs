@@ -58,6 +58,13 @@ public class PluginManifest
     public List<PluginCommandDescriptor> Commands { get; set; } = new();
 
     /// <summary>
+    /// 订阅的宿主事件（1.6.0 新增），取值见 <see cref="PluginEventNames"/>：
+    /// mod.imported、mod.deleted、mod.analyze、deployment.pre、deployment.post。
+    /// 只有声明了事件且插件已启用的插件才会收到事件回调；事件为通知型，不阻断主流程。
+    /// </summary>
+    public List<string> Events { get; set; } = new();
+
+    /// <summary>
     /// 声明式界面贡献：页面、功能菜单、浮窗与主题包。
     /// 管理器读取声明并用自己的控件渲染，插件程序集不进入 UI 进程。
     /// </summary>

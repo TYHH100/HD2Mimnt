@@ -173,6 +173,7 @@ public sealed class ConflictDetectionServiceTests : IDisposable
     [Fact]
     public async Task Scan_ShouldUseNumericPatchOrderReverseDirectionAndFixedRegion()
     {
+        await _settings.SetSettingAsync(SettingKeys.ProfilesLockLoaders, true);
         var first = AddMod();
         var second = AddMod();
         var boot = AddMod(BslModRole.SmoothBoot);

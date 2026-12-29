@@ -60,7 +60,7 @@ public interface IPluginAiBroker
 public sealed class PluginAiBroker : IPluginAiBroker
 {
     /// <summary>manifest 中申请 AI 能力的权限标识。</summary>
-    public const string AiPermission = "ai.use";
+    public const string AiPermission = PluginSDK.PluginPermissions.AiUse;
 
     private const int MaxPromptChars = 16_000;
     private const int MaxSystemPromptChars = 4_000;

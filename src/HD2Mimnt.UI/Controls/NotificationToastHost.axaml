@@ -3,6 +3,7 @@
              xmlns:vm="using:HD2Mimnt.UI.Controls"
              xmlns:services="using:HD2Mimnt.Application.Services"
              xmlns:controls="using:HD2Mimnt.UI.Controls"
+             xmlns:motion="using:HD2Mimnt.UI.Services"
              x:Class="HD2Mimnt.UI.Controls.NotificationToastHost"
              x:DataType="vm:NotificationPanelViewModel">
   <ScrollViewer MaxHeight="480" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="8">
@@ -10,6 +11,7 @@
     <ItemsControl.ItemTemplate>
       <DataTemplate x:DataType="services:Notification">
         <Border Classes="notification-card notification-toast" Margin="0,0,0,12"
+                motion:MotionEffects.Surface="Toast"
                 PointerEntered="OnCardPointerEntered" PointerExited="OnCardPointerExited">
           <Grid ColumnDefinitions="40,*,Auto">
             <Border Classes="notification-icon" VerticalAlignment="Top">

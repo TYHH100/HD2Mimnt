@@ -31,5 +31,9 @@ internal sealed class LuaPluginHostRuntime : IPluginRuntime
     public Task ShutdownAsync(CancellationToken cancellationToken = default)
         => _runtime.ShutdownAsync(cancellationToken);
 
+    public Task<PluginResult?> HandleEventAsync(string eventName, string? payloadJson, IPluginContext context,
+        CancellationToken cancellationToken = default)
+        => _runtime.ExecuteEventAsync(eventName, payloadJson, cancellationToken);
+
     public void Dispose() => _runtime.Dispose();
 }

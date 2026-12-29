@@ -55,6 +55,71 @@ internal sealed class DotNetPluginRuntime : IPluginRuntime
         }
     }
 
+    /// <summary>
+    /// 把宿主事件分派给插件实现的事件接口；未实现的接口返回 null，由宿主按“无需处理”回执。
+    /// 事件负载统一使用 Core 的 camelCase 选项反序列化。
+    /// </summary>
+    public async Task<PluginResult?> HandleEventAsync(string eventName, string? payloadJson, IPluginContext context,
+        CancellationToken cancellationToken = default)
+    {
+        if (_plugin is null)
+        {
+            return null;
+        }
+
+        switch (PluginEventNames.Normalize(eventName))
+        {
+            case PluginEventNames.ModImported when _plugin is IModPlugin modPlugin:
+            {
+                var mod = Deserialize<PluginModInfo>(payloadJson);
+                return mod is null ? null : await modPlugin.OnModImportedAsync(mod, cancellationToken).ConfigureAwait(false);
+            }
+            case PluginEventNames.ModDeleted when _plugin is IModPlugin modPlugin:
+            {
+                var mod = Deserialize<PluginModInfo>(payloadJson);
+                return mod is null ? null : await modPlugin.OnModDeletedAsync(mod, cancellationToken).ConfigureAwait(false);
+            }
+            case PluginEventNames.ModAnalyze when _plugin is IAnalysisPlugin analysisPlugin:
+            {
+                var mod = Deserialize<PluginModInfo>(payloadJson);
+                return mod is null ? null : await analysisPlugin.AnalyzeModAsync(mod, cancellationToken).ConfigureAwait(false);
+            }
+            case PluginEventNames.DeploymentPre when _plugin is IDeploymentPlugin deploymentPlugin:
+            {
+                var deployment = Deserialize<PluginDeploymentContext>(payloadJson);
+                return deployment is null
+                    ? null
+                    : await deploymentPlugin.OnPreDeployAsync(deployment, cancellationToken).ConfigureAwait(false);
+            }
+            case PluginEventNames.DeploymentPost when _plugin is IDeploymentPlugin deploymentPlugin:
+            {
+                var deployment = Deserialize<PluginDeploymentContext>(payloadJson);
+                return deployment is null
+                    ? null
+                    : await deploymentPlugin.OnPostDeployAsync(deployment, cancellationToken).ConfigureAwait(false);
+            }
+            default:
+                return null;
+        }
+    }
+
+    private static T? Deserialize<T>(string? json) where T : class
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<T>(json, Core.IPC.PluginDataJson.Options);
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return null;
+        }
+    }
+
     public void Dispose()
     {
         _plugin = null;

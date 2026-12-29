@@ -163,18 +163,42 @@ internal static class AgentHost
         services.AddSingleton<IPluginRepository, PluginRepository>();
         services.AddSingleton<IPluginPermissionRepository, PluginPermissionRepository>();
         services.AddSingleton<IPluginExecutionRepository, PluginExecutionRepository>();
+        services.AddSingleton<IPluginAuditRepository, PluginAuditRepository>();
         services.AddSingleton<IPlatformCredentialStore, PlatformCredentialStore>();
         services.AddSingleton<IAIProviderConfigRepository, AIProviderConfigRepository>();
         services.AddSingleton<IAIService, AIService>();
 
-        // 插件安全边界：密钥守卫、AI 中介、会话授权、权限判定、违规上报、宿主管理
+        // 插件安全边界：密钥守卫、AI 中介、只读数据代理、事件分发、会话授权、权限判定、违规上报、宿主管理
         services.AddSingleton<IPluginSecretGuard, PluginSecretGuard>();
         services.AddSingleton<IPluginAiBroker, PluginAiBroker>();
+        services.AddSingleton<IPluginDataBroker>(sp => new PluginDataBroker(
+            sp.GetRequiredService<IPluginPermissionChecker>(),
+            sp.GetRequiredService<IModRepository>(),
+            sp.GetRequiredService<IProfileRepository>(),
+            sp.GetRequiredService<IDeploymentRepository>(),
+            compatibilityStore: sp.GetService<ICompatibilityResultStore>(),
+            settingsService: sp.GetService<SettingsService>(),
+            logger: sp.GetService<ILogger<PluginDataBroker>>()));
+        services.AddSingleton<IPluginEventDispatcher, PluginEventDispatcher>();
         services.AddSingleton<IPluginGrantSession, PluginGrantSession>();
         services.AddSingleton<IPluginPermissionChecker, PluginPermissionChecker>();
         services.AddSingleton<IPluginSecurityReporter, PluginSecurityReporter>();
+        services.AddSingleton<PluginAuditContext>();
+        services.AddSingleton<IPluginAuditService>(sp => new PluginAuditService(
+            sp.GetRequiredService<IPluginAuditRepository>(),
+            sp.GetRequiredService<IPluginSecretGuard>(),
+            sp.GetService<ILogger<PluginAuditService>>()));
         services.AddSingleton<IPluginHostManager>(sp => new PluginHostManager(
-            permissionChecker: sp.GetRequiredService<IPluginPermissionChecker>()));
+            storage: storageSettings,
+            logger: sp.GetService<ILogger<PluginHostManager>>(),
+            aiBroker: sp.GetRequiredService<IPluginAiBroker>(),
+            securityReporter: sp.GetRequiredService<IPluginSecurityReporter>(),
+            secretGuard: sp.GetRequiredService<IPluginSecretGuard>(),
+            loggerFactory: sp.GetService<ILoggerFactory>(),
+            permissionChecker: sp.GetRequiredService<IPluginPermissionChecker>(),
+            dataBroker: sp.GetRequiredService<IPluginDataBroker>(),
+            auditService: sp.GetRequiredService<IPluginAuditService>(),
+            auditContext: sp.GetRequiredService<PluginAuditContext>()));
 
         // 下载基础设施：专用下载客户端不共享平台 API 认证头
         services.AddKeyedSingleton<HttpClient>("downloads", (_, _) =>
@@ -274,7 +298,8 @@ internal static class AgentHost
             sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetService<ILogger<ModService>>(),
             sp.GetRequiredService<DeploymentService>(), locations.TempPath,
-            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ProfileService>()));
+            sp.GetRequiredService<SettingsService>(), sp.GetRequiredService<ProfileService>(),
+            sp.GetRequiredService<IPluginEventDispatcher>()));
         services.AddSingleton(sp => new ProfileService(
             sp.GetRequiredService<IProfileRepository>(),
             sp.GetRequiredService<IModRepository>(),
@@ -329,7 +354,9 @@ internal static class AgentHost
             sp.GetRequiredService<IPluginExecutionRepository>(),
             sp.GetRequiredService<IPluginHostManager>(),
             permissionChecker: sp.GetRequiredService<IPluginPermissionChecker>(),
-            installedPluginsPath: locations.InstalledPluginsPath));
+            installedPluginsPath: locations.InstalledPluginsPath,
+            auditService: sp.GetRequiredService<IPluginAuditService>(),
+            auditContext: sp.GetRequiredService<PluginAuditContext>()));
 
         services.AddSingleton(sp => new SearchService(
             sp.GetRequiredService<IModRepository>(),
@@ -366,7 +393,8 @@ internal static class AgentHost
             sp.GetServices<IDeploymentMethod>(),
             sp.GetService<ILogger<DeploymentService>>(),
             sp.GetRequiredService<SettingsService>(),
-            sp.GetRequiredService<DeploymentStateMigrationService>()));
+            sp.GetRequiredService<DeploymentStateMigrationService>(),
+            sp.GetRequiredService<IPluginEventDispatcher>()));
 
         services.AddSingleton(sp => new BackupService(
             appDataPath,

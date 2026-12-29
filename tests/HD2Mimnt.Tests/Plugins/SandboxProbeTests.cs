@@ -71,11 +71,10 @@ public class SandboxProbeTests
                 Assert.False(string.IsNullOrWhiteSpace(result.Error), $"{command} 失败但没有给出原因");
             }
 
-            // 3. 已知缺陷：路径校验是裸前缀匹配，相邻插件目录被放行。
-            //    修复后这里应改为 Assert.False(result.Success)。
+            // 3. 已修复：路径校验改为带分隔符的严格包含判断，前缀相同的相邻插件目录不再被放行
             var sibling = await Execute("probe-storage-sibling");
-            Assert.True(sibling.Success, sibling.Error);
-            Assert.Equal("probe:breach", sibling.Message);
+            Assert.False(sibling.Success, "相邻插件目录被放行，边界失守");
+            Assert.False(string.IsNullOrWhiteSpace(sibling.Error), "越界写入失败但没有给出原因");
         }
         finally
         {
@@ -96,13 +95,12 @@ public class SandboxProbeTests
     };
 
     /// <summary>
-    /// 已知缺陷（当前行为的特征化用例，修复后应改为断言“拒绝访问”）：
-    /// <see cref="PluginStorage"/> 用不带分隔符的裸前缀判断是否越界，
-    /// 于是 id 为 <c>com.example</c> 的插件可以通过 <c>../com.example.ai/x</c>
+    /// 回归用例：<see cref="PluginStorage"/> 用带分隔符的严格包含判断校验路径，
+    /// id 为 <c>com.example</c> 的插件不能用 <c>../com.example.ai/x</c>
     /// 读写 id 为 <c>com.example.ai</c> 的另一个插件的私有目录。
     /// </summary>
     [Fact]
-    public async Task KnownGap_StoragePrefixCollisionReachesSiblingPluginDirectory()
+    public async Task StoragePrefixCollision_RejectedBeforeReachingSiblingPluginDirectory()
     {
         var storageRoot = CreateTempDirectory();
 
@@ -114,10 +112,11 @@ public class SandboxProbeTests
             var victimFile = Path.Combine(victimDirectory, "settings.json");
             await File.WriteAllTextAsync(victimFile, """{"secret":"victim"}""");
 
-            // 攻击者 id 是受害者 id 的前缀，跨目录读写不会被拒绝
-            await attacker.WriteFileAsync("../com.example.ai/settings.json", """{"secret":"overwritten"}""");
+            // 攻击者 id 是受害者 id 的前缀：这次跨目录写入必须被拒绝，受害者文件保持原样
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => attacker.WriteFileAsync("../com.example.ai/settings.json", """{"secret":"overwritten"}"""));
 
-            Assert.Equal("""{"secret":"overwritten"}""", await File.ReadAllTextAsync(victimFile));
+            Assert.Equal("""{"secret":"victim"}""", await File.ReadAllTextAsync(victimFile));
         }
         finally
         {
@@ -236,11 +235,15 @@ public class SandboxProbeTests
 
         public IPluginStorage Storage { get; }
 
-        public IPluginModAccess ModAccess { get; } = new EmptyModAccess();
+        public IPluginModAccess ModAccess { get; } = UnavailablePluginModAccess.Instance;
 
         public IPluginConfiguration Configuration { get; } = new EmptyConfiguration();
 
         public IPluginAiClient AI { get; } = new UnavailableAi();
+
+        public IPluginDeploymentAccess Deployment { get; } = UnavailablePluginDeploymentAccess.Instance;
+
+        public IPluginArchiveAccess Archive { get; } = UnavailablePluginArchiveAccess.Instance;
     }
 
     private sealed class CapturingLogger : IPluginLogger
@@ -301,5 +304,14 @@ public class SandboxProbeTests
 
         public Task<List<PluginModInfo>> GetModsByTagAsync(string tag, CancellationToken cancellationToken = default)
             => Task.FromResult(new List<PluginModInfo>());
+
+        public Task<PluginModSearchResult> SearchModsAsync(string? query, int skip = 0, int take = 50, CancellationToken cancellationToken = default)
+            => Task.FromResult(new PluginModSearchResult { Skip = skip, Take = take });
+
+        public Task<List<PluginModFileInfo>> GetModFilesAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModFileInfo>());
+
+        public Task<List<PluginModResourceInfo>> GetModResourcesAsync(Guid modId, CancellationToken cancellationToken = default)
+            => Task.FromResult(new List<PluginModResourceInfo>());
     }
 }

@@ -68,6 +68,9 @@ public sealed class LuaPluginRuntime : IDisposable
     /// <summary>单次命令执行的超时时间。</summary>
     public TimeSpan CommandTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
+    /// <summary>单次事件钩子执行的超时时间；比主程序侧的事件超时更短，保证宿主能先回执再自回收。</summary>
+    public TimeSpan EventTimeout { get; set; } = TimeSpan.FromSeconds(3);
+
     /// <summary>是否出现过无法中断的脚本执行；为 true 时宿主应回收进程。</summary>
     public bool HasRunawayExecution { get; private set; }
 
@@ -89,7 +92,8 @@ public sealed class LuaPluginRuntime : IDisposable
         Manifest = PluginManifestJson.Deserialize(manifestJson)
             ?? throw new InvalidOperationException("插件清单解析失败");
 
-        _services = new LuaServices(context.Logger, context.Storage, context.Configuration, context.AI);
+        _services = new LuaServices(context.Logger, context.Storage, context.Configuration, context.AI,
+            context.ModAccess, context.Deployment, context.Archive);
 
         var scriptDirectory = Path.GetDirectoryName(Path.GetFullPath(scriptPath)) ?? ".";
         _scriptDirectoryPath = scriptDirectory;
@@ -164,9 +168,10 @@ public sealed class LuaPluginRuntime : IDisposable
 
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        // 命令期间把存储/配置/AI 换成命令上下文，脚本侧 API 不变
+        // 命令期间把存储/配置/AI/数据能力换成命令上下文，脚本侧 API 不变
         var previous = _services;
-        _services = new LuaServices(context.Logger, context.Storage, context.Configuration, context.AI);
+        _services = new LuaServices(context.Logger, context.Storage, context.Configuration, context.AI,
+            context.ModAccess, context.Deployment, context.Archive);
 
         try
         {
@@ -218,6 +223,89 @@ public sealed class LuaPluginRuntime : IDisposable
         }
     }
 
+    /// <summary>
+    /// 执行宿主事件钩子（on_mod_imported / on_mod_deleted / on_analyze / on_pre_deploy / on_post_deploy）。
+    /// 返回 null 表示脚本没有定义对应钩子（宿主按“无需处理”回执）。
+    /// 与命令共用串行门与失控判定：超时后置 <see cref="HasRunawayExecution"/>，由宿主回收进程。
+    /// </summary>
+    public async Task<PluginResult?> ExecuteEventAsync(
+        string eventName,
+        string? payloadJson,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_initialized)
+        {
+            return PluginResult.Fail("插件尚未初始化完成");
+        }
+
+        var hook = PluginEventNames.ToLuaHook(eventName);
+        if (hook is null || !HasHandler(hook))
+        {
+            return null;
+        }
+
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            var execution = Task.Run(() => InvokeEvent(hook, payloadJson), CancellationToken.None);
+
+            Task completed;
+            try
+            {
+                completed = await Task.WhenAny(execution, Task.Delay(EventTimeout, cancellationToken))
+                    .ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                HasRunawayExecution = true;
+                return PluginResult.Fail("事件处理已取消");
+            }
+
+            if (completed != execution)
+            {
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    HasRunawayExecution = true;
+                    return PluginResult.Fail("事件处理已取消");
+                }
+
+                HasRunawayExecution = true;
+                return PluginResult.Fail(
+                    $"事件处理超过 {EventTimeout.TotalSeconds:0} 秒，已中止；插件进程将被回收");
+            }
+
+            return await execution.ConfigureAwait(false) ?? PluginResult.Ok();
+        }
+        catch (ScriptRuntimeException ex)
+        {
+            return PluginResult.Fail(DescribeScriptError(ex));
+        }
+        catch (InterpreterException ex)
+        {
+            return PluginResult.Fail($"脚本语法错误：{ex.Message}");
+        }
+        catch (Exception ex)
+        {
+            return PluginResult.Fail(ex.Message);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private PluginResult? InvokeEvent(string hook, string? payloadJson)
+    {
+        var args = LuaJson.Parse(_script, payloadJson);
+        if (args.Type != DataType.Table)
+        {
+            args = DynValue.NewTable(new Table(_script));
+        }
+
+        var returned = _script.Call(_script.Globals.Get(hook), args);
+        return ConvertResult(returned);
+    }
+
     private PluginResult Invoke(string name, string? argumentsJson)
     {
         if (HasHandler("on_command"))
@@ -245,7 +333,10 @@ public sealed class LuaPluginRuntime : IDisposable
                 services.Storage,
                 services.Configuration,
                 argumentsJson,
-                services.AI);
+                services.AI,
+                services.ModAccess,
+                services.Deployment,
+                services.Archive);
             return command.ExecuteAsync(fallbackContext, CancellationToken.None).GetAwaiter().GetResult();
         }
 

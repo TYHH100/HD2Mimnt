@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.IPC;
@@ -221,8 +222,13 @@ internal static partial class CliHandlers
             var args = new CliArgs(context.Request.Arguments);
             var positional = args.Positionals();
             if (positional.Count != 1 || !File.Exists(positional[0]))
-                return CliCommandResponse.Fail("用法: plugin install <插件包路径|manifest 路径>（文件需存在）。");
-            var result = await context.Get<IPluginService>().InstallPluginAsync(positional[0], ct);
+                return CliCommandResponse.Fail("用法: plugin install <插件包路径|manifest 路径> [--full-access]");
+            // 默认按沙盒安装；只有显式带 --full-access 才以完全访问落库（本命令本身已要求 --yes），
+            // 清单里声明的 FullAccess 不会因为 --yes 而被静默接受
+            PluginInstallConsent? consent = args.Flag("--full-access")
+                ? new PluginInstallConsent { PermissionMode = PluginSDK.PluginPermissions.FullAccessMode }
+                : null;
+            var result = await context.Get<IPluginService>().InstallPluginAsync(positional[0], consent, ct);
             return ToOperationResponse("安装", result);
         }
 
@@ -307,9 +313,25 @@ internal static partial class CliHandlers
                 try { using var _ = JsonDocument.Parse(argumentsJson); }
                 catch (JsonException ex) { return CliCommandResponse.Fail($"--args 不是合法 JSON：{ex.Message}"); }
             }
+            // 审计里的“界面操作”分类取自参数里的 ui.actionId；命令行调用不是界面来源，去掉该节点防止伪装
+            argumentsJson = StripUiOrigin(argumentsJson);
             var result = await context.Get<IPluginService>()
                 .ExecutePluginCommandAsync(positional[0], positional[1], argumentsJson, ct);
             return ToOperationResponse("执行", result);
+        }
+
+        /// <summary>移除命令参数顶层的 <c>ui</c> 节点（声明式界面与 WebView2 专用），其余内容原样保留。</summary>
+        private static string? StripUiOrigin(string? json)
+        {
+            if (string.IsNullOrWhiteSpace(json)) return json;
+            try
+            {
+                return JsonNode.Parse(json) is JsonObject obj && obj.Remove("ui") ? obj.ToJsonString() : json;
+            }
+            catch (JsonException)
+            {
+                return json;
+            }
         }
 
         public static async Task<CliCommandResponse> HistoryAsync(CliCommandContext context, CancellationToken ct)

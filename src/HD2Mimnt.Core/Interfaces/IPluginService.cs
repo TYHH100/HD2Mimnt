@@ -111,9 +111,47 @@ public interface IPluginService
     Task<PluginOperationResult> ExecutePluginCommandAsync(string pluginId, string command, string? arguments = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Get plugin execution history
+    /// 修改已安装插件的权限模式（Sandbox / FullAccess）。模式由开发者清单声明为初始值，
+    /// 用户可在插件管理中随时切换；切换会停止运行中的宿主，下次命令按新模式启动。
+    /// </summary>
+    Task<PluginOperationResult> SetPermissionModeAsync(string pluginId, string permissionMode, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 向单个插件投递宿主事件（导入/删除/部署/分析）。插件未启用、纯网页、未声明该事件时直接跳过并返回成功；
+    /// 事件为通知型，失败或超时只记录日志与执行历史，不影响调用方主流程。
+    /// </summary>
+    Task<PluginOperationResult> ExecutePluginEventAsync(string pluginId, string eventName, string? payloadJson = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取插件的执行历史（按开始时间倒序）；<paramref name="limit"/> 小于等于 0 时返回全部记录。
     /// </summary>
     Task<List<Entities.PluginExecutionHistory>> GetExecutionHistoryAsync(string pluginId, int limit = 100, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取插件的审计日志（按开始时间倒序），包含命令、事件、数据、AI、存储、配置、界面、主题、宿主与安全等全部操作；
+    /// <paramref name="limit"/> 小于等于 0 时返回全部记录。
+    /// </summary>
+    Task<List<Entities.PluginAuditEntry>> GetAuditEntriesAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default);
+
+    /// <summary>校验插件审计日志的哈希链与链头计数，检测是否被删除或篡改。</summary>
+    Task<PluginAuditIntegrity> VerifyAuditIntegrityAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 获取插件宿主当前的 OS 沙箱隔离状态（隔离方式、是否已隔离、降级原因）。
+    /// 宿主未启动时返回未隔离并说明原因。
+    /// </summary>
+    PluginSandboxStatus GetSandboxStatus(string pluginId);
+
+    /// <summary>
+    /// 记录一次由主程序界面发起、不经过命令运行时的插件操作（如打开页面、应用主题）。
+    /// </summary>
+    Task RecordUiOperationAsync(
+        string pluginId,
+        string kind,
+        string action,
+        string? summary = null,
+        string? detailJson = null,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>
@@ -180,6 +218,12 @@ public sealed class PluginInstallConsent
 
     /// <summary>用户在对话框中勾选的权限。</summary>
     public IReadOnlyCollection<string> GrantedPermissions { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// 用户显式选择的权限模式（Sandbox / FullAccess）；
+    /// 为空时一律按 Sandbox 安装，manifest 声明的 FullAccess 不会直接生效。
+    /// </summary>
+    public string? PermissionMode { get; init; }
 }
 
 public sealed class PluginManifestPreview

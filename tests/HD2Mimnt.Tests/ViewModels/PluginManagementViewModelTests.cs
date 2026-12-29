@@ -1,6 +1,7 @@
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
+using HD2Mimnt.UI.Services;
 using HD2Mimnt.UI.ViewModels;
 using Moq;
 using Xunit;
@@ -242,8 +243,10 @@ public class PluginManagementViewModelTests
         _mockPluginService.Setup(s => s.GetAllPluginsAsync(default)).ReturnsAsync(new List<Plugin> { plugin });
         _mockPluginService.Setup(s => s.GetPluginPermissionsAsync(It.IsAny<string>(), default))
             .ReturnsAsync(new List<PluginPermission>());
-        _mockPluginService.Setup(s => s.GetExecutionHistoryAsync(plugin.Id, 50, default))
+        _mockPluginService.Setup(s => s.GetExecutionHistoryAsync(plugin.Id, 0, default))
             .ReturnsAsync(history);
+        PluginExecutionHistoryViewModel? requested = null;
+        _viewModel.ExecutionHistoryRequested += (_, vm) => requested = vm;
 
         await _viewModel.LoadPluginsCommand.ExecuteAsync(null);
         var pluginItem = _viewModel.InstalledPlugins[0];
@@ -251,8 +254,46 @@ public class PluginManagementViewModelTests
         // Act
         await _viewModel.ViewExecutionHistoryCommand.ExecuteAsync(pluginItem);
 
-        // Assert
+        // Assert：读取全部记录并打开记录窗口
         Assert.Contains("已找到 Test Plugin 的 1 条运行记录", _viewModel.StatusMessage);
+        Assert.NotNull(requested);
+        Assert.Equal("Test Plugin", requested!.PluginName);
+        Assert.Equal(1, requested.TotalCount);
+        Assert.True(_viewModel.IsHistoryOpen);
+    }
+
+    [Fact]
+    public async Task ViewAuditAsync_LoadsAllEntriesAndIntegrity()
+    {
+        var plugin = new Plugin { Id = "plugin1", Name = "Test Plugin" };
+        var entries = new List<PluginAuditEntry>
+        {
+            new PluginAuditEntry
+            {
+                Id = "t1", TraceId = "t1", PluginId = "plugin1",
+                Kind = PluginAuditKinds.Command, Action = "greet", Summary = "执行命令 greet"
+            }
+        };
+        _mockPluginService.Setup(s => s.GetAllPluginsAsync(default)).ReturnsAsync(new List<Plugin> { plugin });
+        _mockPluginService.Setup(s => s.GetPluginPermissionsAsync(It.IsAny<string>(), default))
+            .ReturnsAsync(new List<PluginPermission>());
+        _mockPluginService.Setup(s => s.GetAuditEntriesAsync(plugin.Id, 0, default))
+            .ReturnsAsync(entries);
+        _mockPluginService.Setup(s => s.VerifyAuditIntegrityAsync(plugin.Id, default))
+            .ReturnsAsync(PluginAuditIntegrity.Ok(1));
+        PluginAuditViewModel? requested = null;
+        _viewModel.AuditRequested += (_, vm) => requested = vm;
+
+        await _viewModel.LoadPluginsCommand.ExecuteAsync(null);
+        var pluginItem = _viewModel.InstalledPlugins[0];
+
+        await _viewModel.ViewAuditCommand.ExecuteAsync(pluginItem);
+
+        Assert.Contains("已找到 Test Plugin 的 1 条运行记录", _viewModel.StatusMessage);
+        Assert.NotNull(requested);
+        Assert.Equal("Test Plugin", requested!.PluginName);
+        Assert.Equal(1, requested.TotalEntries);
+        Assert.True(requested.IsIntegrityOk);
     }
 
     [Fact]
@@ -342,5 +383,124 @@ public class PluginManagementViewModelTests
 
         Assert.Contains("已执行", _viewModel.StatusMessage);
         Assert.Contains("完成", _viewModel.StatusMessage);
+    }
+
+    private static PluginItemViewModel CreateModeItem(string mode = "Sandbox")
+        => new(
+            new Plugin { Id = "plugin1", Name = "Plugin 1", Version = "1.0.0", Enabled = true, PermissionMode = mode },
+            new List<PluginPermission>
+            {
+                new() { PluginId = "plugin1", Permission = "mods.read", Granted = true },
+                new() { PluginId = "plugin1", Permission = "events.receive", Granted = false }
+            });
+
+    [Fact]
+    public async Task TogglePermissionModeAsync_SandboxToFullAccess_ConfirmsAndUpdatesPlugin()
+    {
+        var item = CreateModeItem("Sandbox");
+        _mockPluginService.Setup(s => s.SetPermissionModeAsync("plugin1", "FullAccess", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginOperationResult.SuccessResult());
+        _mockPluginService.Setup(s => s.GetPluginPermissionsAsync("plugin1", default))
+            .ReturnsAsync(new List<PluginPermission>());
+
+        await _viewModel.TogglePermissionModeCommand.ExecuteAsync(item);
+
+        Assert.Equal("FullAccess", item.PermissionMode);
+        Assert.Equal("全", item.PermissionModeIcon);
+        _mockPluginService.Verify(s => s.SetPermissionModeAsync("plugin1", "FullAccess", It.IsAny<CancellationToken>()), Times.Once);
+        Assert.Contains("完全访问", _viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public async Task TogglePermissionModeAsync_FullAccessToSandbox_DoesNotRequireConfirmation()
+    {
+        var confirmation = new RejectingConfirmationService();
+        var viewModel = new PluginManagementViewModel(_mockPluginService.Object, confirmation);
+        var item = CreateModeItem("FullAccess");
+        _mockPluginService.Setup(s => s.SetPermissionModeAsync("plugin1", "Sandbox", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginOperationResult.SuccessResult());
+        _mockPluginService.Setup(s => s.GetPluginPermissionsAsync("plugin1", default))
+            .ReturnsAsync(new List<PluginPermission>());
+
+        await viewModel.TogglePermissionModeCommand.ExecuteAsync(item);
+
+        Assert.Equal("Sandbox", item.PermissionMode);
+        Assert.Equal("沙", item.PermissionModeIcon);
+        Assert.Equal(0, confirmation.Calls);
+        _mockPluginService.Verify(s => s.SetPermissionModeAsync("plugin1", "Sandbox", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task TogglePermissionModeAsync_RejectConfirmation_LeavesModeUnchanged()
+    {
+        var confirmation = new RejectingConfirmationService();
+        var viewModel = new PluginManagementViewModel(_mockPluginService.Object, confirmation);
+        var item = CreateModeItem("Sandbox");
+
+        await viewModel.TogglePermissionModeCommand.ExecuteAsync(item);
+
+        Assert.Equal("Sandbox", item.PermissionMode);
+        Assert.Equal(1, confirmation.Calls);
+        _mockPluginService.Verify(s => s.SetPermissionModeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ApplyPermissionsAsync_SwitchToFullAccess_DoesNotRewritePerPermissionGrants()
+    {
+        var item = CreateModeItem("Sandbox");
+        _mockPluginService.Setup(s => s.SetPermissionModeAsync("plugin1", "FullAccess", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginOperationResult.SuccessResult());
+        _mockPluginService.Setup(s => s.GetPluginPermissionsAsync("plugin1", default))
+            .ReturnsAsync(new List<PluginPermission>());
+        var items = new[]
+        {
+            new PermissionItemViewModel { Permission = "mods.read", IsGranted = false },
+            new PermissionItemViewModel { Permission = "events.receive", IsGranted = true }
+        };
+
+        await _viewModel.ApplyPermissionsAsync(item, items, "FullAccess");
+
+        Assert.Equal("FullAccess", item.PermissionMode);
+        _mockPluginService.Verify(s => s.SetPermissionModeAsync("plugin1", "FullAccess", It.IsAny<CancellationToken>()), Times.Once);
+        _mockPluginService.Verify(s => s.GrantPermissionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockPluginService.Verify(s => s.RevokePermissionAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ApplyPermissionsAsync_Sandbox_AppliesPerPermissionChanges()
+    {
+        var item = CreateModeItem("Sandbox");
+        _mockPluginService.Setup(s => s.GrantPermissionAsync("plugin1", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginOperationResult.SuccessResult());
+        _mockPluginService.Setup(s => s.RevokePermissionAsync("plugin1", It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginOperationResult.SuccessResult());
+        _mockPluginService.Setup(s => s.GetPluginPermissionsAsync("plugin1", default))
+            .ReturnsAsync(new List<PluginPermission>());
+        var items = new[]
+        {
+            new PermissionItemViewModel { Permission = "mods.read", IsGranted = false },
+            new PermissionItemViewModel { Permission = "events.receive", IsGranted = true }
+        };
+
+        await _viewModel.ApplyPermissionsAsync(item, items, "Sandbox");
+
+        _mockPluginService.Verify(s => s.RevokePermissionAsync("plugin1", "mods.read", It.IsAny<CancellationToken>()), Times.Once);
+        _mockPluginService.Verify(s => s.GrantPermissionAsync("plugin1", "events.receive", It.IsAny<CancellationToken>()), Times.Once);
+        _mockPluginService.Verify(s => s.SetPermissionModeAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    private sealed class RejectingConfirmationService : HD2Mimnt.UI.Services.IConfirmationService
+    {
+        public int Calls { get; private set; }
+
+        public Task<bool> ConfirmAsync(string title, string message)
+        {
+            Calls++;
+            return Task.FromResult(false);
+        }
+
+        public Task<ConfirmationChoice> AskAsync(string title, string message, string primaryText,
+            string secondaryText, string closeText = "Common.Cancel")
+            => Task.FromResult(ConfirmationChoice.Secondary);
     }
 }

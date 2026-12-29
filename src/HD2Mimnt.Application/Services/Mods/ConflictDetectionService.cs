@@ -99,7 +99,7 @@ public class ConflictDetectionService
             : await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString());
         var sequence = BslProfilePolicy.DeploymentSequence(profile, modsById,
             savedDirection == DeploymentOrder.BottomToTop.ToString() ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom,
-            _settingsService?.IsLoaderOrderLocked() ?? true);
+            _settingsService?.IsLoaderOrderLocked() ?? false);
 
         var index = _settingsService?.IsResourceRelationshipsEnabled == true ? _indexService : null;
         return await Task.Run(async () =>

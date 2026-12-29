@@ -99,6 +99,58 @@ public class PluginHostMessageTests
             },
             false,
         };
+
+        yield return new object[]
+        {
+            new PluginDataRequest
+            {
+                PluginId = "com.example.sample",
+                RequestId = Guid.NewGuid().ToString("N"),
+                Capability = PluginDataCapabilities.Mods,
+                Operation = PluginDataOperations.GetMod,
+                PayloadJson = "{\"id\":\"11111111-1111-1111-1111-111111111111\"}",
+            },
+            true,
+        };
+
+        yield return new object[]
+        {
+            new PluginDataResponse
+            {
+                PluginId = "com.example.sample",
+                RequestId = Guid.NewGuid().ToString("N"),
+                Success = true,
+                ResultJson = "{\"name\":\"示例模组\"}",
+                Error = null,
+            },
+            false,
+        };
+
+        yield return new object[]
+        {
+            new PluginEventMessage
+            {
+                PluginId = "com.example.sample",
+                EventName = "mod.imported",
+                PayloadJson = "{\"id\":\"11111111-1111-1111-1111-111111111111\"}",
+            },
+            false,
+        };
+
+        yield return new object[]
+        {
+            new PluginAuditMessage
+            {
+                PluginId = "com.example.sample",
+                Kind = "storage",
+                Action = "writeFile",
+                Target = "state.json",
+                Detail = "chars=42",
+                Success = true,
+                Error = null,
+            },
+            true,
+        };
     }
 
     /// <param name="fromHost">true 表示宿主 → 主程序，false 表示主程序 → 宿主。</param>
@@ -140,7 +192,7 @@ public class PluginHostMessageTests
             .Where(type => type.IsClass && !type.IsAbstract && type.IsSubclassOf(typeof(PluginHostMessage)))
             .ToList();
 
-        Assert.Equal(7, kinds.Count);
+        Assert.Equal(12, kinds.Count);
 
         foreach (var kind in kinds)
         {

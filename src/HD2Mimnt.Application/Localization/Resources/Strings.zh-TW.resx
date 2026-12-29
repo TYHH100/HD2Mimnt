@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <root>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -755,6 +755,12 @@
   </data>
   <data name="UI.PermissionMode" xml:space="preserve">
     <value>權限模式：{0}</value>
+  </data>
+  <data name="UI.PluginSandboxIsolated" xml:space="preserve">
+    <value>OS 沙箱：已隔離（{0}）</value>
+  </data>
+  <data name="UI.PluginSandboxNotIsolated" xml:space="preserve">
+    <value>OS 沙箱：未隔離（{0}）</value>
   </data>
   <data name="UI.PluginPermissionRequest" xml:space="preserve">
     <value>插件權限請求</value>
@@ -3476,7 +3482,7 @@
   <data name="Settings.Entries.Saved" xml:space="preserve"><value>入口顯示設定已儲存並生效</value></data>
   <data name="Settings.Entries.Reset" xml:space="preserve"><value>已恢復顯示全部入口</value></data>
   <data name="Settings.Profiles.LockLoaders" xml:space="preserve"><value>鎖定載入器</value></data>
-  <data name="Settings.Profiles.LockLoadersHelp" xml:space="preserve"><value>預設開啟：固定 Lua 相依、BSL/MDL/Boot Mod Loader、Chef Shared Loader 和 SmoothBoot 分組及位置。關閉後可像一般模組一樣選取和排序，部署遵循儲存的順序，也不再強制 Lua 相依或 SmoothBoot 必須搭配宿主載入器；BSL、MDL 與 Boot Mod Loader 仍為三選一，Chef Shared Loader 和 MDL3 可與 Boot Mod Loader 同時啟用並固定在其之前。</value></data>
+  <data name="Settings.Profiles.LockLoadersHelp" xml:space="preserve"><value>預設關閉：Lua 相依、BSL/MDL/Boot Mod Loader、Chef Shared Loader 和 SmoothBoot 可像一般模組一樣選取和排序，部署遵循儲存的順序，也不再強制 Lua 相依或 SmoothBoot 必須搭配宿主載入器。開啟後固定上述分組及位置；BSL、MDL 與 Boot Mod Loader 仍為三選一，Chef Shared Loader 和 MDL3 可與 Boot Mod Loader 同時啟用並固定在其之前。</value></data>
   <data name="Settings.Profiles.FreeLoaderOrder" xml:space="preserve"><value>自由排序（保留分組）</value></data>
   <data name="Settings.Profiles.FreeLoaderOrderHelp" xml:space="preserve"><value>僅在「鎖定載入器」開啟時可用：Lua 相依和載入器分組仍會顯示並自動歸類，但所有模組（包括載入器）都可拖到任意位置；部署按儲存後的順序執行，也不再強制 Lua 相依或 SmoothBoot 必須搭配宿主載入器。</value></data>
   <data name="Browse.ModNotPublished" xml:space="preserve"><value>此模組尚未發布。請稍後重試，或在 N 網查看發布狀態。</value></data>
@@ -5092,5 +5098,203 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   </data>
   <data name="UI.RelationshipsLoaderRoleIas" xml:space="preserve">
     <value>IAS 2.0 引導包</value>
+  </data>
+  <data name="UI.AnimationTests" xml:space="preserve">
+    <value>動畫測試</value>
+  </data>
+  <data name="UI.AnimationTestsHint" xml:space="preserve">
+    <value>逐個觸發介面動效以查看效果；以下演示只影響本次開發工作階段。</value>
+  </data>
+  <data name="UI.AnimationTestPop" xml:space="preserve">
+    <value>彈窗入場（Pop）</value>
+  </data>
+  <data name="UI.AnimationTestSlide" xml:space="preserve">
+    <value>抽屜滑入（SlideFromRight）</value>
+  </data>
+  <data name="UI.AnimationTestPageRise" xml:space="preserve">
+    <value>切頁上浮</value>
+  </data>
+  <data name="UI.AnimationTestToast" xml:space="preserve">
+    <value>通知橫幅滑入</value>
+  </data>
+  <data name="UI.AnimationTestJelly" xml:space="preserve">
+    <value>Q 彈彩蛋（開關）</value>
+  </data>
+  <data name="UI.AnimationTestBlink" xml:space="preserve">
+    <value>徽標閃爍</value>
+  </data>
+  <data name="UI.AnimationTestBreathe" xml:space="preserve">
+    <value>描邊呼吸</value>
+  </data>
+  <data name="UI.AnimationTestPress" xml:space="preserve">
+    <value>按下回縮</value>
+  </data>
+  <data name="UI.AnimationTestChevron" xml:space="preserve">
+    <value>箭頭旋轉</value>
+  </data>
+  <data name="UI.AnimationTestHover" xml:space="preserve">
+    <value>卡片懸停過渡</value>
+  </data>
+  <data name="UI.AnimationTestPopTitle" xml:space="preserve">
+    <value>彈窗入場預覽</value>
+  </data>
+  <data name="UI.AnimationTestPopBody" xml:space="preserve">
+    <value>整體淡入，輕微上浮並從中心彈出。</value>
+  </data>
+  <data name="UI.AnimationTestSlideTitle" xml:space="preserve">
+    <value>抽屜滑入預覽</value>
+  </data>
+  <data name="UI.AnimationTestSlideBody" xml:space="preserve">
+    <value>遮罩淡入的同時從右側邊緣滑入。</value>
+  </data>
+  <data name="UI.AnimationTestToastTitle" xml:space="preserve">
+    <value>動畫測試橫幅</value>
+  </data>
+  <data name="UI.AnimationTestToastBody" xml:space="preserve">
+    <value>一則範例通知自右側滑入。</value>
+  </data>
+  <data name="UI.PermissionModeSection" xml:space="preserve">
+    <value>權限模式</value>
+  </data>
+  <data name="UI.PermissionModeSwitchHint" xml:space="preserve">
+    <value>開發者清單只提供初始模式；你可以在這裡隨時在沙盒與完全訪問之間切換。完全訪問會繞過權限檢查，僅對可信插件使用。</value>
+  </data>
+  <data name="UI.SwitchPermissionMode" xml:space="preserve">
+    <value>切換權限模式</value>
+  </data>
+  <data name="Plugin.Execution.Title" xml:space="preserve">
+    <value>運行記錄</value>
+  </data>
+  <data name="Plugin.Execution.Subtitle" xml:space="preserve">
+    <value>查看該插件的全部執行記錄與返回結果</value>
+  </data>
+  <data name="Plugin.Execution.Summary" xml:space="preserve">
+    <value>共 {0} 條 · 成功 {1} · 失敗 {2}</value>
+  </data>
+  <data name="Plugin.Execution.Empty" xml:space="preserve">
+    <value>該插件還沒有執行記錄</value>
+  </data>
+  <data name="Plugin.Execution.EmptyHint" xml:space="preserve">
+    <value>執行插件命令或觸發其訂閱的事件後，記錄會出現在這裡。</value>
+  </data>
+  <data name="Plugin.Execution.LoadFailed" xml:space="preserve">
+    <value>讀取運行記錄失敗：{0}</value>
+  </data>
+  <data name="Plugin.Execution.Command" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="Plugin.Execution.StartedAt" xml:space="preserve">
+    <value>開始時間</value>
+  </data>
+  <data name="Plugin.Execution.Duration" xml:space="preserve">
+    <value>耗時</value>
+  </data>
+  <data name="Plugin.Execution.Result" xml:space="preserve">
+    <value>結果</value>
+  </data>
+  <data name="Plugin.Execution.Error" xml:space="preserve">
+    <value>錯誤</value>
+  </data>
+  <data name="Plugin.Execution.EventCommand" xml:space="preserve">
+    <value>事件 {0}</value>
+  </data>
+  <data name="Plugin.Execution.StatusCompleted" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="Plugin.Execution.StatusFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="Plugin.Execution.StatusRunning" xml:space="preserve">
+    <value>運行中</value>
+  </data>
+  <data name="Plugin.Execution.StatusPending" xml:space="preserve">
+    <value>等待中</value>
+  </data>
+  <data name="Plugin.Execution.DurationMs" xml:space="preserve">
+    <value>{0} 毫秒</value>
+  </data>
+  <data name="Plugin.Execution.DurationSeconds" xml:space="preserve">
+    <value>{0:0.##} 秒</value>
+  </data>
+  <data name="UI.Audit" xml:space="preserve">
+    <value>審計</value>
+  </data>
+  <data name="Plugin.Audit.Title" xml:space="preserve">
+    <value>操作審計</value>
+  </data>
+  <data name="Plugin.Audit.Subtitle" xml:space="preserve">
+    <value>顯示插件的全部操作及其呼叫鏈，涵蓋 AI、資料、儲存、設定、介面與安全事件；敏感資訊自動遮罩。</value>
+  </data>
+  <data name="Plugin.Audit.Summary" xml:space="preserve">
+    <value>共 {0} 筆記錄 · {1} 條呼叫鏈 · {2} 筆敏感操作 · {3} 筆已遮罩</value>
+  </data>
+  <data name="Plugin.Audit.Empty" xml:space="preserve">
+    <value>暫無審計記錄</value>
+  </data>
+  <data name="Plugin.Audit.EmptyHint" xml:space="preserve">
+    <value>插件執行的網頁、腳本或原生程式碼操作都會連同完整呼叫鏈顯示在這裡。</value>
+  </data>
+  <data name="Plugin.Audit.LoadFailed" xml:space="preserve">
+    <value>讀取審計日誌失敗：{0}</value>
+  </data>
+  <data name="Plugin.Audit.IntegrityOk" xml:space="preserve">
+    <value>完整性校驗通過（{0} 筆記錄，雜湊鏈完整）</value>
+  </data>
+  <data name="Plugin.Audit.IntegrityBroken" xml:space="preserve">
+    <value>完整性校驗失敗：{0}</value>
+  </data>
+  <data name="Plugin.Audit.Sensitive" xml:space="preserve">
+    <value>敏感</value>
+  </data>
+  <data name="Plugin.Audit.Redacted" xml:space="preserve">
+    <value>已遮罩</value>
+  </data>
+  <data name="Plugin.Audit.Detail" xml:space="preserve">
+    <value>詳情</value>
+  </data>
+  <data name="Plugin.Audit.Children" xml:space="preserve">
+    <value>{0} 個子呼叫</value>
+  </data>
+  <data name="Plugin.Audit.StatusSuccess" xml:space="preserve">
+    <value>成功</value>
+  </data>
+  <data name="Plugin.Audit.StatusFailed" xml:space="preserve">
+    <value>失敗</value>
+  </data>
+  <data name="Plugin.Audit.StatusDenied" xml:space="preserve">
+    <value>拒絕</value>
+  </data>
+  <data name="Plugin.Audit.StatusBlocked" xml:space="preserve">
+    <value>已攔截</value>
+  </data>
+  <data name="Plugin.Audit.KindHost" xml:space="preserve">
+    <value>宿主</value>
+  </data>
+  <data name="Plugin.Audit.KindCommand" xml:space="preserve">
+    <value>命令</value>
+  </data>
+  <data name="Plugin.Audit.KindEvent" xml:space="preserve">
+    <value>事件</value>
+  </data>
+  <data name="Plugin.Audit.KindData" xml:space="preserve">
+    <value>資料</value>
+  </data>
+  <data name="Plugin.Audit.KindAi" xml:space="preserve">
+    <value>AI</value>
+  </data>
+  <data name="Plugin.Audit.KindStorage" xml:space="preserve">
+    <value>儲存</value>
+  </data>
+  <data name="Plugin.Audit.KindConfig" xml:space="preserve">
+    <value>設定</value>
+  </data>
+  <data name="Plugin.Audit.KindUi" xml:space="preserve">
+    <value>介面</value>
+  </data>
+  <data name="Plugin.Audit.KindTheme" xml:space="preserve">
+    <value>主題</value>
+  </data>
+  <data name="Plugin.Audit.KindSecurity" xml:space="preserve">
+    <value>安全</value>
   </data>
 </root>

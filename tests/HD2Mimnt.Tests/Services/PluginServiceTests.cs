@@ -72,7 +72,14 @@ public class PluginServiceTests
         Assert.True(result.Success);
         Assert.Equal("Plugin installed successfully", result.Message);
         _mockPluginRepo.Verify(r => r.AddAsync(It.IsAny<Plugin>(), default), Times.Once);
-        _mockPermissionRepo.Verify(r => r.AddAsync(It.IsAny<PluginPermission>(), default), Times.Once);
+        // mods.read 是模组只读总权限：安装时展开为元数据/文件/资源/部署四项
+        _mockPermissionRepo.Verify(r => r.AddAsync(It.IsAny<PluginPermission>(), default), Times.Exactly(4));
+        _mockPermissionRepo.Verify(r => r.AddAsync(
+            It.Is<PluginPermission>(p => p.Permission == "mods.files.read"), default), Times.Once);
+        _mockPermissionRepo.Verify(r => r.AddAsync(
+            It.Is<PluginPermission>(p => p.Permission == "mods.resources.read"), default), Times.Once);
+        _mockPermissionRepo.Verify(r => r.AddAsync(
+            It.Is<PluginPermission>(p => p.Permission == "deployment.read"), default), Times.Once);
     }
 
     [Fact]
@@ -824,9 +831,107 @@ public class PluginServiceTests
         });
 
         Assert.True(result.Success);
-        Assert.Equal(2, saved.Count);
+        // mods.read 展开为 4 项 + ai.use = 5 项
+        Assert.Equal(5, saved.Count);
         Assert.True(saved.Single(p => p.Permission == "ai.use").Granted);
-        Assert.False(saved.Single(p => p.Permission == "mods.read").Granted);
+        foreach (var expanded in new[] { "mods.read", "mods.files.read", "mods.resources.read", "deployment.read" })
+        {
+            Assert.False(saved.Single(p => p.Permission == expanded).Granted);
+        }
+    }
+
+    [Fact]
+    public async Task InstallPluginAsync_WithConsent_PermissionModeOverridesManifest()
+    {
+        var manifest = new PluginManifest
+        {
+            Id = "mode.plugin", Name = "Mode", Version = "1.0.0", Assembly = "Mode.dll",
+            EntryType = "Mode.Entry", PermissionMode = PluginPermissionMode.Sandbox,
+            RequestedPermissions = new List<string> { "mods.read" }
+        };
+        await File.WriteAllTextAsync(_tempManifestPath, JsonSerializer.Serialize(manifest));
+        await File.WriteAllTextAsync(
+            Path.Combine(Path.GetDirectoryName(_tempManifestPath)!, "Mode.dll"), "assembly");
+
+        _mockPluginRepo.Setup(r => r.ExistsAsync(manifest.Id, default)).ReturnsAsync(false);
+        Plugin? savedPlugin = null;
+        _mockPluginRepo
+            .Setup(r => r.AddAsync(It.IsAny<Plugin>(), default))
+            .Callback<Plugin, CancellationToken>((p, _) => savedPlugin = p)
+            .Returns(Task.CompletedTask);
+        _mockPermissionRepo.Setup(r => r.AddAsync(It.IsAny<PluginPermission>(), default)).Returns(Task.CompletedTask);
+
+        var result = await _service.InstallPluginAsync(_tempManifestPath, new PluginInstallConsent
+        {
+            PersistGrants = false,
+            PermissionMode = HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode
+        });
+
+        Assert.True(result.Success);
+        Assert.NotNull(savedPlugin);
+        Assert.Equal(HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode, savedPlugin!.PermissionMode);
+    }
+
+    [Fact]
+    public async Task InstallPluginAsync_WithoutConsent_ForcesSandboxAndWithholdsSensitivePermissions()
+    {
+        var manifest = new PluginManifest
+        {
+            Id = "unattended.plugin", Name = "Unattended", Version = "1.0.0", Assembly = "Unattended.dll",
+            EntryType = "Unattended.Entry", PermissionMode = PluginPermissionMode.FullAccess,
+            RequestedPermissions = new List<string> { "mods.read", "network", "ai.use" }
+        };
+        await File.WriteAllTextAsync(_tempManifestPath, JsonSerializer.Serialize(manifest));
+        await File.WriteAllTextAsync(
+            Path.Combine(Path.GetDirectoryName(_tempManifestPath)!, "Unattended.dll"), "assembly");
+
+        _mockPluginRepo.Setup(r => r.ExistsAsync(manifest.Id, default)).ReturnsAsync(false);
+        Plugin? savedPlugin = null;
+        _mockPluginRepo
+            .Setup(r => r.AddAsync(It.IsAny<Plugin>(), default))
+            .Callback<Plugin, CancellationToken>((p, _) => savedPlugin = p)
+            .Returns(Task.CompletedTask);
+        var saved = new List<PluginPermission>();
+        _mockPermissionRepo
+            .Setup(r => r.AddAsync(It.IsAny<PluginPermission>(), default))
+            .Callback<PluginPermission, CancellationToken>((p, _) => saved.Add(p))
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.InstallPluginAsync(_tempManifestPath);
+
+        Assert.True(result.Success, result.Error);
+        // 未经用户确认的安装（CLI/测试）不采信清单声明的完全访问
+        Assert.Equal(HD2Mimnt.PluginSDK.PluginPermissions.SandboxMode, savedPlugin!.PermissionMode);
+        // 外联与 AI 属于敏感能力，不随无人确认的安装授予
+        Assert.False(saved.Single(p => p.Permission == "network").Granted);
+        Assert.False(saved.Single(p => p.Permission == "ai.use").Granted);
+        Assert.True(saved.Single(p => p.Permission == "mods.read").Granted);
+    }
+
+    [Fact]
+    public async Task SetPermissionModeAsync_UpdatesPluginAndStopsHost()
+    {
+        var plugin = new Plugin { Id = "switch.plugin", Name = "Switch", Enabled = true, PermissionMode = "Sandbox" };
+        _mockPluginRepo.Setup(r => r.GetByIdAsync("switch.plugin", It.IsAny<CancellationToken>())).ReturnsAsync(plugin);
+
+        var result = await _service.SetPermissionModeAsync(
+            "switch.plugin", HD2Mimnt.PluginSDK.PluginPermissions.FullAccessMode);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal("FullAccess", plugin.PermissionMode);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(
+            It.Is<Plugin>(p => p.Id == "switch.plugin" && p.PermissionMode == "FullAccess"), It.IsAny<CancellationToken>()), Times.Once);
+        _mockHostManager.Verify(h => h.StopPluginAsync("switch.plugin", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task SetPermissionModeAsync_InvalidMode_ReturnsErrorWithoutUpdating()
+    {
+        var result = await _service.SetPermissionModeAsync("switch.plugin", "Root");
+
+        Assert.False(result.Success);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(It.IsAny<Plugin>(), It.IsAny<CancellationToken>()), Times.Never);
+        _mockHostManager.Verify(h => h.StopPluginAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]

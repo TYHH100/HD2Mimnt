@@ -574,6 +574,36 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             CREATE INDEX IF NOT EXISTS idx_pluginexecution_pluginid ON PluginExecutionHistory(PluginId);
             CREATE INDEX IF NOT EXISTS idx_pluginexecution_starttime ON PluginExecutionHistory(StartTime DESC);
 
+            -- 插件审计日志：仅由主程序追加写入，不设外键（卸载插件也不级联删除审计记录）。
+            CREATE TABLE IF NOT EXISTS PluginAuditLog (
+                Id TEXT PRIMARY KEY,
+                PluginId TEXT NOT NULL,
+                TraceId TEXT NOT NULL,
+                ParentId TEXT,
+                Kind TEXT NOT NULL,
+                Action TEXT NOT NULL,
+                Summary TEXT NOT NULL,
+                DetailJson TEXT,
+                Status TEXT NOT NULL,
+                IsSensitive INTEGER NOT NULL DEFAULT 0,
+                IsRedacted INTEGER NOT NULL DEFAULT 0,
+                StartedAt TEXT NOT NULL,
+                DurationMs INTEGER NOT NULL DEFAULT 0,
+                PrevHash TEXT NOT NULL,
+                Hash TEXT NOT NULL
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_pluginaudit_pluginid ON PluginAuditLog(PluginId);
+            CREATE INDEX IF NOT EXISTS idx_pluginaudit_traceid ON PluginAuditLog(TraceId);
+            CREATE INDEX IF NOT EXISTS idx_pluginaudit_startedat ON PluginAuditLog(StartedAt DESC);
+
+            -- 每个插件的审计链头（记录数与最新哈希），用于发现尾部记录被删除或截断。
+            CREATE TABLE IF NOT EXISTS PluginAuditChainHeads (
+                PluginId TEXT PRIMARY KEY,
+                EntryCount INTEGER NOT NULL,
+                HeadHash TEXT NOT NULL
+            );
+
             CREATE TABLE IF NOT EXISTS ExternalTools (
                 Id TEXT PRIMARY KEY,
                 Name TEXT NOT NULL,

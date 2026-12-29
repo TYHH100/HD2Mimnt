@@ -32,6 +32,7 @@ public interface IPluginPermissionRepository
 /// </summary>
 public interface IPluginExecutionRepository
 {
+    /// <summary>按开始时间倒序查询插件的执行记录；<paramref name="limit"/> 小于等于 0 时返回全部记录。</summary>
     Task<List<PluginExecutionHistory>> GetByPluginIdAsync(string pluginId, int limit = 100, CancellationToken cancellationToken = default);
     Task AddAsync(PluginExecutionHistory execution, CancellationToken cancellationToken = default);
     Task UpdateAsync(PluginExecutionHistory execution, CancellationToken cancellationToken = default);

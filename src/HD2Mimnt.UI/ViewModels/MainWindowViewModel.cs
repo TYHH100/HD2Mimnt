@@ -1397,11 +1397,15 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand]
     private void OpenDevTools()
     {
+        var owner = _ownerWindow as MainWindow;
         var devToolsViewModel = new DevToolsViewModel(_testDataService, _profileService, _nexusModsTestService)
         {
             AyakaAccount = _settingsViewModel.AyakaAccount,
             BrowseMods = BrowseModsViewModel,
-            OpenTutorialMakerCommand = OpenTutorialMakerCommand
+            OpenTutorialMakerCommand = OpenTutorialMakerCommand,
+            Notifications = _notificationService,
+            ToggleJelly = owner == null ? null : owner.ToggleJellyPreview,
+            PlayPageRise = owner == null ? null : owner.PlayPageRisePreview
         };
         var devToolsWindow = new DevToolsWindow
         {

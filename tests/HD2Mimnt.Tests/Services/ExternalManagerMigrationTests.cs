@@ -35,8 +35,8 @@ public sealed class ExternalManagerMigrationTests : IAsyncLifetime
         _modRepository = new ModRepository(_db);
         _profileRepository = new ProfileRepository(_db);
         _mods = new ModService(_modRepository, Library, new SharpCompressArchiveExtractor(), tempDirectory: Path.Combine(_root, "temp"));
-        _profiles = new ProfileService(_profileRepository, _modRepository);
         _settings = new SettingsService(new SettingsRepository(_db.DatabasePath), _root);
+        _profiles = new ProfileService(_profileRepository, _modRepository, _settings);
         _migration = new ExternalManagerMigrationService([new Helldivers2ModManagerReader(), new EchelonReader(), new Hd2ArsenalReader()],
             _mods, _profiles, _settings);
         _export = new ExternalManagerExportService([new Helldivers2ModManagerWriter(), new EchelonWriter(), new Hd2ArsenalWriter()], _mods, _profiles, _settings);
@@ -376,6 +376,7 @@ public sealed class ExternalManagerMigrationTests : IAsyncLifetime
             { ProfileId = target.Id, ModId = seeded.ModIds[mod.SourceId], Enabled = true, Order = index }).ToList();
         target.Separators.Add(new() { Id = Guid.NewGuid(), ProfileId = target.Id, Name = "已有", Order = 0, MemberCount = 2 });
         await _profileRepository.UpdateAsync(target);
+        await _settings.SetSettingAsync(SettingKeys.ProfilesLockLoaders, true);
         await _settings.SetSettingAsync(SettingKeys.DefaultDeploymentOrder, reverse ? DeploymentOrder.BottomToTop.ToString() : DeploymentOrder.TopToBottom.ToString());
         var b = SourceMod("new"); var bsl = SourceMod("bsl", Guid.Parse("612eaf70-d682-43c7-9efd-16dcc695f977"));
         var plan = Plan(b, a, bsl); plan.Profiles.Clear();

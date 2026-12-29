@@ -1,5 +1,10 @@
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HD2Mimnt.Core;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -16,9 +21,14 @@ public class PluginHostManager : IPluginHostManager
     private readonly ILoggerFactory? _loggerFactory;
     private readonly ConcurrentDictionary<string, ILogger> _pluginLoggers = new(StringComparer.Ordinal);
     private readonly IPluginAiBroker? _aiBroker;
+    private readonly IPluginDataBroker? _dataBroker;
     private readonly IPluginSecurityReporter? _securityReporter;
     private readonly IPluginSecretGuard _secretGuard;
     private readonly IPluginPermissionChecker? _permissionChecker;
+    private readonly IPluginAuditService? _auditService;
+    private readonly PluginAuditContext? _auditContext;
+    private readonly IPluginSandbox _sandbox;
+    private readonly ConcurrentDictionary<string, PluginSandboxStatus> _sandboxStatuses = new(StringComparer.Ordinal);
 
     public PluginHostManager(
         StorageSettingsService? storage = null,
@@ -27,15 +37,23 @@ public class PluginHostManager : IPluginHostManager
         IPluginSecurityReporter? securityReporter = null,
         IPluginSecretGuard? secretGuard = null,
         ILoggerFactory? loggerFactory = null,
-        IPluginPermissionChecker? permissionChecker = null)
+        IPluginPermissionChecker? permissionChecker = null,
+        IPluginDataBroker? dataBroker = null,
+        IPluginAuditService? auditService = null,
+        PluginAuditContext? auditContext = null,
+        IPluginSandbox? sandbox = null)
     {
         _storage = storage;
         _logger = logger;
         _loggerFactory = loggerFactory;
         _aiBroker = aiBroker;
+        _dataBroker = dataBroker;
         _securityReporter = securityReporter;
         _secretGuard = secretGuard ?? new PluginSecretGuard();
         _permissionChecker = permissionChecker;
+        _auditService = auditService;
+        _auditContext = auditContext;
+        _sandbox = sandbox ?? new PluginSandbox();
     }
 
     private readonly ConcurrentDictionary<string, PluginHostProcess> _runningHosts = new();
@@ -55,47 +73,117 @@ public class PluginHostManager : IPluginHostManager
         var hostId = Guid.NewGuid();
         var pipeName = $"HD2Mimnt.PluginHost.{hostId}";
 
-        // Create named pipe server
-        var pipeServer = new PluginHostPipeServer(pipeName);
-
-        // Spawn plugin host process
-        var hostExePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.PluginHost.exe");
-        var processStartInfo = new ProcessStartInfo
+        // 权限快照提前读取：既用于下发加载命令，也决定沙箱策略（Sandbox 启用 OS 沙箱，FullAccess 不启用）
+        string permissionMode = string.Empty;
+        List<string> granted = new();
+        if (_permissionChecker is { } checker)
         {
-            FileName = hostExePath,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        processStartInfo.ArgumentList.Add("--plugin-id");
-        processStartInfo.ArgumentList.Add(pluginId);
-        processStartInfo.ArgumentList.Add("--pipe-name");
-        processStartInfo.ArgumentList.Add(pipeName);
+            permissionMode = await checker.GetPermissionModeAsync(pluginId, cancellationToken);
+            granted = (await checker.GetGrantedAsync(pluginId, cancellationToken)).ToList();
+        }
 
-        if (_storage != null) processStartInfo.Environment["HD2MIMNT_RUNTIME_DATA_PATH"] = _storage.Current.AppDataPath;
+        var runtimeDataPath = _storage?.Current.AppDataPath
+                              ?? Environment.GetEnvironmentVariable("HD2MIMNT_RUNTIME_DATA_PATH")
+                              ?? RuntimeDataPaths.GetDefaultApplicationDataPath();
+        var pluginDataDirectory = Path.Combine(runtimeDataPath, "Plugins", pluginId);
+        var ipcDirectory = Path.Combine(runtimeDataPath, "Ipc");
+        var hostExePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.PluginHost.exe");
+        var isFullAccess = string.Equals(permissionMode, "FullAccess", StringComparison.OrdinalIgnoreCase);
+
+        // 只读目录：应用目录（宿主与运行时）与插件安装目录；可写目录仅插件私有数据目录
+        var readOnlyDirectories = new[]
+        {
+            AppDomain.CurrentDomain.BaseDirectory,
+            Path.GetDirectoryName(Path.GetFullPath(manifestPath)) ?? AppDomain.CurrentDomain.BaseDirectory,
+            Path.GetDirectoryName(Path.GetFullPath(assemblyPath)) ?? AppDomain.CurrentDomain.BaseDirectory
+        }
+        .Where(directory => !string.IsNullOrWhiteSpace(directory))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+        var sandboxPolicy = new PluginSandboxPolicy
+        {
+            PluginId = pluginId,
+            HostExecutablePath = hostExePath,
+            WorkingDirectory = AppDomain.CurrentDomain.BaseDirectory,
+            ReadOnlyDirectories = readOnlyDirectories,
+            ReadWriteDirectories = [pluginDataDirectory, Path.Combine(pluginDataDirectory, "tmp")],
+            RuntimeDataPath = runtimeDataPath,
+            AllowNetwork = granted.Contains("network", StringComparer.OrdinalIgnoreCase) || isFullAccess,
+            AllowChildProcesses = false,
+            MaxMemoryBytes = GetPluginMemoryLimitBytes(),
+            SandboxEnabled = !isFullAccess
+        };
+
+        var launch = _sandbox.Prepare(sandboxPolicy, pipeName, OperatingSystem.IsWindows() ? null : ipcDirectory);
+        if (sandboxPolicy.SandboxEnabled && !launch.Status.IsIsolated && IsStrictSandboxRequired())
+        {
+            launch.Dispose();
+            return PluginOperationResult.ErrorResult(
+                $"已启用严格沙箱模式，但 OS 沙箱不可用，已拒绝启动插件：{launch.Status.Reason}", pluginId);
+        }
+
+        var pipeServer = new PluginHostPipeServer(pipeName, launch.PipeSecurity, ipcDirectory);
+
+        var arguments = new List<string> { "--plugin-id", pluginId, "--pipe-name", pipeName };
+        // 握手令牌：管道/Socket 服务端只接受首个连接，宿主连上后必须先回传它，证明自己是本次启动的进程
+        var ipcToken = Guid.NewGuid().ToString("N") + Guid.NewGuid().ToString("N");
+        var environment = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["HD2MIMNT_RUNTIME_DATA_PATH"] = runtimeDataPath,
+            ["HD2MIMNT_IPC_DIR"] = ipcDirectory,
+            [PluginHello.TokenEnvironmentVariable] = ipcToken
+        };
+        if (OperatingSystem.IsLinux())
+        {
+            // bwrap 内 /tmp 为私有 tmpfs：HOME 与临时目录指向插件可写数据目录
+            environment["HOME"] = pluginDataDirectory;
+            environment["TMPDIR"] = Path.Combine(pluginDataDirectory, "tmp");
+        }
 
         Process? process = null;
         PluginHostProcess? hostProcess = null;
         try
         {
-            process = Process.Start(processStartInfo);
-            if (process == null)
-            {
-                pipeServer.Dispose();
-                return PluginOperationResult.ErrorResult("Failed to start plugin host process");
-            }
-
             // 启动握手（连接 + 加载响应）整体受 10 秒超时约束
             using var timeoutCts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
             using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, cancellationToken);
 
-            await pipeServer.WaitForConnectionAsync(linkedCts.Token);
+            var started = await StartHostProcessAsync(
+                pluginId,
+                sandboxPolicy,
+                launch,
+                pipeServer,
+                pipeName,
+                ipcDirectory,
+                hostExePath,
+                arguments,
+                environment,
+                ipcToken,
+                linkedCts.Token).ConfigureAwait(false);
+            launch = started.Launch;
+            pipeServer = started.PipeServer;
+            process = started.Process;
+            _sandboxStatuses[pluginId] = launch.Status;
 
-            hostProcess = new PluginHostProcess(hostId, pluginId, process, pipeServer);
+            if (!started.Connected)
+            {
+                launch.Dispose();
+                await CleanupProcessAsync(process, pipeServer);
+                return PluginOperationResult.ErrorResult("Plugin host exited before connecting");
+            }
+
+            hostProcess = new PluginHostProcess(hostId, pluginId, process, pipeServer, launch);
             if (!_runningHosts.TryAdd(pluginId, hostProcess))
             {
                 await TerminateHostAsync(hostProcess, cancellationToken);
                 return PluginOperationResult.ErrorResult("Plugin already running", pluginId);
             }
+
+            EnsureIdleReaper();
+
+            // 初始化期间的存储/配置操作归入宿主启动链路
+            using var initAuditScope = _auditContext?.BeginTrace(pluginId, hostProcess.InitializationTraceId);
 
             // 监听器独占读取管道；初始加载结果同样由它投递
             _ = Task.Run(() => ListenForMessagesAsync(hostProcess, hostProcess.ListenerCts.Token));
@@ -103,13 +191,6 @@ public class PluginHostManager : IPluginHostManager
             // Send load plugin command
             // 权限快照随加载命令下发：宿主侧 storage/config/mods 按快照本地判定，
             // 避免宿主在命令执行期间发起权限请求与接收循环死锁。撤销/授予会停宿主刷新快照。
-            string permissionMode = string.Empty;
-            List<string> granted = new();
-            if (_permissionChecker is { } checker)
-            {
-                permissionMode = await checker.GetPermissionModeAsync(pluginId, linkedCts.Token);
-                granted = (await checker.GetGrantedAsync(pluginId, linkedCts.Token)).ToList();
-            }
             var loadCommand = new LoadPluginCommand
             {
                 Type = nameof(LoadPluginCommand),
@@ -122,27 +203,270 @@ public class PluginHostManager : IPluginHostManager
             await pipeServer.SendMessageAsync(loadCommand, linkedCts.Token);
 
             var response = await hostProcess.WaitForResultAsync().WaitAsync(linkedCts.Token);
+            // 加载握手结束：此后只有命令/事件执行期间才接受插件发起的 AI 请求
+            hostProcess.EndOperation();
             if (!response.Success)
             {
+                await RecordHostStartAuditAsync(pluginId, hostProcess, false, response.Error ?? response.Message);
                 await TerminateHostAsync(hostProcess, cancellationToken);
                 return PluginOperationResult.ErrorResult($"Failed to load plugin: {response.Error}");
             }
 
+            await RecordHostStartAuditAsync(pluginId, hostProcess, true, null);
             return PluginOperationResult.SuccessResult("Plugin started successfully", hostId);
         }
         catch (OperationCanceledException)
         {
-            if (hostProcess != null) await TerminateHostAsync(hostProcess, CancellationToken.None);
-            else await CleanupProcessAsync(process, pipeServer);
+            if (hostProcess != null)
+            {
+                hostProcess.EndOperation();
+                await RecordHostStartAuditAsync(pluginId, hostProcess, false,
+                    cancellationToken.IsCancellationRequested ? "插件启动已取消" : "插件宿主连接超时");
+                await TerminateHostAsync(hostProcess, CancellationToken.None);
+            }
+            else
+            {
+                launch.Dispose();
+                await CleanupProcessAsync(process, pipeServer);
+            }
+            var exitDetail = string.Empty;
+            if (process is not null)
+            {
+                try
+                {
+                    if (process.HasExited) exitDetail = "（宿主进程已退出）";
+                }
+                catch
+                {
+                    // 进程对象来自 GetProcessById 时可能无法读取退出信息，仅保留通用提示
+                }
+            }
             return PluginOperationResult.ErrorResult(cancellationToken.IsCancellationRequested
                 ? "Plugin start was cancelled"
-                : "Plugin host failed to connect within timeout");
+                : $"Plugin host failed to connect within timeout{exitDetail}");
         }
         catch (Exception ex)
         {
-            if (hostProcess != null) await TerminateHostAsync(hostProcess, CancellationToken.None);
-            else await CleanupProcessAsync(process, pipeServer);
+            if (hostProcess != null)
+            {
+                hostProcess.EndOperation();
+                await RecordHostStartAuditAsync(pluginId, hostProcess, false, ex.Message);
+                await TerminateHostAsync(hostProcess, CancellationToken.None);
+            }
+            else
+            {
+                launch.Dispose();
+                await CleanupProcessAsync(process, pipeServer);
+            }
             return PluginOperationResult.ErrorResult($"Failed to start plugin host: {ex.Message}");
+        }
+    }
+
+    private readonly record struct HostLaunchResult(
+        Process Process,
+        PluginSandboxLaunch Launch,
+        PluginHostPipeServer PipeServer,
+        bool Connected);
+
+    private enum HostConnectionOutcome
+    {
+        Connected,
+        ExitedBeforeConnect,
+        HandshakeFailed,
+    }
+
+    /// <summary>
+    /// 启动宿主进程并等待其连接管道并完成握手。隔离启动抛错或隔离宿主在连接前退出时，
+    /// 清理隔离资源后按普通进程降级重试一次，并在返回的 Launch 中如实记录降级原因；
+    /// 握手失败（连上的不是本次启动的宿主）不降级，直接抛出。
+    /// </summary>
+    private async Task<HostLaunchResult> StartHostProcessAsync(
+        string pluginId,
+        PluginSandboxPolicy sandboxPolicy,
+        PluginSandboxLaunch launch,
+        PluginHostPipeServer pipeServer,
+        string pipeName,
+        string ipcDirectory,
+        string hostExePath,
+        IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string> environment,
+        string ipcToken,
+        CancellationToken cancellationToken)
+    {
+        Process? process = null;
+        string? degradeReason = null;
+        var sandboxName = launch.Status.DisplayName;
+
+        if (launch.Status.IsIsolated)
+        {
+            try
+            {
+                process = _sandbox.Start(launch, hostExePath, arguments, environment, sandboxPolicy.WorkingDirectory);
+            }
+            catch (Exception ex) when (ex is PluginSandboxLaunchException or Win32Exception)
+            {
+                degradeReason = ex.Message;
+            }
+        }
+
+        if (process is not null)
+        {
+            var connection = await WaitForHostConnectionAsync(pipeServer, process, cancellationToken, ipcToken).ConfigureAwait(false);
+            if (connection == HostConnectionOutcome.Connected)
+            {
+                return new HostLaunchResult(process, launch, pipeServer, true);
+            }
+
+            if (connection == HostConnectionOutcome.HandshakeFailed)
+            {
+                // 连上的不是本次启动的宿主：不做降级重试，否则冒充者可以再抢一次
+                launch.Dispose();
+                try { pipeServer.Dispose(); } catch { }
+                try { if (!process.HasExited) process.Kill(); } catch { }
+                process.Dispose();
+                throw new PluginSandboxLaunchException(HandshakeFailureMessage);
+            }
+
+            if (!launch.Status.IsIsolated)
+            {
+                return new HostLaunchResult(process, launch, pipeServer, false);
+            }
+
+            // 隔离宿主在连接前退出（如系统版本/安全策略禁止 AppContainer 启动宿主）：
+            // 记录退出码后降级为普通进程，避免插件完全不可用
+            var exitCode = PluginSandbox.TryGetExitCode(process);
+            degradeReason = $"进程退出码 {(exitCode is int code ? $"0x{code:X8}" : "未知")}";
+        }
+
+        // 严格沙箱模式下不降级：隔离宿主没能就绪就按启动失败处理，不以普通进程运行插件
+        if (launch.Status.IsIsolated && IsStrictSandboxRequired())
+        {
+            launch.Dispose();
+            try { pipeServer.Dispose(); } catch { }
+            if (process is not null)
+            {
+                try { if (!process.HasExited) process.Kill(); } catch { }
+                process.Dispose();
+            }
+
+            throw new PluginSandboxLaunchException($"严格沙箱模式下 {sandboxName} 宿主未能就绪：{degradeReason}");
+        }
+
+        if (launch.Status.IsIsolated)
+        {
+            _logger?.LogWarning("插件 {PluginId} 的 {Sandbox} 宿主未能就绪（{Reason}），降级为普通进程",
+                pluginId, sandboxName, degradeReason);
+        }
+
+        // 清理隔离启动占用的资源与进程
+        launch.Dispose();
+        try { pipeServer.Dispose(); } catch { }
+        if (process is not null)
+        {
+            try { if (!process.HasExited) process.Kill(); } catch { }
+            process.Dispose();
+        }
+
+        var degradedLaunch = new PluginSandboxLaunch
+        {
+            Policy = sandboxPolicy,
+            Status = PluginSandboxStatus.None($"{sandboxName} 启动失败，已降级：{degradeReason}")
+        };
+        var fallbackPipe = new PluginHostPipeServer(pipeName, null, ipcDirectory);
+        Process fallbackProcess;
+        try
+        {
+            fallbackProcess = PluginSandbox.StartPlain(
+                hostExePath,
+                arguments,
+                environment,
+                sandboxPolicy.WorkingDirectory,
+                sandboxPolicy.ReadWriteDirectories.FirstOrDefault(),
+                sandboxPolicy.ReadWriteDirectories.Skip(1).FirstOrDefault());
+        }
+        catch
+        {
+            degradedLaunch.Dispose();
+            try { fallbackPipe.Dispose(); } catch { }
+            throw;
+        }
+
+        var fallbackConnection = await WaitForHostConnectionAsync(fallbackPipe, fallbackProcess, cancellationToken, ipcToken).ConfigureAwait(false);
+        if (fallbackConnection == HostConnectionOutcome.HandshakeFailed)
+        {
+            degradedLaunch.Dispose();
+            try { fallbackPipe.Dispose(); } catch { }
+            try { if (!fallbackProcess.HasExited) fallbackProcess.Kill(); } catch { }
+            fallbackProcess.Dispose();
+            throw new PluginSandboxLaunchException(HandshakeFailureMessage);
+        }
+
+        return new HostLaunchResult(fallbackProcess, degradedLaunch, fallbackPipe, fallbackConnection == HostConnectionOutcome.Connected);
+    }
+
+    private const string HandshakeFailureMessage = "插件宿主握手校验失败：连接来源不是本次启动的宿主进程";
+
+    /// <summary>
+    /// 等待宿主连接管道并校验握手；宿主在连接前退出时提前返回 <see cref="HostConnectionOutcome.ExitedBeforeConnect"/>，
+    /// 避免空等握手超时。超时或调用方取消时抛出 <see cref="OperationCanceledException"/>。
+    /// </summary>
+    private static async Task<HostConnectionOutcome> WaitForHostConnectionAsync(
+        PluginHostPipeServer pipeServer,
+        Process process,
+        CancellationToken cancellationToken,
+        string expectedToken)
+    {
+        var connectTask = pipeServer.WaitForConnectionAsync(cancellationToken);
+        // 宿主提前退出后连接等待会被放弃，观察其异常避免成为未观察任务异常
+        _ = connectTask.ContinueWith(
+            static task => _ = task.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+
+        while (true)
+        {
+            var completed = await Task.WhenAny(connectTask, Task.Delay(150, cancellationToken)).ConfigureAwait(false);
+            if (completed == connectTask)
+            {
+                await connectTask.ConfigureAwait(false);
+                return await VerifyHostHelloAsync(pipeServer, expectedToken, cancellationToken).ConfigureAwait(false)
+                    ? HostConnectionOutcome.Connected
+                    : HostConnectionOutcome.HandshakeFailed;
+            }
+
+            if (cancellationToken.IsCancellationRequested)
+            {
+                await connectTask.ConfigureAwait(false);
+                return HostConnectionOutcome.Connected;
+            }
+
+            bool exited;
+            try { exited = process.HasExited; }
+            catch { exited = true; }
+            if (exited) return HostConnectionOutcome.ExitedBeforeConnect;
+        }
+    }
+
+    /// <summary>
+    /// 校验宿主握手：连接后的第一帧必须是携带本次启动令牌的 <see cref="PluginHello"/>。
+    /// 令牌不符、首帧是别的消息或连接随即断开，都按握手失败处理。
+    /// </summary>
+    internal static async Task<bool> VerifyHostHelloAsync(
+        PluginHostPipeServer pipeServer,
+        string expectedToken,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var json = await pipeServer.ReceiveRawAsync(cancellationToken).ConfigureAwait(false);
+            return json is not null
+                   && PluginHostMessage.ParseFromHost(json) is PluginHello hello
+                   && string.Equals(hello.Token, expectedToken, StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            return false;
         }
     }
 
@@ -174,6 +498,7 @@ public class PluginHostManager : IPluginHostManager
             }
         }
         catch { /* 进程可能已自行退出 */ }
+        hostProcess.SandboxLaunch?.Dispose();
         hostProcess.ListenerCts.Cancel();
     }
 
@@ -193,18 +518,69 @@ public class PluginHostManager : IPluginHostManager
         }
 
         hostProcess.StartNewCommand();
-
-        var command = new ExecutePluginCommand
+        hostProcess.BeginOperation();
+        try
         {
-            Type = nameof(ExecutePluginCommand),
+            var command = new ExecutePluginCommand
+            {
+                Type = nameof(ExecutePluginCommand),
+                PluginId = hostProcess.PluginId,
+                MethodName = methodName,
+                ArgumentsJson = argumentsJson
+            };
+
+            await hostProcess.PipeServer.SendMessageAsync(command, cancellationToken);
+
+            return await hostProcess.WaitForResultAsync().WaitAsync(cancellationToken);
+        }
+        finally
+        {
+            hostProcess.EndOperation();
+        }
+    }
+
+    public async Task<PluginOperationResult> ExecutePluginEventAsync(
+        string pluginId,
+        string eventName,
+        string? payloadJson,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_runningHosts.TryGetValue(pluginId, out var hostProcess))
+        {
+            return PluginOperationResult.ErrorResult("Plugin host not found", pluginId);
+        }
+
+        hostProcess.StartNewCommand();
+        hostProcess.BeginOperation();
+
+        var message = new PluginEventMessage
+        {
+            Type = nameof(PluginEventMessage),
             PluginId = hostProcess.PluginId,
-            MethodName = methodName,
-            ArgumentsJson = argumentsJson
+            EventName = eventName,
+            PayloadJson = payloadJson
         };
 
-        await hostProcess.PipeServer.SendMessageAsync(command, cancellationToken);
-
-        return await hostProcess.WaitForResultAsync().WaitAsync(cancellationToken);
+        try
+        {
+            await hostProcess.PipeServer.SendMessageAsync(message, cancellationToken);
+            return await hostProcess.WaitForResultAsync().WaitAsync(timeout, cancellationToken);
+        }
+        catch (TimeoutException)
+        {
+            // 事件超时：宿主可能仍卡在插件代码里，迟到的回执无法与后续命令区分，
+            // 直接回收宿主进程，下次命令按需重启，避免污染下一条命令的结果。
+            _logger?.LogWarning("插件 {PluginId} 事件 {Event} 处理超时（{Timeout} 秒），回收宿主进程",
+                pluginId, eventName, timeout.TotalSeconds);
+            await StopPluginAsync(pluginId, CancellationToken.None).ConfigureAwait(false);
+            return PluginOperationResult.ErrorResult(
+                $"事件处理超时（{timeout.TotalSeconds:0} 秒），已回收插件宿主", pluginId);
+        }
+        finally
+        {
+            hostProcess.EndOperation();
+        }
     }
 
     public IReadOnlyList<PluginHostInfo> GetRunningPlugins()
@@ -232,7 +608,88 @@ public class PluginHostManager : IPluginHostManager
             {
                 // Ignore cleanup errors
             }
+            hostProcess.SandboxLaunch?.Dispose();
             hostProcess.ListenerCts.Cancel();
+        }
+    }
+
+    public PluginSandboxStatus GetSandboxStatus(string pluginId)
+        => _sandboxStatuses.TryGetValue(pluginId, out var status)
+            ? status
+            : PluginSandboxStatus.None("插件宿主尚未启动");
+
+    /// <summary>
+    /// 严格沙箱开关：置为 1/true 时，Sandbox 模式插件在 OS 沙箱不可用或启动失败时拒绝运行，
+    /// 不再自动降级为普通进程。
+    /// </summary>
+    public const string StrictSandboxEnvironmentVariable = "HD2MIMNT_PLUGIN_REQUIRE_SANDBOX";
+
+    private static bool IsStrictSandboxRequired()
+    {
+        var value = Environment.GetEnvironmentVariable(StrictSandboxEnvironmentVariable);
+        return value is "1" || string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// 插件宿主的内存上限（仅在 OS 沙箱生效时约束进程）：
+    /// <see cref="MemoryLimitEnvironmentVariable"/> 以 MB 为单位覆盖，0 表示不限制；未设置时默认 4096 MB。
+    /// </summary>
+    public const string MemoryLimitEnvironmentVariable = "HD2MIMNT_PLUGIN_MAX_MEMORY_MB";
+
+    private const int DefaultMemoryLimitMb = 4096;
+
+    private static long GetPluginMemoryLimitBytes()
+    {
+        var raw = Environment.GetEnvironmentVariable(MemoryLimitEnvironmentVariable);
+        var megabytes = int.TryParse(raw, out var parsed) && parsed >= 0 ? parsed : DefaultMemoryLimitMb;
+        return (long)megabytes * 1024 * 1024;
+    }
+
+    /// <summary>宿主没有命令/事件在执行且持续空闲超过该时长后回收进程，下次使用按需重启。</summary>
+    private static readonly TimeSpan HostIdleTimeout = TimeSpan.FromMinutes(10);
+
+    private Timer? _idleReaper;
+
+    /// <summary>启动空闲回收计时器；每个管理器实例只建一次。</summary>
+    private void EnsureIdleReaper()
+    {
+        if (Volatile.Read(ref _idleReaper) is not null) return;
+        var created = new Timer(ReapIdleHosts, null, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(60));
+        if (Interlocked.CompareExchange(ref _idleReaper, created, null) is not null)
+        {
+            created.Dispose();
+        }
+    }
+
+    /// <summary>定时扫描：回收空闲超时的宿主。计时器回调里的异常必须吞掉，否则会终止进程。</summary>
+    private void ReapIdleHosts(object? state)
+    {
+        try
+        {
+            foreach (var hostProcess in _runningHosts.Values)
+            {
+                if (hostProcess.IsIdleFor(HostIdleTimeout))
+                {
+                    _ = ReapIdleHostAsync(hostProcess);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "扫描空闲插件宿主失败");
+        }
+    }
+
+    private async Task ReapIdleHostAsync(PluginHostProcess hostProcess)
+    {
+        try
+        {
+            await StopPluginAsync(hostProcess.PluginId, CancellationToken.None).ConfigureAwait(false);
+            _logger?.LogInformation("插件 {PluginId} 宿主空闲超过 {Minutes} 分钟，已回收", hostProcess.PluginId, HostIdleTimeout.TotalMinutes);
+        }
+        catch (Exception ex)
+        {
+            _logger?.LogDebug(ex, "回收空闲插件 {PluginId} 宿主失败", hostProcess.PluginId);
         }
     }
 
@@ -335,8 +792,29 @@ public class PluginHostManager : IPluginHostManager
 
                     case PluginAiRequest aiRequest:
                     {
+                        var auditStartedAt = DateTime.UtcNow;
+                        PluginAiOutcome outcome;
+                        if (!hostProcess.IsOperationInFlight)
+                        {
+                            // AI 只在命令/事件执行期间可用：宿主空闲时后台线程发起的调用一律拒绝，
+                            // 防止插件在用户无感知的情况下持续消耗额度
+                            outcome = PluginAiOutcome.Fail("已拒绝：AI 调用只能在插件命令或事件处理期间发起");
+                            await RecordAiAuditAsync(hostProcess, aiRequest, outcome, auditStartedAt);
+                            await hostProcess.PipeServer.SendMessageAsync(new PluginAiResponse
+                            {
+                                Type = nameof(PluginAiResponse),
+                                PluginId = hostProcess.PluginId,
+                                RequestId = aiRequest.RequestId,
+                                Success = false,
+                                Error = outcome.Error
+                            }, cancellationToken);
+                            break;
+                        }
+
                         if (_aiBroker is null)
                         {
+                            outcome = PluginAiOutcome.Fail("AI 能力未启用");
+                            await RecordAiAuditAsync(hostProcess, aiRequest, outcome, auditStartedAt);
                             await hostProcess.PipeServer.SendMessageAsync(new PluginAiResponse
                             {
                                 Type = nameof(PluginAiResponse),
@@ -348,7 +826,9 @@ public class PluginHostManager : IPluginHostManager
                             break;
                         }
 
-                        var outcome = await _aiBroker.HandleAsync(aiRequest, hostProcess.PluginId, cancellationToken);
+                        outcome = await _aiBroker.HandleAsync(aiRequest, hostProcess.PluginId, cancellationToken);
+                        // 无论成功、被拒绝还是触发安全策略，AI 调用都先落审计再决定后续处理
+                        await RecordAiAuditAsync(hostProcess, aiRequest, outcome, auditStartedAt);
                         if (outcome.Fatal)
                         {
                             await HandleViolationAsync(
@@ -370,6 +850,61 @@ public class PluginHostManager : IPluginHostManager
                         }, cancellationToken);
                         break;
                     }
+
+                    case PluginDataRequest dataRequest:
+                    {
+                        // 负载由插件构造，属于插件出口文本：命中真实密钥按安全违规终止，疑似格式脱敏后继续
+                        var (payload, payloadViolation) = Sanitize(dataRequest.PayloadJson);
+                        if (payloadViolation is not null)
+                        {
+                            await HandleViolationAsync(hostProcess, $"数据请求包含真实密钥：{payloadViolation}", cancellationToken);
+                            return;
+                        }
+
+                        var auditStartedAt = DateTime.UtcNow;
+                        PluginDataOutcome outcome;
+                        if (_dataBroker is null)
+                        {
+                            outcome = PluginDataOutcome.Fail("插件数据能力未启用");
+                        }
+                        else
+                        {
+                            try
+                            {
+                                outcome = await _dataBroker.HandleAsync(
+                                    dataRequest.Capability, dataRequest.Operation, payload,
+                                    hostProcess.PluginId, cancellationToken)
+                                    ?? PluginDataOutcome.Fail("数据代理未返回结果");
+                            }
+                            catch (Exception ex) when (ex is not OperationCanceledException)
+                            {
+                                // 代理异常只拒绝本次请求，不能让监听循环退出（否则宿主会被误判为崩溃）
+                                _logger?.LogWarning(ex, "插件 {PluginId} 数据请求处理异常：{Capability}/{Operation}",
+                                    hostProcess.PluginId, dataRequest.Capability, dataRequest.Operation);
+                                outcome = PluginDataOutcome.Fail(ex.Message);
+                            }
+                        }
+
+                        await RecordDataAuditAsync(hostProcess, dataRequest, payload, outcome, auditStartedAt);
+
+                        // 回传给插件的结果同样脱敏疑似凭据（模组描述等用户数据可能包含敏感格式串）
+                        await hostProcess.PipeServer.SendMessageAsync(new PluginDataResponse
+                        {
+                            Type = nameof(PluginDataResponse),
+                            PluginId = hostProcess.PluginId,
+                            RequestId = dataRequest.RequestId,
+                            Success = outcome.Success,
+                            ResultJson = outcome.ResultJson is null ? null : _secretGuard.Redact(outcome.ResultJson),
+                            Error = outcome.Error is null ? null : _secretGuard.Redact(outcome.Error)
+                        }, cancellationToken);
+                        break;
+                    }
+
+                    case PluginAuditMessage auditMessage:
+                    {
+                        await RecordHostReportedAuditAsync(hostProcess, auditMessage);
+                        break;
+                    }
                 }
             }
         }
@@ -388,9 +923,323 @@ public class PluginHostManager : IPluginHostManager
             hostProcess.SetCrashed();
             try { hostProcess.PipeServer.Dispose(); } catch { }
             try { if (!hostProcess.Process.HasExited) hostProcess.Process.Kill(); } catch { }
+            hostProcess.SandboxLaunch?.Dispose();
             hostProcess.ListenerCts.Cancel();
         }
     }
+
+    private string ResolveAuditTraceId(PluginHostProcess hostProcess)
+        => _auditContext?.CurrentTraceId(hostProcess.PluginId) ?? hostProcess.InitializationTraceId;
+
+    private static string SerializeAuditDetail(object detail)
+        => JsonSerializer.Serialize(detail, PluginDataJson.Options);
+
+    private static object? ParseJsonOrRaw(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonNode.Parse(json);
+        }
+        catch (JsonException)
+        {
+            return json;
+        }
+    }
+
+    private static string TruncateForAudit(string? text, int maxLength)
+    {
+        if (string.IsNullOrEmpty(text)) return string.Empty;
+        return text.Length <= maxLength ? text : text[..maxLength] + "…";
+    }
+
+    private static string DescribeResult(string? resultJson)
+    {
+        if (string.IsNullOrWhiteSpace(resultJson)) return "无返回数据";
+        try
+        {
+            using var document = JsonDocument.Parse(resultJson);
+            return document.RootElement.ValueKind switch
+            {
+                JsonValueKind.Array => $"返回 {document.RootElement.GetArrayLength()} 项",
+                JsonValueKind.Object => "返回对象",
+                JsonValueKind.String => "返回文本",
+                _ => "返回数据"
+            };
+        }
+        catch (JsonException)
+        {
+            return "返回非 JSON 文本";
+        }
+    }
+
+    private async Task RecordHostStartAuditAsync(string pluginId, PluginHostProcess hostProcess, bool success, string? error)
+    {
+        if (_auditService is null) return;
+
+        var traceId = hostProcess.InitializationTraceId;
+        var now = DateTime.UtcNow;
+        var sandbox = hostProcess.SandboxLaunch?.Status ?? PluginSandboxStatus.None("未记录");
+        await _auditService.RecordAsync(new PluginAuditEntry
+        {
+            Id = traceId,
+            TraceId = traceId,
+            PluginId = pluginId,
+            Kind = PluginAuditKinds.Host,
+            Action = "host.start",
+            Summary = success
+                ? $"插件宿主进程已启动（沙箱：{sandbox.DisplayName}）"
+                : $"插件宿主进程启动失败：{error}",
+            DetailJson = SerializeAuditDetail(new Dictionary<string, object?>
+            {
+                ["hostId"] = hostProcess.HostId.ToString(),
+                ["success"] = success,
+                ["error"] = error,
+                ["sandbox"] = sandbox.Kind.ToString(),
+                ["sandboxIsolated"] = sandbox.IsIsolated,
+                ["sandboxReason"] = sandbox.Reason
+            }),
+            Status = success ? PluginAuditStatuses.Success : PluginAuditStatuses.Failed,
+            StartedAt = hostProcess.StartedAt,
+            DurationMs = Math.Max(0, (long)(now - hostProcess.StartedAt).TotalMilliseconds)
+        });
+
+        // Sandbox 模式下没能隔离就运行：单独落一条安全记录，不让降级原因淹没在 host.start 的详情里
+        if (success
+            && hostProcess.SandboxLaunch?.Policy.SandboxEnabled == true
+            && !sandbox.IsIsolated)
+        {
+            await _auditService.RecordAsync(new PluginAuditEntry
+            {
+                PluginId = pluginId,
+                TraceId = traceId,
+                ParentId = traceId,
+                Kind = PluginAuditKinds.Security,
+                Action = "sandbox.degraded",
+                Summary = $"OS 沙箱未生效，插件以普通进程运行：{sandbox.Reason}",
+                DetailJson = SerializeAuditDetail(new Dictionary<string, object?>
+                {
+                    ["sandbox"] = sandbox.Kind.ToString(),
+                    ["isolated"] = false,
+                    ["reason"] = sandbox.Reason
+                }),
+                Status = PluginAuditStatuses.Failed,
+                IsSensitive = true,
+                StartedAt = now,
+                DurationMs = 0
+            });
+        }
+    }
+
+    private async Task RecordChildAuditAsync(
+        PluginHostProcess hostProcess,
+        string kind,
+        string action,
+        string summary,
+        object? detail,
+        string status,
+        DateTime startedAt,
+        long durationMs,
+        bool sensitive = false)
+    {
+        if (_auditService is null) return;
+
+        var traceId = ResolveAuditTraceId(hostProcess);
+        await _auditService.RecordAsync(new PluginAuditEntry
+        {
+            PluginId = hostProcess.PluginId,
+            TraceId = traceId,
+            ParentId = traceId,
+            Kind = kind,
+            Action = action,
+            Summary = summary,
+            DetailJson = detail is null ? null : SerializeAuditDetail(detail),
+            Status = status,
+            IsSensitive = sensitive,
+            StartedAt = startedAt,
+            DurationMs = Math.Max(0, durationMs)
+        });
+    }
+
+    private async Task RecordAiAuditAsync(PluginHostProcess hostProcess, PluginAiRequest request, PluginAiOutcome outcome, DateTime startedAt)
+    {
+        if (_auditService is null) return;
+
+        var status = outcome.Fatal
+            ? PluginAuditStatuses.Blocked
+            : outcome.Success
+                ? PluginAuditStatuses.Success
+                : IsDeniedError(outcome.Error) ? PluginAuditStatuses.Denied : PluginAuditStatuses.Failed;
+
+        var summary = outcome.Success
+            ? $"调用 AI（消耗 {outcome.TokensUsed} tokens）"
+            : outcome.Fatal
+                ? $"AI 调用被安全策略拦截：{outcome.FatalReason ?? outcome.Error}"
+                : $"AI 调用失败：{outcome.Error}";
+
+        var detail = new Dictionary<string, object?>
+        {
+            ["promptPreview"] = TruncateForAudit(request.Prompt, 300),
+            ["systemPromptPreview"] = TruncateForAudit(request.SystemPrompt, 160),
+            ["success"] = outcome.Success,
+            ["tokensUsed"] = outcome.TokensUsed,
+            ["responsePreview"] = TruncateForAudit(outcome.Content, 400),
+            ["error"] = outcome.Error,
+            ["blocked"] = outcome.Fatal
+        };
+
+        await RecordChildAuditAsync(
+            hostProcess,
+            PluginAuditKinds.Ai,
+            "ai.complete",
+            summary,
+            detail,
+            status,
+            startedAt,
+            (long)(DateTime.UtcNow - startedAt).TotalMilliseconds,
+            sensitive: true);
+    }
+
+    private async Task RecordDataAuditAsync(
+        PluginHostProcess hostProcess,
+        PluginDataRequest request,
+        string? sanitizedPayload,
+        PluginDataOutcome outcome,
+        DateTime startedAt)
+    {
+        if (_auditService is null) return;
+
+        var action = $"{request.Capability}.{request.Operation}";
+        var status = outcome.Success
+            ? PluginAuditStatuses.Success
+            : IsDeniedError(outcome.Error) ? PluginAuditStatuses.Denied : PluginAuditStatuses.Failed;
+
+        var summary = outcome.Success
+            ? $"读取 {action}（{DescribeResult(outcome.ResultJson)}）"
+            : $"数据请求 {action} 失败：{outcome.Error}";
+
+        var detail = new Dictionary<string, object?>
+        {
+            ["capability"] = request.Capability,
+            ["operation"] = request.Operation,
+            ["request"] = ParseJsonOrRaw(sanitizedPayload),
+            ["success"] = outcome.Success,
+            ["resultBytes"] = outcome.ResultJson?.Length ?? 0,
+            ["resultSummary"] = outcome.Success ? DescribeResult(outcome.ResultJson) : null,
+            ["error"] = outcome.Error
+        };
+
+        // 文件内容读取不保留内容摘要，仅记录字节数，避免把模组内容写入审计日志
+        var isFileRead = string.Equals(request.Operation, PluginDataOperations.ReadFile, StringComparison.OrdinalIgnoreCase);
+        await RecordChildAuditAsync(
+            hostProcess,
+            PluginAuditKinds.Data,
+            action,
+            summary,
+            detail,
+            status,
+            startedAt,
+            (long)(DateTime.UtcNow - startedAt).TotalMilliseconds,
+            sensitive: isFileRead);
+    }
+
+    private async Task RecordHostReportedAuditAsync(PluginHostProcess hostProcess, PluginAuditMessage message)
+    {
+        if (_auditService is null) return;
+
+        // 宿主只能上报存储/配置两类本地操作；其它类别一律归为 host 并加前缀，
+        // 插件不能借此伪造 command、security、ai 等类别的审计记录
+        var reportedKind = message.Kind?.Trim().ToLowerInvariant();
+        var isKnownKind = reportedKind is PluginAuditKinds.Storage or PluginAuditKinds.Config;
+        var kind = isKnownKind ? reportedKind! : PluginAuditKinds.Host;
+        var reportedAction = string.IsNullOrWhiteSpace(message.Action) ? "unknown" : message.Action;
+        var action = isKnownKind
+            ? reportedAction
+            : $"report.{(reportedAction.Length > 64 ? reportedAction[..64] : reportedAction)}";
+
+        // 配额：超出每分钟上限的上报直接丢弃，被丢弃的条数在下一个窗口合并成一条记录
+        if (!hostProcess.TryTakeAuditQuota(out var suppressed))
+        {
+            return;
+        }
+
+        if (suppressed > 0)
+        {
+            await RecordChildAuditAsync(
+                hostProcess,
+                PluginAuditKinds.Host,
+                "audit.suppressed",
+                $"宿主上报过于频繁，上一分钟已丢弃 {suppressed} 条审计上报",
+                new Dictionary<string, object?> { ["suppressed"] = suppressed },
+                PluginAuditStatuses.Failed,
+                DateTime.UtcNow,
+                0);
+        }
+
+        var summary = string.IsNullOrWhiteSpace(message.Target)
+            ? $"{kind} {action}"
+            : $"{kind} {action}：{message.Target}";
+
+        if (!message.Success && !string.IsNullOrWhiteSpace(message.Error))
+        {
+            summary += $" 失败：{message.Error}";
+        }
+
+        await RecordChildAuditAsync(
+            hostProcess,
+            kind,
+            action,
+            summary,
+            new Dictionary<string, object?>
+            {
+                ["target"] = message.Target,
+                ["detail"] = message.Detail,
+                ["success"] = message.Success,
+                ["error"] = message.Error
+            },
+            message.Success
+                ? PluginAuditStatuses.Success
+                : IsDeniedError(message.Error) ? PluginAuditStatuses.Denied : PluginAuditStatuses.Failed,
+            DateTime.UtcNow,
+            0,
+            sensitive: true);
+    }
+
+    private async Task RecordSecurityAuditAsync(PluginHostProcess hostProcess, string reason)
+    {
+        if (_auditService is null) return;
+
+        var traceId = ResolveAuditTraceId(hostProcess);
+        await _auditService.RecordAsync(new PluginAuditEntry
+        {
+            PluginId = hostProcess.PluginId,
+            TraceId = traceId,
+            ParentId = traceId,
+            Kind = PluginAuditKinds.Security,
+            Action = "security.violation",
+            Summary = $"安全策略拦截：{reason}",
+            DetailJson = SerializeAuditDetail(new Dictionary<string, object?>
+            {
+                ["reason"] = reason,
+                ["blocked"] = true
+            }),
+            Status = PluginAuditStatuses.Blocked,
+            IsSensitive = true,
+            StartedAt = DateTime.UtcNow
+        });
+    }
+
+    private static bool IsDeniedError(string? error)
+        => error is not null
+           && (error.Contains("权限", StringComparison.Ordinal)
+               || error.Contains("拒绝", StringComparison.Ordinal)
+               || error.Contains("未启用", StringComparison.Ordinal)
+               || error.Contains("disabled", StringComparison.OrdinalIgnoreCase)
+               || error.Contains("not found", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// 每个插件一个 ILogger 类别（Plugin.&lt;id&gt;）：日志里显示为 plugin:hello，
@@ -456,6 +1305,8 @@ public class PluginHostManager : IPluginHostManager
             reason);
 
         hostProcess.SetSecurityViolation(reason);
+
+        await RecordSecurityAuditAsync(hostProcess, reason);
 
         if (_securityReporter is not null)
         {

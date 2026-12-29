@@ -22,14 +22,18 @@ public class PluginExecutionRepository : IPluginExecutionRepository
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
 
         using var command = connection.CreateCommand();
-        command.CommandText = @"
+        // limit <= 0 表示不限制条数，返回该插件的全部执行记录（按开始时间倒序）。
+        var limitClause = limit > 0 ? " LIMIT @Limit" : string.Empty;
+        command.CommandText = $@"
             SELECT Id, PluginId, Command, StartTime, EndTime, Status, Result, Error
             FROM PluginExecutionHistory
             WHERE PluginId = @PluginId
-            ORDER BY StartTime DESC
-            LIMIT @Limit";
+            ORDER BY StartTime DESC{limitClause}";
         command.Parameters.AddWithValue("@PluginId", pluginId);
-        command.Parameters.AddWithValue("@Limit", limit);
+        if (limit > 0)
+        {
+            command.Parameters.AddWithValue("@Limit", limit);
+        }
 
         var executions = new List<PluginExecutionHistory>();
         using var reader = await command.ExecuteReaderAsync(cancellationToken);

@@ -70,6 +70,13 @@ public sealed class SettingsServiceTests : IDisposable
         Assert.Equal(failWrite ? 0 : 1, notifications);
     }
 
+    [Fact]
+    public void IsLoaderOrderLocked_ShouldDefaultOff()
+    {
+        var service = new SettingsService(_root);
+        Assert.False(service.IsLoaderOrderLocked());
+    }
+
     [Theory]
     [InlineData(true, false, true)]
     [InlineData(true, true, false)]

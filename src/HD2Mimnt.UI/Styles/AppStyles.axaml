@@ -35,16 +35,7 @@
     <Setter Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
     <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}"/>
   </Style>
-  <!-- 通知从右侧滑入并淡入；五次缓出收尾，滑到即停。 -->
-  <Style Selector="Grid.motion Border.notification-toast">
-    <Setter Property="RenderTransform"><TranslateTransform X="0"/></Setter>
-    <Style.Animations>
-      <Animation Duration="{x:Static motion:UiMotion.DecelerateDuration}" Easing="QuinticEaseOut" FillMode="Forward">
-        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="0"/><Setter Property="TranslateTransform.X" Value="28"/></KeyFrame>
-        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/><Setter Property="TranslateTransform.X" Value="0"/></KeyFrame>
-      </Animation>
-    </Style.Animations>
-  </Style>
+  <!-- 通知横幅从右侧滑入并淡入由 MotionEffects.Surface="Toast" 以组合器动画播放（见 NotificationToastHost）。 -->
   <Style Selector="Button.danger">
     <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
   </Style>
@@ -162,14 +153,9 @@
   <Style Selector="TextBlock.notice-chip-text">
     <Setter Property="Foreground" Value="White"/><Setter Property="FontSize" Value="11"/><Setter Property="FontWeight" Value="SemiBold"/>
   </Style>
+  <!-- 新消息徽标闪烁、新消息描边呼吸：用组合器循环透明度动画，不占 UI 线程逐帧写属性。 -->
   <Style Selector="Grid.motion Border.notice-chip.blinking">
-    <Style.Animations>
-      <Animation Duration="0:0:1" IterationCount="INFINITE">
-        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1"/></KeyFrame>
-        <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.3"/></KeyFrame>
-        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
-      </Animation>
-    </Style.Animations>
+    <Setter Property="motion:MotionEffects.Loop" Value="Blink"/>
   </Style>
   <Style Selector="Border.notice-outline">
     <Setter Property="IsHitTestVisible" Value="False"/>
@@ -179,13 +165,7 @@
     <Setter Property="CornerRadius" Value="{DynamicResource CardCornerRadius}"/>
   </Style>
   <Style Selector="Grid.motion Border.notice-outline">
-    <Style.Animations>
-      <Animation Duration="0:0:1.2" IterationCount="INFINITE" Easing="SineEaseInOut">
-        <KeyFrame Cue="0%"><Setter Property="Opacity" Value="1"/></KeyFrame>
-        <KeyFrame Cue="50%"><Setter Property="Opacity" Value="0.15"/></KeyFrame>
-        <KeyFrame Cue="100%"><Setter Property="Opacity" Value="1"/></KeyFrame>
-      </Animation>
-    </Style.Animations>
+    <Setter Property="motion:MotionEffects.Loop" Value="Breathe"/>
   </Style>
   <Style Selector="Button.chip">
     <Setter Property="Background" Value="{DynamicResource Surface3Brush}"/>
