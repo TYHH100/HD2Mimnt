@@ -1,3 +1,4 @@
+#if HD2_WEBVIEW2
 using Microsoft.Web.WebView2.Core;
 
 namespace HD2Mimnt.UI.Services;
@@ -29,3 +30,18 @@ public sealed class PluginWebView2Environment
         }
     }
 }
+
+#else
+namespace HD2Mimnt.UI.Services;
+
+/// <summary>非 Windows 目标不引入 WebView2 托管包；保留占位类型以维持组合根注册与页面模型引用。</summary>
+public sealed class PluginWebView2Environment
+{
+    public PluginWebView2Environment(string userDataFolder)
+    {
+        UserDataFolder = userDataFolder;
+    }
+
+    public string UserDataFolder { get; }
+}
+#endif

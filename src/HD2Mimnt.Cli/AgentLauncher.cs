@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Text;
+using HD2Mimnt.Core.Platforms;
 
 namespace HD2Mimnt.Cli;
 
@@ -10,26 +12,27 @@ namespace HD2Mimnt.Cli;
 /// </summary>
 internal static class AgentLauncher
 {
-    /// <summary>定位 HD2Mimnt.Agent.exe；找不到返回 null。</summary>
+    /// <summary>定位 HD2Mimnt.Agent 入口（Windows 带 .exe）；找不到返回 null。</summary>
     public static string? Find()
     {
         var fromEnvironment = Environment.GetEnvironmentVariable("HD2MIMNT_AGENT_EXE");
         if (IsExecutable(fromEnvironment)) return fromEnvironment;
 
         var baseDirectory = AppContext.BaseDirectory;
-        var sameDirectory = Path.Combine(baseDirectory, "HD2Mimnt.Agent.exe");
+        var agentName = ExecutablePathResolver.ExecutableName("HD2Mimnt.Agent");
+        var sameDirectory = Path.Combine(baseDirectory, agentName);
         if (IsExecutable(sameDirectory)) return sameDirectory;
 
-        // 开发布局：<repo>/src/HD2Mimnt.Cli/bin/Debug/net10.0 → <repo>/src/HD2Mimnt.Agent/bin/{Debug,Release}/net10.0[/win-x64]
+        // 开发布局：<repo>/src/HD2Mimnt.Cli/bin/Debug/net10.0 → <repo>/src/HD2Mimnt.Agent/bin/{Debug,Release}/net10.0[/<rid>]
         if (baseDirectory.Contains(Path.Combine("HD2Mimnt.Cli", "bin"), StringComparison.OrdinalIgnoreCase))
         {
             var repoRoot = Path.GetFullPath(Path.Combine(baseDirectory, "..", "..", "..", "..", ".."));
             foreach (var configuration in new[] { "Debug", "Release" })
             {
-                // RID 项目（Agent 与 UI）输出在 net10.0/win-x64 子目录；无 RID 布局留 net10.0 兜底。
-                var withRid = Path.Combine(repoRoot, "src", "HD2Mimnt.Agent", "bin", configuration, "net10.0", "win-x64", "HD2Mimnt.Agent.exe");
+                // RID 项目（Agent 与 UI）输出在 net10.0/<rid> 子目录；无 RID 布局留 net10.0 兜底。
+                var withRid = Path.Combine(repoRoot, "src", "HD2Mimnt.Agent", "bin", configuration, "net10.0", RuntimeInformation.RuntimeIdentifier, agentName);
                 if (IsExecutable(withRid)) return withRid;
-                var candidate = Path.Combine(repoRoot, "src", "HD2Mimnt.Agent", "bin", configuration, "net10.0", "HD2Mimnt.Agent.exe");
+                var candidate = Path.Combine(repoRoot, "src", "HD2Mimnt.Agent", "bin", configuration, "net10.0", agentName);
                 if (IsExecutable(candidate)) return candidate;
             }
         }
@@ -114,16 +117,17 @@ internal static class AgentLauncher
         => !string.IsNullOrWhiteSpace(path) && File.Exists(path);
 }
 
-/// <summary>launch 命令：定位并启动 HD2Mimnt.UI.exe，等待 CLI 管道就绪（上限 60 秒）。</summary>
+/// <summary>launch 命令：定位并启动 HD2Mimnt.UI 入口，等待 CLI 管道就绪（上限 60 秒）。</summary>
 internal static class UiLauncher
 {
-    /// <summary>定位 HD2Mimnt.UI.exe；找不到返回 null。</summary>
+    /// <summary>定位 HD2Mimnt.UI 入口（Windows 带 .exe）；找不到返回 null。</summary>
     public static string? Find()
     {
         var fromEnvironment = Environment.GetEnvironmentVariable("HD2MIMNT_UI_EXE");
         if (IsUiExecutable(fromEnvironment)) return fromEnvironment;
 
-        var sameDirectory = Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.UI.exe");
+        var uiName = ExecutablePathResolver.ExecutableName("HD2Mimnt.UI");
+        var sameDirectory = Path.Combine(AppContext.BaseDirectory, uiName);
         if (IsUiExecutable(sameDirectory)) return sameDirectory;
 
         var baseDirectory = AppContext.BaseDirectory;
@@ -132,9 +136,9 @@ internal static class UiLauncher
             var repoRoot = Path.GetFullPath(Path.Combine(baseDirectory, "..", "..", "..", "..", ".."));
             foreach (var configuration in new[] { "Debug", "Release" })
             {
-                var withRid = Path.Combine(repoRoot, "src", "HD2Mimnt.UI", "bin", configuration, "net10.0", "win-x64", "HD2Mimnt.UI.exe");
+                var withRid = Path.Combine(repoRoot, "src", "HD2Mimnt.UI", "bin", configuration, "net10.0", RuntimeInformation.RuntimeIdentifier, uiName);
                 if (IsUiExecutable(withRid)) return withRid;
-                var candidate = Path.Combine(repoRoot, "src", "HD2Mimnt.UI", "bin", configuration, "net10.0", "HD2Mimnt.UI.exe");
+                var candidate = Path.Combine(repoRoot, "src", "HD2Mimnt.UI", "bin", configuration, "net10.0", uiName);
                 if (IsUiExecutable(candidate)) return candidate;
             }
         }
@@ -148,5 +152,5 @@ internal static class UiLauncher
     }
 
     private static bool IsUiExecutable(string? path)
-        => !string.IsNullOrWhiteSpace(path) && File.Exists(path) && Path.GetFileName(path).Equals("HD2Mimnt.UI.exe", StringComparison.OrdinalIgnoreCase);
+        => !string.IsNullOrWhiteSpace(path) && File.Exists(path) && Path.GetFileName(path).Equals(ExecutablePathResolver.ExecutableName("HD2Mimnt.UI"), StringComparison.OrdinalIgnoreCase);
 }

@@ -15,10 +15,20 @@ public static class FileIdentity
     /// <summary>
     /// 判断两个路径是否指向同一物理文件（同一卷上的同一文件索引）。
     /// 仅硬链接（或同一文件本身）会判定为真；要求目标链接数至少为 2，
-    /// 防止库源被移动成目标后误判为可保留。非 Windows 平台不支持，返回 false。
+    /// 防止库源被移动成目标后误判为可保留。Windows 用 GetFileInformationByHandle，
+    /// Linux 用 statx 的设备号/索引/链接数；其他平台返回 false。
     /// </summary>
     public static bool IsSameFile(string sourcePath, string targetPath)
     {
+        if (OperatingSystem.IsLinux())
+        {
+            return TryGetLinuxIdentity(sourcePath, out var sourceIdentity)
+                && TryGetLinuxIdentity(targetPath, out var targetIdentity)
+                && sourceIdentity.Device == targetIdentity.Device
+                && sourceIdentity.Inode == targetIdentity.Inode
+                && targetIdentity.LinkCount >= 2;
+        }
+
         if (!OperatingSystem.IsWindows())
             return false;
         try
@@ -87,6 +97,65 @@ public static class FileIdentity
         }
     }
 
+    /// <summary>
+    /// 判断两个路径是否位于同一卷/文件系统。Windows 按盘符根比较（既有行为）；
+    /// Linux 按 <c>statx</c> 设备号比较（目标尚不存在时取其最近的已存在父目录）。
+    /// </summary>
+    public static bool IsSameVolume(string firstPath, string secondPath)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var firstRoot = Path.GetPathRoot(Path.GetFullPath(firstPath));
+            var secondRoot = Path.GetPathRoot(Path.GetFullPath(secondPath));
+            return string.Equals(firstRoot, secondRoot, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (OperatingSystem.IsLinux())
+        {
+            return TryGetLinuxDevice(Path.GetFullPath(firstPath), out var firstDevice)
+                && TryGetLinuxDevice(Path.GetFullPath(secondPath), out var secondDevice)
+                && firstDevice == secondDevice;
+        }
+
+        return false;
+    }
+
+    private static bool TryGetLinuxDevice(string path, out ulong device)
+    {
+        // 兼容性检查阶段目标目录可能尚未创建，沿祖先找到第一个存在的节点。
+        var current = path;
+        while (!string.IsNullOrEmpty(current))
+        {
+            if (File.Exists(current) || Directory.Exists(current))
+            {
+                if (TryGetLinuxIdentity(current, out var identity))
+                {
+                    device = identity.Device;
+                    return true;
+                }
+                device = 0;
+                return false;
+            }
+
+            var parent = Path.GetDirectoryName(current);
+            if (string.IsNullOrEmpty(parent) || string.Equals(parent, current, StringComparison.Ordinal))
+                break;
+            current = parent;
+        }
+
+        device = 0;
+        return false;
+    }
+
+    private static bool TryGetLinuxIdentity(string path, out LinuxFileIdentity identity)
+    {
+        identity = default;
+        if (statx(AtFdcwd, path, 0, StatxBasicStats, out var info) != 0)
+            return false;
+        identity = new LinuxFileIdentity(((ulong)info.DeviceMajor << 32) | info.DeviceMinor, info.Inode, info.LinkCount);
+        return true;
+    }
+
     private static ulong ToFileIndex(in BY_HANDLE_FILE_INFORMATION info)
         => ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow;
 
@@ -114,4 +183,24 @@ public static class FileIdentity
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetFileInformationByHandle(
         Microsoft.Win32.SafeHandles.SafeFileHandle hFile, out BY_HANDLE_FILE_INFORMATION lpFileInformation);
+
+    private const int AtFdcwd = -100;
+    private const uint StatxBasicStats = 0x000007ff;
+    private const int StatxStructSize = 256;
+
+    /// <summary>Linux statx 结果（UAPI 固定布局，x86_64 与 arm64 相同）；只声明必要字段。</summary>
+    [StructLayout(LayoutKind.Explicit, Size = StatxStructSize)]
+    private struct StatxResult
+    {
+        [FieldOffset(16)] public uint LinkCount;
+        [FieldOffset(32)] public ulong Inode;
+        [FieldOffset(136)] public uint DeviceMajor;
+        [FieldOffset(140)] public uint DeviceMinor;
+    }
+
+    private readonly record struct LinuxFileIdentity(ulong Device, ulong Inode, uint LinkCount);
+
+    [DllImport("libc", EntryPoint = "statx", SetLastError = true)]
+    private static extern int statx(int dirfd, [MarshalAs(UnmanagedType.LPUTF8Str)] string pathname, int flags,
+        uint mask, out StatxResult statxbuf);
 }

@@ -418,11 +418,16 @@ internal static class AgentHost
             sp.GetService<ILogger<HellForgeSessionService>>()));
 
         // CPU 调度：CLI 与 GUI 共用同一套服务图，命令与界面读取同一份状态。
-        services.AddSingleton<ICpuTopologyProvider, Win32CpuTopologyProvider>();
+        // 非 Windows 平台使用“不支持”拓扑提供器，避免调用 Win32 原生接口。
+        services.AddSingleton<ICpuTopologyProvider>(_ => OperatingSystem.IsWindows()
+            ? new Win32CpuTopologyProvider()
+            : new UnsupportedCpuTopologyProvider());
         services.AddSingleton<IProcessSchedulingNativeApi, Win32ProcessSchedulingNativeApi>();
         services.AddSingleton<IProcessSchedulingController>(sp => new Win32ProcessSchedulingController(
             sp.GetRequiredService<IProcessSchedulingNativeApi>()));
-        services.AddSingleton<IGameProcessLocator, GameProcessLocator>();
+        services.AddSingleton<IGameProcessLocator>(_ => OperatingSystem.IsWindows()
+            ? new GameProcessLocator()
+            : new HD2Mimnt.Infrastructure.Scheduling.ProtonGameProcessLocator());
         services.AddSingleton<IGameCpuSchedulingService>(sp => new GameCpuSchedulingService(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<ICpuTopologyProvider>(),

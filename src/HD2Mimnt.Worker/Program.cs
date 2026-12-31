@@ -1,5 +1,6 @@
 ﻿using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Analysis;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.Core.Hd2IAS;
 using HD2Mimnt.Core.AudioPreview;
 using HD2Mimnt.Core.Interfaces;
@@ -42,7 +43,7 @@ internal static class Program
 
         if (taskId == Guid.Empty || string.IsNullOrEmpty(pipeName))
         {
-            Console.Error.WriteLine("Usage: HD2Mimnt.Worker.exe --task-id <guid> --pipe-name <name>");
+            Console.Error.WriteLine($"Usage: {ExecutablePathResolver.ExecutableName("HD2Mimnt.Worker")} --task-id <guid> --pipe-name <name>");
             return 1;
         }
 

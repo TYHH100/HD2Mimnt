@@ -44,7 +44,7 @@ public partial class ModService
         {
             var referenced = await CollectReferencedModPathsAsync(cancellationToken);
             var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(_storageDirectory));
-            foreach (var path in directories.Distinct(StringComparer.OrdinalIgnoreCase))
+            foreach (var path in directories.Distinct(PathComparer.Comparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 string fullPath;
@@ -57,7 +57,7 @@ public partial class ModService
 
                 var name = Path.GetFileName(fullPath);
                 if (!Guid.TryParse(name, out _) || !PathGuard.IsInsideRoot(_storageDirectory, fullPath)
-                    || !string.Equals(Path.GetDirectoryName(fullPath), root, StringComparison.OrdinalIgnoreCase))
+                    || !PathComparer.Equals(Path.GetDirectoryName(fullPath), root))
                 {
                     skipped++;
                     continue;
@@ -92,7 +92,7 @@ public partial class ModService
 
     private async Task<HashSet<string>> CollectReferencedModPathsAsync(CancellationToken cancellationToken)
     {
-        var referenced = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var referenced = new HashSet<string>(PathComparer.Comparer);
         var store = new ModVersionStore(_storageDirectory);
         foreach (var mod in await _modRepository.GetAllAsync(cancellationToken))
         {

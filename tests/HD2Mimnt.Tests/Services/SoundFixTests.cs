@@ -1,3 +1,4 @@
+﻿using HD2Mimnt.TestSupport;
 using System.Security.Cryptography;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
@@ -88,10 +89,10 @@ public sealed class SoundFixTests : IDisposable
         Assert.False(report.CanRepair);
     }
 
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public async Task Repair_HardLinkedDeploymentStaysUnchangedAndBackupRestoresAfterLibraryMove()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var mod = CreateMod(); var path = WritePatch(mod.Path, resources: [Sound(1, Custom)]);
         var original = File.ReadAllBytes(path);
         var deployed = Path.Combine(_root, "deployed.patch_0");

@@ -5,8 +5,8 @@
              x:Class="HD2Mimnt.UI.Controls.AudioPreviewOverlay" x:DataType="vm:AudioPreviewViewModel"
              IsVisible="{Binding IsOpen, FallbackValue=False}" Focusable="True" KeyboardNavigation.TabNavigation="Cycle"
              motion:MotionEffects.Entrance="True">
-  <!-- 播放/暂停字形用 Segoe MDL2 Assets（\uE768 播放 / \uE769 暂停 / \uE71A 停止）；
-       FASymbol 没有 Pause 成员，勿改回 UtilityIcon。 -->
+  <!-- 播放/暂停/停止/音量统一用 UtilityIcon（FluentAvalonia 内置 Fluent 图标字体，随应用打包）。
+       Windows 专有的 Segoe MDL2 Assets 在 Linux 会回退到中文字体，把私用区码点显示成乱码汉字。 -->
   <UserControl.Styles>
     <Style Selector="ListBox Border.entryRow">
       <Style Selector="^:pointerover">
@@ -38,16 +38,16 @@
         <!-- 工具条：播放/暂停、停止、进度、音量、过滤 -->
         <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="8" IsEnabled="{Binding HasEntries}">
           <Button x:Name="ToggleAudioPlaybackButton" Command="{Binding TogglePlaybackCommand}" ToolTip.Tip="{Binding PlaybackText}" VerticalAlignment="Center">
-            <TextBlock FontFamily="Segoe MDL2 Assets" Text="{Binding PlaybackGlyph}"/>
+            <controls:UtilityIcon Kind="{Binding PlaybackIconKind}"/>
           </Button>
           <Button x:Name="StopAudioButton" Grid.Column="1" Command="{Binding StopAudioCommand}" ToolTip.Tip="{Binding StopText}" VerticalAlignment="Center">
-            <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE71A;"/>
+            <controls:UtilityIcon Kind="Stop"/>
           </Button>
           <Slider x:Name="AudioPositionSlider" Grid.Column="2" Minimum="0" Maximum="{Binding AudioDurationSeconds}"
                   Value="{Binding AudioPositionSeconds}"
                   VerticalAlignment="Center" MinWidth="200"/>
           <TextBlock Grid.Column="3" Text="{Binding AudioTimeText}" VerticalAlignment="Center" FontSize="12" FontFamily="Consolas"/>
-          <TextBlock Grid.Column="4" Text="&#xE767;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" FontSize="12"/>
+          <controls:UtilityIcon Grid.Column="4" Kind="Volume" Width="14" Height="14" VerticalAlignment="Center"/>
           <Slider x:Name="AudioVolumeSlider" Grid.Column="5" Minimum="0" Maximum="100" Value="{Binding AudioVolumePercent}" Width="100" VerticalAlignment="Center"/>
           <TextBox x:Name="AudioFilterBox" Grid.Column="6" Text="{Binding AudioFilterText}" PlaceholderText="{loc:Loc AudioPreview.Title}" MinWidth="140" VerticalAlignment="Center"/>
           <CheckBox x:Name="OnlyShowModifiedCheck" Grid.Column="8" Content="{loc:Loc AudioPreview.OnlyShowModified}" IsChecked="{Binding OnlyShowModified}"
@@ -72,7 +72,7 @@
                   <Button Command="{Binding $parent[ListBox].((vm:AudioPreviewViewModel)DataContext).ToggleEntryPlaybackCommand}"
                           CommandParameter="{Binding}" IsEnabled="{Binding IsPlayable}"
                           ToolTip.Tip="{Binding DisplayTitle}" VerticalAlignment="Center" Padding="4,2">
-                    <TextBlock FontFamily="Segoe MDL2 Assets" Text="{Binding PlayGlyph}" FontSize="12"/>
+                    <controls:UtilityIcon Kind="{Binding PlayIconKind}" Width="12" Height="12"/>
                   </Button>
                   <TextBlock Grid.Column="1" Text="{Binding DisplayTitle}" FontFamily="Consolas" VerticalAlignment="Center"/>
                   <TextBlock Grid.Column="2" Text="{Binding OriginText}" Classes="caption-text" VerticalAlignment="Center"/>

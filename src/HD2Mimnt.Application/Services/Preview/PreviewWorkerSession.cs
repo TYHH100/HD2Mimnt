@@ -4,12 +4,13 @@ using System.Text;
 using System.Text.Json;
 using HD2Mimnt.Application.IPC;
 using HD2Mimnt.Core.IPC;
+using HD2Mimnt.Core.Platforms;
 using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
 
 /// <summary>
-/// 预览会话进程：预览打开时按需启动 HD2Mimnt.Worker.exe 的 Preview 会话，关闭预览时终止进程。
+/// 预览会话进程：预览打开时按需启动 HD2Mimnt.Worker 入口的 Preview 会话，关闭预览时终止进程。
 /// 与一次性任务 Worker 不同，这里保持长连接按请求/响应交互；进程退出即归还解析缓冲、
 /// 解码像素与音频缓存。同时只服务一个预览会话（模型/音频预览通过引用计数共享进程）。
 /// </summary>
@@ -50,7 +51,7 @@ public sealed class PreviewWorkerSession : IPreviewWorkerSession, IDisposable
     {
         _logger = logger;
         _workerExecutablePath = workerExecutablePath
-            ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.Worker.exe");
+            ?? ExecutablePathResolver.Resolve(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.Worker");
         _connectTimeout = connectTimeout ?? TimeSpan.FromSeconds(15);
         _shutdownGracePeriod = shutdownGracePeriod ?? TimeSpan.FromSeconds(1);
     }

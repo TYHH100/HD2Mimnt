@@ -13,6 +13,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.UI;
 using HD2Mimnt.UI.Controls;
+using HD2Mimnt.UI.Localization;
 using HD2Mimnt.UI.ViewModels;
 using HD2Mimnt.UI.Views;
 using Microsoft.Extensions.DependencyInjection;
@@ -168,6 +169,51 @@ public sealed partial class FluentAvaloniaUiTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task AudioPreview_UnsupportedPlatformShowsReasonAndSkipsPlayback()
+    {
+        var reader = new StubAudioPreviewReader();
+        var playback = new FakeAudioPlayback { IsSupported = false };
+        await using var scope = await UiScope.CreateAsync(audioPreviewReader: reader, audioPlayback: playback);
+        var id = await ImportAudioMod(scope, "HD2Mimnt Test audio unsupported platform");
+        var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+        var library = main.LibraryViewModel;
+        await library.InitializeAsync();
+        main.SelectedTabIndex = 1;
+        var mod = library.FilteredMods.Single(item => item.Id == id);
+        var preview = Assert.IsType<AudioPreviewViewModel>(main.AudioPreview);
+        var window = new MainWindow { DataContext = main, Width = 1100, Height = 780 };
+        try
+        {
+            window.Show();
+            RenderAudioWindow(window);
+            library.PreviewAudioCommand.Execute(mod);
+            await preview.Completion;
+            RenderAudioWindow(window);
+
+            Assert.True(preview.IsOpen);
+            Assert.False(preview.IsPlaybackSupported);
+            Assert.True(preview.HasEntries);
+            Assert.Equal(UiLocalization.Current["AudioPreview.PlatformUnsupported"], preview.AudioMessageText);
+
+            var list = window.FindControl<AudioPreviewOverlay>("AudioPreviewOverlay")!
+                .FindControl<ListBox>("AudioEntriesList")!;
+            var rowButton = list.GetVisualDescendants().OfType<Button>()
+                .First(button => ReferenceEquals(button.Command, preview.ToggleEntryPlaybackCommand));
+            ClickAudioControl(window, rowButton);
+
+            Assert.Empty(playback.PlayRequests);
+            Assert.False(preview.IsAudioPlaying);
+            Assert.Equal(UiLocalization.Current["AudioPreview.PlatformUnsupported"], preview.AudioMessageText);
+        }
+        finally
+        {
+            await preview.StopAsync();
+            window.DataContext = null;
+            window.Close();
+        }
+    }
+
     private static async Task<Guid> ImportAudioMod(UiScope scope, string name)
     {
         var source = Path.Combine(scope.Root, "audio-source-" + Guid.NewGuid().ToString("N"));
@@ -273,6 +319,8 @@ public sealed partial class FluentAvaloniaUiTests
 
         /// <summary>测试辅助：模拟音频线程的自然播完回调。</summary>
         public void RaiseEnded(AudioEntry entry, string? error) => PlaybackEnded?.Invoke(entry, error);
+
+        public bool IsSupported { get; set; } = true;
 
         public AudioEntry? CurrentEntry { get; private set; }
         public AudioPlaybackState State => CurrentEntry is null ? AudioPlaybackState.Idle : AudioPlaybackState.Playing;

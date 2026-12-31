@@ -175,11 +175,103 @@ jobs:
           path: dist/
           if-no-files-found: error
 
+  # Linux x64 双形态发布：与 Windows 同布局约定（托管程序集收进 lib/），
+  # 入口无 .exe 后缀，打包为 tar.gz。
+  build-linux:
+    name: build-linux-${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: framework-dependent
+            self-contained: 'false'
+            suffix: ''
+          - name: self-contained
+            self-contained: 'true'
+            suffix: '-self-contained'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Compute version
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          $version = $env:INPUT_VERSION
+          if ([string]::IsNullOrWhiteSpace($version)) {
+            [xml]$props = Get-Content -Path 'Directory.Build.props' -Raw
+            $version = ($props.Project.PropertyGroup | ForEach-Object { $_.Version } |
+              Where-Object { $_ } | Select-Object -First 1)
+          }
+          $version = $version -replace '^[vV]', ''
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
+
+      # 用 HD2RuntimeIdentifier 而不是 -r：避免全局 RID 流入库项目造成输出路径错位。
+      - name: Publish app
+        shell: bash
+        env:
+          SELF_CONTAINED: ${{ matrix.self-contained }}
+        run: |
+          rm -rf publish/linux
+          generate_deps=""
+          if [ "$SELF_CONTAINED" = "true" ]; then generate_deps="-p:GenerateDependencyFile=true"; fi
+          dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj \
+            -c Release -p:HD2RuntimeIdentifier=linux-x64 \
+            --self-contained "$SELF_CONTAINED" \
+            -p:Version="$VERSION" $generate_deps \
+            -o publish/linux
+
+      - name: Organize self-contained layout
+        if: matrix.name == 'self-contained'
+        shell: pwsh
+        run: pwsh -File scripts/organize-selfcontained-publish.ps1 -PublishDir publish/linux -RuntimeIdentifier linux-x64
+
+      # 把桌面入口模板、安装脚本与图标放进包根目录；chmod +x 避免检出/打包丢失执行位。
+      - name: Stage Linux packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp -R packaging/linux/. publish/linux/
+          chmod +x publish/linux/install.sh publish/linux/uninstall.sh
+          for entry in HD2Mimnt.UI HD2Mimnt.Agent HD2Mimnt.Cli HD2Mimnt.PluginHost HD2Mimnt.Worker; do
+            if [ -f "publish/linux/$entry" ]; then chmod +x "publish/linux/$entry"; fi
+          done
+
+      - name: Verify publish layout
+        shell: pwsh
+        env:
+          MODE: ${{ matrix.name }}
+        run: |
+          $extra = @{}
+          if ($env:MODE -eq 'self-contained') { $extra.SelfContained = $true }
+          & ./scripts/verify-publish-layout.ps1 -PublishDir publish/linux -RuntimeIdentifier linux-x64 @extra
+
+      - name: Package release
+        env:
+          SUFFIX: ${{ matrix.suffix }}
+        run: |
+          mkdir -p dist
+          tar -czf "dist/HD2Mimnt-$VERSION-linux-x64$SUFFIX.tar.gz" -C publish/linux .
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error
+
   # 汇合产物创建 dev 预发布。tag 形如 dev-0.4.1-alpha，明确标记 prerelease，
   # 避免被当成 latest 让正式版自更新误取开发包。
   release:
     name: create-dev-release
-    needs: build
+    needs: [build, build-linux]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -219,4 +311,4 @@ jobs:
             --title "Dev Release $VERSION" \
             --prerelease \
             --generate-notes \
-            dist/*.zip dist/plugin-sdk/*.nupkg
+            dist/*.zip dist/*.tar.gz dist/plugin-sdk/*.nupkg

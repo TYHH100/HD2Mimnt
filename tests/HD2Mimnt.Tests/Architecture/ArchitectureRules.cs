@@ -70,4 +70,32 @@ internal static class ArchitectureRules
     [
         "HD2Mimnt.UI.ViewModels.SettingsViewModel",
     ];
+
+    /// <summary>
+    /// 允许出现 Windows 原生 API（<c>DllImport</c>/<c>LibraryImport</c>、<c>Microsoft.Win32.Registry</c>）的类型。
+    /// 新增条目必须保证调用路径先做 <c>OperatingSystem.IsWindows()</c> 判定（或仅由带判定的调用方触达），
+    /// 不能仅把类型加进白名单了事。平台实现统一放 Infrastructure/Ports 或 Core/Platforms。
+    /// </summary>
+    public static readonly string[] WindowsNativeApiTypes =
+    [
+        "HD2Mimnt.Application.Services.GameDetectionService",
+        "HD2Mimnt.Application.Services.PluginSandbox",
+        "HD2Mimnt.Application.Services.Plugins.Sandbox.SteamAccessResolver",
+        "HD2Mimnt.Application.Services.WindowsAppContainerSandbox",
+        "HD2Mimnt.Cli.DetachedProcess",
+        "HD2Mimnt.Core.IO.FileIdentity",
+        "HD2Mimnt.Core.IPC.PipeProbe",
+        "HD2Mimnt.Infrastructure.BrowserDownloadsDirectory",
+        "HD2Mimnt.Infrastructure.Deployment.HardLinkDeploymentMethod",
+        "HD2Mimnt.Infrastructure.Interop.CpuSetNativeApi",
+        "HD2Mimnt.Infrastructure.Interop.ProcessNativeApi",
+        "HD2Mimnt.Infrastructure.Localization.SystemLanguageProvider",
+        "HD2Mimnt.Infrastructure.Scheduling.Win32CpuTopologyProvider",
+        "HD2Mimnt.UI.Controls.PluginWebView2Control",
+        "HD2Mimnt.UI.Services.GlassMaterialService",
+        "HD2Mimnt.UI.Services.LiveBackdropService",
+        "HD2Mimnt.UI.Services.PreviewMemoryReclaimer",
+        "HD2Mimnt.UI.Services.WebsiteDownloadLauncher",
+        "HD2Mimnt.Worker.PreviewWorkerTask",
+    ];
 }

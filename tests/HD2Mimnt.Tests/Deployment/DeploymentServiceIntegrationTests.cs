@@ -1751,7 +1751,9 @@ public class DeploymentServiceIntegrationTests : IDisposable
         var unlocked = CreateSettingsBackedService(
             (SettingKeys.GamePath, _testTargetDir),
             (SettingKeys.ProfilesLockLoaders, false));
-        var locked = CreateSettingsBackedService((SettingKeys.GamePath, _testTargetDir));
+        var locked = CreateSettingsBackedService(
+            (SettingKeys.GamePath, _testTargetDir),
+            (SettingKeys.ProfilesLockLoaders, true));
         var mod = await AddPatchModAsync("dependency-locked", "0123456789abcdef.patch_7");
         await File.WriteAllTextAsync(Path.Combine(mod.Path, "manifest.json"),
             """{"Version":1,"Name":"dependency-locked","requires":{"shared_loader_api":1}}""");

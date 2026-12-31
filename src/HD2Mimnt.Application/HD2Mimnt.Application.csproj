@@ -16,7 +16,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Drawing.Common" />
+    <PackageReference Include="SkiaSharp" />
+    <!-- Linux 原生 libSkiaSharp 只在 Linux 目标随包；Windows 原生库由 SkiaSharp 依赖自动带入 -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux" Condition="'$(HD2TargetOs)' == 'linux'" />
   </ItemGroup>
 
   <PropertyGroup>

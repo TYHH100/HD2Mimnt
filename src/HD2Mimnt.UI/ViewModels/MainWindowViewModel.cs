@@ -4,6 +4,7 @@ using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginSDK;
 using HD2Mimnt.UI.Localization;
@@ -215,7 +216,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         _tutorialDefinitionService = tutorialDefinitionService;
         _tutorialGuideCoordinator = tutorialGuideCoordinator;
         McpSupportViewModel = mcpSupportViewModel ?? new McpSupportViewModel(new McpSupportService(
-            Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.Agent.exe"),
+            ExecutablePathResolver.Resolve(AppContext.BaseDirectory, "HD2Mimnt.Agent"),
             Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
         _pluginService = pluginService;
         _pluginWebViewEnvironment = pluginWebViewEnvironment;
@@ -978,6 +979,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     [RelayCommand(CanExecute = nameof(CanNavigate))]
     private async Task NavigateToHellForgeAsync()
     {
+        // HellForge 集成仅支持 Windows（依赖 HellForge.Cli.exe 与 Windows 游戏副本）。
+        if (!OperatingSystem.IsWindows()) return;
         SelectedTabIndex = HellForgeTabIndex;
         CurrentView = HellForgeViewModel;
         StatusBarText = "HellForge 档案";

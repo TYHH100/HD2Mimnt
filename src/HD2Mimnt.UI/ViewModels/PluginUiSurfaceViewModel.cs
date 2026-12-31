@@ -6,6 +6,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.PluginSDK;
+using HD2Mimnt.UI.Localization;
 using HD2Mimnt.UI.Services;
 
 namespace HD2Mimnt.UI.ViewModels;
@@ -55,7 +56,14 @@ public sealed partial class PluginUiSurfaceViewModel : ObservableObject
         {
             Blocks.Add(block);
         }
+
+        // 非 Windows 目标不含 WebView2：网页型页面直接显示占位说明，声明式页面不受影响。
+        if (isWebView && !OperatingSystem.IsWindows())
+            _webErrorMessage = UiLocalization.Current["PluginWebView.PlatformUnsupported"];
     }
+
+    /// <summary>非 Windows 没有 WebView2 宿主，隐藏“重新加载”按钮，只保留不可用说明。</summary>
+    public bool CanReloadWebView => OperatingSystem.IsWindows();
 
     public string PluginId { get; }
 

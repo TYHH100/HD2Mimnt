@@ -111,6 +111,18 @@ public partial class App
                 startupLogger.LogInformation("===== 会话开始 =====");
             }
 
+            // 启动期能力探测：Linux 上 bwrap、字体与 7z 的就绪状态直接落日志，便于验收与排障，不影响启动。
+            try
+            {
+                var capabilities = RuntimeCapabilityProbe.Capture(new PluginSandbox(), AppContext.BaseDirectory);
+                startupLogger.LogInformation("运行环境能力探测：{Capabilities}",
+                    RuntimeCapabilityProbe.Format(capabilities));
+            }
+            catch (Exception probeError)
+            {
+                startupLogger.LogWarning(probeError, "运行环境能力探测失败");
+            }
+
             // 版本一致性自检：更新可能只覆盖了部分文件（Worker/Agent 等子进程锁定 exe 被跳过），
             // 留下新旧混杂的安装目录，表现为部署等后台任务报 Method not found。
             // 启动时明确告警并落日志，避免用户面对难懂的运行期异常。

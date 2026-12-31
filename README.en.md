@@ -2,7 +2,7 @@
 
 [中文](README.md) | **English**
 
-A Helldivers 2 mod manager built on .NET 10 and Avalonia, primarily targeting Windows 10/11.
+A Helldivers 2 mod manager built on .NET 10 and Avalonia, primarily targeting Windows 10/11, with Linux desktop support (via Steam Play / Proton; some features are currently limited).
 
 ## Key Features
 
@@ -29,6 +29,16 @@ dotnet run --project src/HD2Mimnt.UI/HD2Mimnt.UI.csproj
 dotnet test tests/HD2Mimnt.Tests/HD2Mimnt.Tests.csproj --no-build
 dotnet test tests/HD2Mimnt.UITests/HD2Mimnt.UITests.csproj --no-build
 ```
+
+## Linux Desktop Support
+
+The first Linux release targets Steam + Steam Play (Proton) running Helldivers 2:
+
+- Supported: mod library, import/export, deployment (copy/symlink/hard link), profile switching, plugin install/run (sandbox requires `bwrap`), Steam library and Proton prefix detection, running-game detection via `/proc` (`bin/helldivers2.exe`), `nxm://` protocol registration (`.desktop` + `xdg-mime`), and audio preview (requires the system ALSA runtime `libasound2t64` / `libasound2`).
+- Not supported yet (the UI/CLI reports a clear reason): plugin Steam access permission, HellForge integration, automatic self-update installation (download the package manually instead), CPU core scheduling, plugin Web UI, and glass transparent backdrop.
+- Build/run locally: `dotnet build src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -p:HD2RuntimeIdentifier=linux-x64`, or `dotnet run --project src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -p:HD2RuntimeIdentifier=linux-x64`.
+- Release package `HD2Mimnt-<version>-linux-x64[-self-contained].tar.gz`: extract and run `./install.sh` to register the per-user desktop entry and `nxm://` handler (no root needed); see [packaging/linux/README.md](packaging/linux/README.md). The framework-dependent package needs the .NET 10 runtime; the self-contained package does not.
+- Note: enable Steam Play for Helldivers 2 and launch the game at least once so that `steamapps/compatdata/553850/pfx` exists. See [platform-and-linux.md](docs/agent-guides/platform-and-linux.md) for conventions, verification commands and pitfalls.
 
 ## Project Structure
 

@@ -23,6 +23,7 @@
 - 设置保存按当前标签构造一次事务，不验证或写入其它标签的草稿；合并标签的保存/重置都必须整体成功，失败不发布部分设置或运行时事件。外观恢复默认按明确键列表处理，不能清空含 `UI.HiddenEntries` 的整个 UI 分类，更不能调用全局重置。背景选图与清空复用同一流程，保存成功后才改变已保存的背景；异步入口捕获失败并允许重试。参考：[SQLite 事务](https://www.sqlite.org/lang_transaction.html)、[设置持久化检查记录](../reports/settings-persistence-review-2026-10-20.md)。
 
 - 设置页所有 `FASettingsExpander` 默认折叠（包括“配置文件”和“部署”），避免进入分类就展开成长列表；XAML 里显式写 `IsExpanded="False"`，需要展开的交互由用户点击。UI 测试要操作分组内控件时必须先 `IsExpanded = true` 并重新布局，否则控件不可命中；默认状态回归见 `SettingsExpanders_ShouldAllStartCollapsed`。来源：[FluentAvalonia SettingsExpander](https://github.com/amwx/FluentAvalonia)。
+- `FASettingsExpanderItem` 继承 `ContentControl`，只有一个内容槽：不要同时写 `Content="{loc:Loc ...}"` 和直接子元素（如整块 `StackPanel`）。子元素会把 `Content` 覆盖成控件块，而 `loc:Loc` 是绑定 `UiLocalization.Revision` 的实时绑定，语言初始化或切换语言时会回写标题文本，把整个控件块从可视树顶掉，页面只剩标题与说明（Linux 启动语言检测比 Windows 晚，先暴露在“界面字体”设置；CPU 调度项同源）。简单行把控件放 `FASettingsExpanderItem.Footer`；整块内容就删掉 `Content` 属性，只用子元素并保留 `Description`。回归要在 `SetLanguageAsync` 切换语言后断言控件仍挂载（`TopLevel.GetTopLevel(control) != null`），只断言 `IsEffectivelyVisible` 发现不了脱离可视树的情况。
 
 - 新增兼容性设置不能只接浮窗：同时接入设置分类、稳定的 `settings.compatibility` 入口 ID、持久化、分类重置、三语与实际执行开关。启动扫描和批量修复默认关闭；扫描不阻塞初始化、不自动修复，关闭和退出等待取消清理。游戏数据构建通过 Application 门面执行，进度回调核对操作令牌，避免已结束任务更新后续任务。行为与验证见[兼容性说明](../features/MOD_COMPATIBILITY.md)。来源：[MVVM 异步命令](https://learn.microsoft.com/dotnet/communitytoolkit/mvvm/asyncrelaycommand)。
 

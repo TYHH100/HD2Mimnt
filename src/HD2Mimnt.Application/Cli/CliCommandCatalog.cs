@@ -17,6 +17,11 @@ public sealed class CliCommandCatalog
         var commands = new Dictionary<string, (CliCommandDescriptor Descriptor, CliCommandHandler Handler)>(StringComparer.OrdinalIgnoreCase);
         void Add(CliCommandDescriptor descriptor, CliCommandHandler handler) => commands[descriptor.Name] = (descriptor, handler);
 
+        CliCommandHandler RequireWindows(CliCommandHandler handler) => (context, cancellationToken) =>
+            OperatingSystem.IsWindows()
+                ? handler(context, cancellationToken)
+                : Task.FromResult(CliCommandResponse.Fail("当前平台不支持 HellForge 集成（HellForge 及其 CLI 仅支持 Windows）。"));
+
         Add(new CliCommandDescriptor("status", "status", "总览：版本、数据目录、游戏路径、活动配置与模组统计。"), CliHandlers.Status.StatusAsync);
         Add(new CliCommandDescriptor("help", "help [命令]", "列出命令或查看某条命令的用法。"), HelpAsync);
 
@@ -113,15 +118,15 @@ public sealed class CliCommandCatalog
         Add(new CliCommandDescriptor("app update-check", "app update-check", "检查应用更新。"), CliHandlers.App.UpdateCheckAsync);
         Add(new CliCommandDescriptor("app update-apply", "app update-apply", "下载并暂存新版本。", RequiresYes: true), CliHandlers.App.UpdateApplyAsync);
 
-        Add(new CliCommandDescriptor("hellforge status", "hellforge status", "查看 HellForge 安装与运行状态。"), CliHandlers.HellForge.StatusAsync);
-        Add(new CliCommandDescriptor("hellforge profiles", "hellforge profiles", "列出 HellForge 档案。"), CliHandlers.HellForge.ProfilesAsync);
-        Add(new CliCommandDescriptor("hellforge profile create", "hellforge profile create <名称> [模板]", "创建 HellForge 档案。", RequiresYes: true), CliHandlers.HellForge.CreateProfileAsync);
-        Add(new CliCommandDescriptor("hellforge profile select", "hellforge profile select <名称>", "切换 HellForge 档案。", RequiresYes: true), CliHandlers.HellForge.SelectProfileAsync);
-        Add(new CliCommandDescriptor("hellforge session", "hellforge session start|stop", "启动/停止 HellForge 会话。", RequiresYes: true), CliHandlers.HellForge.SessionAsync);
-        Add(new CliCommandDescriptor("hellforge mods", "hellforge mods list|add|remove|switch|order", "管理 HellForge 模组。", RequiresYes: true), CliHandlers.HellForge.ModsAsync);
-        Add(new CliCommandDescriptor("hellforge settings", "hellforge settings get | set --键 值", "读写 HellForge 启动器设置。", RequiresYes: true), CliHandlers.HellForge.SettingsAsync);
-        Add(new CliCommandDescriptor("hellforge logs", "hellforge logs", "查看 HellForge 会话日志。"), CliHandlers.HellForge.LogsAsync);
-        Add(new CliCommandDescriptor("hellforge sync", "hellforge sync <配置> [--order top|bottom] [--remove]", "把配置同步到 HellForge（Worker 任务）。", RequiresYes: true), CliHandlers.HellForge.SyncAsync);
+        Add(new CliCommandDescriptor("hellforge status", "hellforge status", "查看 HellForge 安装与运行状态。"), RequireWindows(CliHandlers.HellForge.StatusAsync));
+        Add(new CliCommandDescriptor("hellforge profiles", "hellforge profiles", "列出 HellForge 档案。"), RequireWindows(CliHandlers.HellForge.ProfilesAsync));
+        Add(new CliCommandDescriptor("hellforge profile create", "hellforge profile create <名称> [模板]", "创建 HellForge 档案。", RequiresYes: true), RequireWindows(CliHandlers.HellForge.CreateProfileAsync));
+        Add(new CliCommandDescriptor("hellforge profile select", "hellforge profile select <名称>", "切换 HellForge 档案。", RequiresYes: true), RequireWindows(CliHandlers.HellForge.SelectProfileAsync));
+        Add(new CliCommandDescriptor("hellforge session", "hellforge session start|stop", "启动/停止 HellForge 会话。", RequiresYes: true), RequireWindows(CliHandlers.HellForge.SessionAsync));
+        Add(new CliCommandDescriptor("hellforge mods", "hellforge mods list|add|remove|switch|order", "管理 HellForge 模组。", RequiresYes: true), RequireWindows(CliHandlers.HellForge.ModsAsync));
+        Add(new CliCommandDescriptor("hellforge settings", "hellforge settings get | set --键 值", "读写 HellForge 启动器设置。", RequiresYes: true), RequireWindows(CliHandlers.HellForge.SettingsAsync));
+        Add(new CliCommandDescriptor("hellforge logs", "hellforge logs", "查看 HellForge 会话日志。"), RequireWindows(CliHandlers.HellForge.LogsAsync));
+        Add(new CliCommandDescriptor("hellforge sync", "hellforge sync <配置> [--order top|bottom] [--remove]", "把配置同步到 HellForge（Worker 任务）。", RequiresYes: true), RequireWindows(CliHandlers.HellForge.SyncAsync));
 
         Add(new CliCommandDescriptor("plugin list", "plugin list", "列出已安装插件。"), CliHandlers.Plugins.ListAsync);
         Add(new CliCommandDescriptor("plugin install", "plugin install <插件包路径> [--full-access]", "安装插件（默认沙盒；--full-access 以完全访问安装）。", RequiresYes: true), CliHandlers.Plugins.InstallAsync);

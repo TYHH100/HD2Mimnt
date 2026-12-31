@@ -5,7 +5,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="Tools\7zip\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- 7za.exe（Windows）与 7zz（Linux x64）是平台专属可执行文件，仅目标平台随包分发；
+         对应许可证与来源说明（NOTICE.md）随包分发。 -->
+    <Content Include="Tools\7zip\7za.exe" Condition="'$(HD2TargetOs)' == 'windows'" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Tools\7zip\7zz" Condition="'$(HD2TargetOs)' == 'linux'" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Tools\7zip\License.txt" Condition="'$(HD2TargetOs)' == 'windows'" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Tools\7zip\License.linux.txt" Condition="'$(HD2TargetOs)' == 'linux'" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="Tools\7zip\NOTICE.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="ThirdParty\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Config\LoaderCatalog.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="Config\LoaderCatalog.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
@@ -22,21 +28,24 @@
          勿改为无排除的完整引用，否则 Worker/Cli 单文件包被迫捆绑整套 Avalonia，发布体积放大约 4MB/个；
          也勿在 Worker/Cli 路径新增对图像服务的调用（运行时会因缺少 Avalonia.Base 而 TypeLoadException）。 -->
     <PackageReference Include="Avalonia" ExcludeAssets="runtime" />
-    <!-- 仅 Ias2Cover 使用：把骨骼包 icon.png 转成 F4 面板封面贴图。
-         Worker/Cli 子进程只在 IAS 配对转换时走到，GDI+ 由 Windows 自带。 -->
-    <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
     <PackageReference Include="SharpCompress" />
     <PackageReference Include="K4os.Compression.LZ4" />
     <PackageReference Include="BCnEncoder.Net" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" />
-    <PackageReference Include="NAudio" />
+    <PackageReference Include="NAudio.Core" />
+    <!-- NAudio 3 输出后端按目标平台拆分：Windows = WASAPI/WinMM，Linux = ALSA（系统 libasound.so.2） -->
+    <PackageReference Include="NAudio.Wasapi" Condition="'$(HD2TargetOs)' == 'windows'" />
+    <PackageReference Include="NAudio.WinMM" Condition="'$(HD2TargetOs)' == 'windows'" />
+    <PackageReference Include="NAudio.Alsa" Condition="'$(HD2TargetOs)' == 'linux'" />
     <PackageReference Include="NVorbis" />
     <PackageReference Include="Ww2Ogg.Core" />
   </ItemGroup>
 
   <PropertyGroup>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- 仅 Linux 目标编译 ALSA 输出分支（HD2TargetOs=linux 时才引用 NAudio.Alsa） -->
+    <DefineConstants Condition="'$(HD2TargetOs)' == 'linux'">$(DefineConstants);HD2_AUDIO_ALSA</DefineConstants>
   </PropertyGroup>
 
   <!-- 仅测试工程可见内部实现（贴图解码助手等）；不对其他程序集开放 -->

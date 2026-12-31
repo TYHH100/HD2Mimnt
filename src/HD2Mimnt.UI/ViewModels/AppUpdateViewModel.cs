@@ -77,6 +77,10 @@ public partial class AppUpdateViewModel : ObservableObject
     /// <summary>安装脚本已启动，应用应立即退出，由主窗口订阅执行关闭。</summary>
     public event Action? InstallLaunched;
 
+    /// <summary>Windows 走 PowerShell 安装脚本；Linux 首版只提供手动下载。</summary>
+    public bool CanAutoInstall => AppUpdateConstants.SupportsAutoInstall;
+    public bool IsManualDownload => !AppUpdateConstants.SupportsAutoInstall;
+
     public bool IsBusy => IsChecking || IsDownloading || IsBackingUp;
 
     public AppUpdateViewModel(IAppUpdateService updateService, IBrowserLauncher browserLauncher,
@@ -218,6 +222,14 @@ public partial class AppUpdateViewModel : ObservableObject
 
     [RelayCommand]
     private void OpenReleasePage() => _browserLauncher.Open(ReleaseUrl);
+
+    /// <summary>不支持自动安装的平台：直接打开当前平台资产（缺失时打开发布页）供手动下载。</summary>
+    [RelayCommand]
+    private void DownloadManually()
+    {
+        var target = _currentInfo is { AssetUrl: { Length: > 0 } assetUrl } ? assetUrl : ReleaseUrl;
+        _browserLauncher.Open(target);
+    }
 
     private AppUpdateInfo? _currentInfo;
 

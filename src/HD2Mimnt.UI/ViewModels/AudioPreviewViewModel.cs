@@ -73,6 +73,9 @@ public partial class AudioPreviewViewModel : ObservableObject, IAsyncDisposable
     public Task Completion => _operation;
     public bool HasError => Error.Length > 0;
 
+    /// <summary>当前平台是否支持播放；Linux 常态不支持，打开预览时直接提示原因。</summary>
+    public bool IsPlaybackSupported => _service.Playback.IsSupported;
+
     public string Summary => IsBusy ? UiLocalization.Current["AudioPreview.Loading"]
         : !HasEntries ? UiLocalization.Current["AudioPreview.Empty"]
         : UiLocalization.Current.Format("AudioPreview.Summary", TotalCount, BankCount, _lastResult?.PatchCount ?? 0);
@@ -111,7 +114,7 @@ public partial class AudioPreviewViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
-    public string PlaybackGlyph => IsAudioPlaying ? "\uE769" : "\uE768";
+    public string PlaybackIconKind => IsAudioPlaying ? "Pause" : "Play";
     public string PlaybackText => UiLocalization.Current[IsAudioPlaying ? "AudioPreview.Pause" : "AudioPreview.Play"];
     public string StopText => UiLocalization.Current["AudioPreview.Stop"];
 
@@ -140,7 +143,7 @@ public partial class AudioPreviewViewModel : ObservableObject, IAsyncDisposable
 
     partial void OnIsAudioPlayingChanged(bool value)
     {
-        OnPropertyChanged(nameof(PlaybackGlyph));
+        OnPropertyChanged(nameof(PlaybackIconKind));
         OnPropertyChanged(nameof(PlaybackText));
     }
 
@@ -230,6 +233,8 @@ public partial class AudioPreviewViewModel : ObservableObject, IAsyncDisposable
         OnPropertyChanged(nameof(ModifiedCountText));
         OnPropertyChanged(nameof(ComparisonHintText));
         OnPropertyChanged(nameof(Summary));
+        if (!IsPlaybackSupported)
+            AudioMessageText = UiLocalization.Current["AudioPreview.PlatformUnsupported"];
     }
 
     private void RebuildRows()
@@ -286,6 +291,12 @@ public partial class AudioPreviewViewModel : ObservableObject, IAsyncDisposable
         if (!row.IsPlayable)
         {
             AudioMessageText = row.IssueText;
+            return;
+        }
+
+        if (!_service.Playback.IsSupported)
+        {
+            AudioMessageText = UiLocalization.Current["AudioPreview.PlatformUnsupported"];
             return;
         }
 
@@ -596,11 +607,11 @@ public partial class AudioEntryRow(AudioEntry model, AudioGroupHeaderRow header)
                 return;
             _isPlaying = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(PlayGlyph));
+            OnPropertyChanged(nameof(PlayIconKind));
         }
     }
 
-    public string PlayGlyph => IsPlaying ? "\uE769" : "\uE768";
+    public string PlayIconKind => IsPlaying ? "Pause" : "Play";
 
     /// <summary>页面 ViewModel 持有播放状态；条目行只为 UI 镜像它。</summary>
     public void SetPlaying(bool playing) => IsPlaying = playing;

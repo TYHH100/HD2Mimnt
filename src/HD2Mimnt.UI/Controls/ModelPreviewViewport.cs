@@ -1458,10 +1458,10 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             float metallic = 0.0;
             // 打包数据贴图先采样：玻璃布局（2）的 A 就是不透明度，透明度剔除必须用它，
             // 而不是颜色贴图的 Alpha——玻璃材质往往只有这一张贴图。
-            vec4 packed = vec4(0.0, 0.0, 1.0, 1.0);
+            vec4 dataSample = vec4(0.0, 0.0, 1.0, 1.0);
             if (uNormalPackedLayout != 0)
-                packed = texture(uNormalAoRough, vUv);
-            float surfaceAlpha = uNormalPackedLayout == 2 ? packed.a : colorAlpha;
+                dataSample = texture(uNormalAoRough, vUv);
+            float surfaceAlpha = uNormalPackedLayout == 2 ? dataSample.a : colorAlpha;
             // "使用贴图透明度"关闭时带 alpha 的网格仍留在不透明基趟，此时用户语义是
             // "忽略贴图透明度"，半透明像素必须按不透明渲染；否则基趟的 alpha 剔除
             // 会把蕾丝/刺绣等半透明纹素挖成洞，露出底下的其他网格（实测白点噪斑）。
@@ -1473,12 +1473,12 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             {
                 if (uNormalPackedLayout == 2)
                 {
-                    roughness = packed.b;
+                    roughness = dataSample.b;
                 }
                 else
                 {
-                    occlusion = packed.b;
-                    roughness = packed.a;
+                    occlusion = dataSample.b;
+                    roughness = dataSample.a;
                 }
                 // RG 是切线空间法线的 xy，Z 按单位长度重建；预览顶点流没有导出切线，
                 // 所以 TBN 用位置与 UV 的屏幕导数构造（导数退化时保留原法线）。
@@ -1493,7 +1493,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                     tangent = tangent - normal * dot(tangent, normal);
                     tangent = normalize(tangent);
                     bitangent = cross(normal, tangent);
-                    vec2 xy = packed.xy * 2.0 - 1.0;
+                    vec2 xy = dataSample.xy * 2.0 - 1.0;
                     vec3 detail = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
                     normal = normalize(tangent * detail.x + bitangent * detail.y + normal * detail.z);
                 }

@@ -12,7 +12,9 @@ internal sealed record SteamAccessInfo(
     string? GameDirectory,
     string? SteamApiDllPath,
     IReadOnlyList<string> ReadOnlyFiles,
-    IReadOnlyList<string> ReadOnlyDirectories);
+    IReadOnlyList<string> ReadOnlyDirectories,
+    bool IsSupported = true,
+    string? UnsupportedReason = null);
 
 /// <summary>
 /// 在拥有完整权限的主进程中定位 Steam 客户端与《绝地潜兵 2》的最小只读文件集合。
@@ -22,6 +24,10 @@ internal static class SteamAccessResolver
 {
     public const string GameFolderName = "Helldivers 2";
     public const string SteamApiDllName = "steam_api64.dll";
+
+    /// <summary>Linux 插件宿主是原生 .NET 进程，无法加载 Windows PE 的 steam_api64.dll；Proton 不改变宿主进程这一点。</summary>
+    public const string UnsupportedPlatformReason =
+        "当前平台不支持 Steam 采集权限：Linux 插件宿主无法加载 Windows 的 steam_api64.dll（游戏通过 Steam Play/Proton 运行也不改变宿主进程类型）";
 
     /// <summary>Steam 客户端最小文件白名单：steam_api64.dll 加载与 SteamAPI_Init 定位所需。
     /// tier0_s64.dll / vstdlib_s64.dll 是 steamclient64.dll 的静态导入依赖，缺一会导致
@@ -44,11 +50,19 @@ internal static class SteamAccessResolver
     /// <param name="getEnvironmentVariable">可选的环境变量读取器；传入时跳过注册表，便于测试隔离。</param>
     /// <param name="additionalRoots">额外的 Steam 库根目录（测试注入）。</param>
     /// <param name="configDirectory">游戏用户配置目录（默认 %APPDATA%\Arrowhead\Helldivers2）。</param>
+    /// <param name="isWindows">可选平台覆盖，便于在非 Windows 主机测试不支持分支。</param>
     public static SteamAccessInfo Resolve(
         Func<string, string?>? getEnvironmentVariable = null,
         IEnumerable<string>? additionalRoots = null,
-        string? configDirectory = null)
+        string? configDirectory = null,
+        bool? isWindows = null)
     {
+        var windows = isWindows ?? OperatingSystem.IsWindows();
+        if (!windows)
+        {
+            return new SteamAccessInfo(null, null, null, Array.Empty<string>(), Array.Empty<string>(),
+                IsSupported: false, UnsupportedReason: UnsupportedPlatformReason);
+        }
         var env = getEnvironmentVariable ?? Environment.GetEnvironmentVariable;
         var roots = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -129,7 +143,7 @@ internal static class SteamAccessResolver
 
         var directories = new List<string>();
         var arrowheadConfig = configDirectory
-            ?? (OperatingSystem.IsWindows()
+            ?? (windows
                 ? Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     "Arrowhead", GameFolderName)

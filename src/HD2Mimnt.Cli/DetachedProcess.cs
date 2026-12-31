@@ -1,11 +1,14 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace HD2Mimnt.Cli;
 
 /// <summary>
-/// 以完全不继承句柄的方式启动分离进程。.NET 的 Process.Start（bInheritHandles=TRUE）会让
-/// 子进程继承父进程所有可继承句柄——CLI 从 bash 管道/重定向启动时，serve 持有管道写端会
-/// 让上游永远等不到 EOF。CreateProcessW 的 bInheritHandles=FALSE 从根上切断。
+/// 以不持有调用方标准句柄的方式启动分离进程。Windows 走 CreateProcessW(bInheritHandles=FALSE)；
+/// Linux 经 /bin/sh 把 stdin/stdout/stderr 重定向到 /dev/null，再用 setsid -f 脱离当前会话。
+/// 否则 CLI 从 bash 管道/重定向启动时，serve/ui 持有管道写端会让上游永远等不到 EOF。
 /// </summary>
 internal static class DetachedProcess
 {
@@ -13,6 +16,15 @@ internal static class DetachedProcess
     private const uint CreateUnicodeEnvironment = 0x00000400;
 
     public static bool Start(string exe, string arguments, string? workingDirectory)
+    {
+        if (OperatingSystem.IsWindows())
+            return StartWindows(exe, arguments, workingDirectory);
+        if (OperatingSystem.IsLinux())
+            return StartLinux(exe, arguments, workingDirectory);
+        return false;
+    }
+
+    private static bool StartWindows(string exe, string arguments, string? workingDirectory)
     {
         var si = new STARTUPINFOW { Cb = Marshal.SizeOf<STARTUPINFOW>() };
         PROCESS_INFORMATION pi = default;
@@ -28,6 +40,70 @@ internal static class DetachedProcess
             if (pi.hProcess != IntPtr.Zero) CloseHandle(pi.hProcess);
             if (pi.hThread != IntPtr.Zero) CloseHandle(pi.hThread);
         }
+    }
+
+    private static bool StartLinux(string exe, string arguments, string? workingDirectory)
+    {
+        var startInfo = new ProcessStartInfo("/bin/sh")
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WorkingDirectory = string.IsNullOrWhiteSpace(workingDirectory) ? "/" : workingDirectory
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add(
+            "exec 0</dev/null 1>/dev/null 2>/dev/null\n" +
+            "if command -v setsid >/dev/null 2>&1; then exec setsid -f -- \"$@\"; fi\n" +
+            "exec \"$@\"");
+        startInfo.ArgumentList.Add("sh");
+        startInfo.ArgumentList.Add(exe);
+        foreach (var argument in SplitArguments(arguments))
+            startInfo.ArgumentList.Add(argument);
+        try
+        {
+            using var process = Process.Start(startInfo);
+            return process is not null;
+        }
+        catch (Exception ex) when (ex is Win32Exception or IOException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>把命令行字符串拆成参数列表；支持双引号包裹空白，供 Linux 分支经 "$@" 传递。</summary>
+    internal static IReadOnlyList<string> SplitArguments(string arguments)
+    {
+        var result = new List<string>();
+        if (string.IsNullOrWhiteSpace(arguments))
+            return result;
+
+        var current = new StringBuilder();
+        var inQuotes = false;
+        var hasToken = false;
+        foreach (var ch in arguments)
+        {
+            if (ch == '"')
+            {
+                inQuotes = !inQuotes;
+                hasToken = true;
+                continue;
+            }
+            if (char.IsWhiteSpace(ch) && !inQuotes)
+            {
+                if (hasToken)
+                {
+                    result.Add(current.ToString());
+                    current.Clear();
+                    hasToken = false;
+                }
+                continue;
+            }
+            current.Append(ch);
+            hasToken = true;
+        }
+        if (hasToken)
+            result.Add(current.ToString());
+        return result;
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

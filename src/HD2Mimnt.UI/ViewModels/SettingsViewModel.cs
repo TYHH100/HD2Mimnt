@@ -50,8 +50,15 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsHellForgeGameSource
     {
         get => !IsOfficialGameSource;
-        set => IsOfficialGameSource = !value;
+        set
+        {
+            if (!OperatingSystem.IsWindows()) return;
+            IsOfficialGameSource = !value;
+        }
     }
+
+    /// <summary>HellForge 游戏源与专页仅 Windows 可用。</summary>
+    public bool IsHellForgeSourceSupported => OperatingSystem.IsWindows();
     [ObservableProperty] private DeploymentMethod _defaultDeploymentMethod = DeploymentMethod.Copy;
     [ObservableProperty] private bool _deployBottomToTop;
     [ObservableProperty] private bool _checkBeforeDeploy = true;
@@ -169,7 +176,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public event EventHandler<bool>? GameSourceChanged;
 
     /// <summary>HellForge 专页入口只在已保存的游戏源为 HellForge 时显示，不随未保存的草稿切换。</summary>
-    public bool ShowHellForgeEntry => _settingsService.GetGameInstallationMode() == GameInstallationMode.HellForge;
+    public bool ShowHellForgeEntry => OperatingSystem.IsWindows()
+        && _settingsService.GetGameInstallationMode() == GameInstallationMode.HellForge;
 
     public bool IsGameCategoryVisible => IsSectionVisible("游戏");
     public bool IsProfileCategoryVisible => IsSectionVisible("配置文件");
@@ -375,7 +383,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             LoadEntryVisibility();
             LoadStoragePaths();
             LoadLogSettings();
-            IsOfficialGameSource = _settingsService.GetGameInstallationMode() == GameInstallationMode.Official;
+            IsOfficialGameSource = !OperatingSystem.IsWindows()
+                || _settingsService.GetGameInstallationMode() == GameInstallationMode.Official;
             OnPropertyChanged(nameof(ShowHellForgeEntry));
             GamePath = await _settingsService.GetSettingAsync(SettingKeys.GamePath, string.Empty);
             HellForgePath = await _settingsService.GetSettingAsync(SettingKeys.HellForgePath, string.Empty);
@@ -512,7 +521,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             }
             else if (category == "游戏")
             {
-                var mode = IsOfficialGameSource ? GameInstallationMode.Official : GameInstallationMode.HellForge;
+                var mode = !OperatingSystem.IsWindows() || IsOfficialGameSource
+                    ? GameInstallationMode.Official : GameInstallationMode.HellForge;
                 var previousMode = _settingsService.GetGameInstallationMode();
                 await _gameDetectionService.SavePreferencesAsync(mode, GamePath, HellForgePath, AutoDetectGame);
                 GamePath = await _settingsService.GetSettingAsync(SettingKeys.GamePath, string.Empty);
@@ -658,7 +668,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private async Task ValidateGameAsync()
     {
-        var mode = IsOfficialGameSource ? GameInstallationMode.Official : GameInstallationMode.HellForge;
+        var mode = !OperatingSystem.IsWindows() || IsOfficialGameSource
+            ? GameInstallationMode.Official : GameInstallationMode.HellForge;
         var path = IsOfficialGameSource ? GamePath : HellForgePath;
         var valid = await _gameDetectionService.ValidateGameInstallationAsync(mode, path);
         StatusMessage = valid

@@ -41,6 +41,7 @@ var errorText = localization.Format("Settings.SaveFailed", exception.Message);
 
 - `Loc` 按资源键动态绑定；`LocalizedBinding` 只用于明确属于应用的只读展示，保留原始属性值。旧消息通过三语资源的完整模板匹配，捕获参数原样带入；不认识的外部诊断原样显示。
 - 类别、主题、排序和部署方式只翻译 ItemTemplate，SelectedItem/SelectedValue 和命令参数仍使用稳定原值/语言代码。语言名称显示本地名称。
+- 部署方式名称按平台显示：`UiLocalization.OptionKeys` 在 Linux 把 `SymbolicLink` 映射到 `Options.SoftLink`（软链接 / 軟連結 / Soft link），Windows 保持 `Options.SymbolicLink`（符号链接 / 符號連結 / Symbolic link）。三份资源都必须有 `Options.SoftLink`，且各语言值不能与其他资源重复（`_sources` 反查按首次写入命中）。只改显示文案，枚举值、设置值与 `SelectedItem` 不变。来源：[symlink(7)](https://man7.org/linux/man-pages/man7/symlink.7.html)。
 - 用户模组名、作者、描述、配置/分组名、路径、输入内容及原始日志不套翻译。固定 Lua 分隔符通过 `LocalizeWhenPath=!IsUserSeparator` 区分；用户命名即使与资源文字相同也保留。格式化用户参数不递归翻译；应用生成的权限模式可显式 `TranslateValue=True`，资源类型标签可 `TranslateParts=True`。
 - 代码创建的菜单及确认弹窗使用 `UiLocalization.Current.TextBinding(text)` 保持打开时实时更新；原生文件选择器的标题使用打开时的当前语言。
 

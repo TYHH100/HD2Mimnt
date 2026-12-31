@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json;
 using HD2Mimnt.Application.Cli;
 using HD2Mimnt.Core.IPC;
+using HD2Mimnt.Core.Platforms;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
@@ -33,7 +34,7 @@ internal sealed class McpCommandRunner(string cliPath)
         var startInfo = CreateStartInfo(descriptor, arguments, confirmed, runInBackground);
         using var process = new Process { StartInfo = startInfo };
         if (!process.Start())
-            throw new InvalidOperationException("无法启动 HD2Mimnt.Cli.exe。");
+            throw new InvalidOperationException($"无法启动 {ExecutablePathResolver.ExecutableName("HD2Mimnt.Cli")}。");
 
         process.StandardInput.Close();
         var errors = new ConcurrentQueue<string>();

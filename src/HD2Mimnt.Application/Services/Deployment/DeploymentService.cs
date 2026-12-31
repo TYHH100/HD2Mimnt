@@ -161,7 +161,7 @@ public class DeploymentService
         var tracked = records.SelectMany(record => record.Files)
             .Select(file => DeploymentPlanBuilder.NormalizePath(file.TargetPath))
             .OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(PathComparer.Comparer);
         return new DeploymentSummary(deployedModCount, managedFileCount,
             CountUnmanagedPatchFiles(gamePath, tracked));
     }
@@ -375,7 +375,7 @@ public class DeploymentService
 
         var fileList = deployment.Files.ToList();
         var preserveSet = preserveTargets == null ? null
-            : new HashSet<string>(preserveTargets.Select(Path.GetFullPath), StringComparer.OrdinalIgnoreCase);
+            : new HashSet<string>(preserveTargets.Select(Path.GetFullPath), PathComparer.Comparer);
 
         progress?.Report($"清理 Mod {deployment.ModId}: {fileList.Count} 个文件");
 
@@ -492,7 +492,7 @@ public class DeploymentService
                     throw new IOException($"模组部署文件未完全清理，已保留模组及部署记录，请重试（会话 {record.SessionId}）");
             }
 
-            foreach (var group in records.GroupBy(record => record.GamePath, StringComparer.OrdinalIgnoreCase))
+            foreach (var group in records.GroupBy(record => record.GamePath, PathComparer.Comparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(group.Key))
@@ -586,7 +586,7 @@ public class DeploymentService
         try
         {
             var fullPath = Path.GetFullPath(path);
-            return fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+            return PathComparer.StartsWith(fullPath, root + Path.DirectorySeparatorChar);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
         {
@@ -619,7 +619,7 @@ public class DeploymentService
             });
         var renames = new List<(DeploymentFile File, string TargetPath)>();
         foreach (var group in patches.GroupBy(item => Path.Combine(Path.GetDirectoryName(item.File.TargetPath)!, item.Prefix),
-                     StringComparer.OrdinalIgnoreCase))
+                     PathComparer.Comparer))
         {
             var next = 0;
             foreach (var triplet in group.GroupBy(item => item.Index).OrderBy(items => items.Key))
@@ -627,7 +627,7 @@ public class DeploymentService
                 foreach (var item in triplet)
                 {
                     var target = Path.Combine(Path.GetDirectoryName(item.File.TargetPath)!, $"{item.Prefix}.patch_{next}{item.Suffix}");
-                    if (!target.Equals(item.File.TargetPath, StringComparison.OrdinalIgnoreCase))
+                    if (!PathComparer.Equals(target, item.File.TargetPath))
                         renames.Add((item.File, target));
                 }
                 next++;
@@ -1009,7 +1009,7 @@ public class DeploymentService
         return records.SelectMany(record => record.Files)
             .Select(file => DeploymentPlanBuilder.NormalizePath(file.TargetPath))
             .OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(PathComparer.Comparer);
     }
 
     /// <summary>

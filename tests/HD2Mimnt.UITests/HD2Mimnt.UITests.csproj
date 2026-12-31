@@ -9,11 +9,13 @@
     <PackageReference Include="Avalonia.Headless.XUnit"/>
     <PackageReference Include="Microsoft.NET.Test.Sdk"/>
     <PackageReference Include="Moq"/>
+    <PackageReference Include="System.Drawing.Common"/>
     <PackageReference Include="xunit.v3"/>
     <PackageReference Include="xunit.runner.visualstudio"/>
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit"/>
+    <Compile Include="../HD2Mimnt.TestSupport/PlatformFactAttribute.cs" Link="TestSupport/PlatformFactAttribute.cs"/>
     <ProjectReference Include="../../src/HD2Mimnt.UI/HD2Mimnt.UI.csproj"/>
     <ProjectReference Include="../HD2Mimnt.HellForgeCliStub/HD2Mimnt.HellForgeCliStub.csproj"/>
     <ProjectReference Include="../HD2Mimnt.TestSupport/HD2Mimnt.TestSupport.csproj"/>

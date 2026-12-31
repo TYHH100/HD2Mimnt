@@ -1,5 +1,6 @@
 using System.Text;
 using HD2Mimnt.Application.Cli;
+using HD2Mimnt.Core.Platforms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -16,7 +17,7 @@ internal static class McpServerHost
 
         var cliPath = Environment.GetEnvironmentVariable("HD2MIMNT_CLI_EXE");
         if (string.IsNullOrWhiteSpace(cliPath))
-            cliPath = Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.Cli.exe");
+            cliPath = ExecutablePathResolver.Resolve(AppContext.BaseDirectory, "HD2Mimnt.Cli");
 
         var runner = new McpCommandRunner(cliPath);
         var builder = Host.CreateApplicationBuilder(args);

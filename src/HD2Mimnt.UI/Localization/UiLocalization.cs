@@ -135,7 +135,9 @@ public sealed class UiLocalization : INotifyPropertyChanged, IDisposable
         ["Badge"] = "Options.NoticeBadge", ["Outline"] = "Options.NoticeOutline", ["BadgeBlink"] = "Options.NoticeBadgeBlink",
         ["Click"] = "Options.NoticeDismissClick", ["Hover"] = "Options.NoticeDismissHover",
         ["FontDefault"] = "Options.FontDefault", ["FontInstalled"] = "Options.FontInstalled", ["FontFile"] = "Options.FontFile",
-        ["Copy"] = "Options.Copy", ["HardLink"] = "Options.HardLink", ["SymbolicLink"] = "Options.SymbolicLink",
+        ["Copy"] = "Options.Copy", ["HardLink"] = "Options.HardLink",
+        // Linux 习惯称符号链接为“软链接”；Windows 保持“符号链接”。只影响显示文案，枚举值与设置值不变。
+        ["SymbolicLink"] = OperatingSystem.IsLinux() ? "Options.SoftLink" : "Options.SymbolicLink",
         ["Found"] = "Game.Found", ["NotFound"] = "Game.NotFound", ["Invalid"] = "Game.Invalid",
         ["Detecting"] = "Game.Detecting", ["Running"] = "Task.Running", ["Pending"] = "Task.Pending",
         ["Completed"] = "Task.Completed", ["Failed"] = "Task.Failed", ["Cancelled"] = "Task.Cancelled",

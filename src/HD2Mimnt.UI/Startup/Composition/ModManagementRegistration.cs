@@ -3,6 +3,7 @@ using HD2Mimnt.Application.Services.AI;
 using HD2Mimnt.Application.Localization;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.Entities;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.Core.AudioPreview;
 using HD2Mimnt.Infrastructure.Data;
 using HD2Mimnt.Infrastructure.Repositories;
@@ -37,7 +38,7 @@ internal static class ModManagementRegistration
         var modsStoragePath = composition.ModsPath;
         // 应用层
         services.AddSingleton(sp => new McpSupportService(
-            Path.Combine(AppContext.BaseDirectory, "HD2Mimnt.Agent.exe"),
+            ExecutablePathResolver.Resolve(AppContext.BaseDirectory, "HD2Mimnt.Agent"),
             Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
         services.AddTransient<McpSupportViewModel>();
         services.AddSingleton<ArchivePasswordService>();

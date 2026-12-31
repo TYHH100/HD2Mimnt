@@ -7,6 +7,7 @@ using HD2Mimnt.Core;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.Application.Services.Plugins.Sandbox;
 using Microsoft.Extensions.Logging;
 
@@ -91,7 +92,7 @@ public class PluginHostManager : IPluginHostManager
                               ?? RuntimeDataPaths.GetDefaultApplicationDataPath();
         var pluginDataDirectory = Path.Combine(runtimeDataPath, "Plugins", pluginId);
         var ipcDirectory = Path.Combine(runtimeDataPath, "Ipc");
-        var hostExePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.PluginHost.exe");
+        var hostExePath = ExecutablePathResolver.Resolve(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.PluginHost");
         var isFullAccess = string.Equals(permissionMode, "FullAccess", StringComparison.OrdinalIgnoreCase);
         var hasSubprocessesPermission = isFullAccess
                                         || granted.Contains(HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses, StringComparer.OrdinalIgnoreCase);
@@ -110,6 +111,8 @@ public class PluginHostManager : IPluginHostManager
         var hasSteamAccess = isFullAccess
                              || granted.Contains(HD2Mimnt.PluginSDK.PluginPermissions.SteamAccess, StringComparer.OrdinalIgnoreCase);
         var steamAccess = hasSteamAccess ? SteamAccessResolver.Resolve() : null;
+        if (steamAccess is { IsSupported: false })
+            _logger?.LogWarning("插件 {PluginId} 申请 Steam 采集权限：{Reason}", pluginId, steamAccess.UnsupportedReason);
         var baseReadOnlyDirectories = new[]
         {
             AppDomain.CurrentDomain.BaseDirectory,
@@ -143,7 +146,7 @@ public class PluginHostManager : IPluginHostManager
             RuntimeDataPath = runtimeDataPath,
             AllowNetwork = granted.Contains(HD2Mimnt.PluginSDK.PluginPermissions.Network, StringComparer.OrdinalIgnoreCase) || isFullAccess,
             MaxChildProcesses = maxChildProcesses,
-            AllowSteamAccess = hasSteamAccess,
+            AllowSteamAccess = steamAccess is { IsSupported: true },
             SteamDirectory = steamAccess?.SteamDirectory,
             ExtraReadOnlyFiles = extraReadOnlyFiles,
             ExtraReadOnlyDirectories = extraReadOnlyDirectories,
@@ -170,7 +173,7 @@ public class PluginHostManager : IPluginHostManager
             ["HD2MIMNT_IPC_DIR"] = ipcDirectory,
             [PluginHello.TokenEnvironmentVariable] = ipcToken
         };
-        if (steamAccess is not null)
+        if (steamAccess is { IsSupported: true })
         {
             // 宿主最小环境不继承主进程变量：显式透传探测到的 Steam 路径，供采集器直接定位 DLL
             if (steamAccess.SteamApiDllPath is not null)

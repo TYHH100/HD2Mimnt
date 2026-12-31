@@ -379,6 +379,8 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
             PluginPermissions.ConfigWrite => "修改插件配置",
             PluginPermissions.Network => "允许插件进程连接外部网络（OS 沙箱据此放行出站连接；沙箱不可用时无法限制联网）",
             PluginPermissions.Subprocesses => "允许插件创建额外子进程（例如随包采集器），可在下方限定最多数量；Windows 沙箱按该上限约束整个 Job 的活跃进程数",
+            PluginPermissions.SteamAccess when !OperatingSystem.IsWindows() =>
+                "当前平台不支持 Steam 采集权限：Linux 插件宿主无法加载 Windows 的 steam_api64.dll（游戏通过 Steam Play/Proton 运行也不改变宿主进程类型）；仍可在下方手动追加自定义只读位置",
             PluginPermissions.SteamAccess => "只只读放行 Steam 必需文件（steam.exe、steamclient64.dll 等）、steam_api64.dll 与《绝地潜兵 2》用户配置目录；可在下方手动追加自定义只读位置",
             PluginPermissions.AiUse or "UseAI" => "通过主程序代理调用 AI。插件只能提交提示词并获得文本结果，无法读取 API Key；若试图获取或外传密钥，插件会被立即终止并停用。",
             PluginPermissions.UiTheme => "用设计令牌覆盖配色、圆角与字号。插件不能写入样式代码，也不影响任何功能逻辑，可随时一键恢复默认主题。",

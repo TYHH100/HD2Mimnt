@@ -2450,6 +2450,9 @@ See the Conflicts page for details.</value>
   <data name="Options.SymbolicLink" xml:space="preserve">
     <value>Symbolic link</value>
   </data>
+  <data name="Options.SoftLink" xml:space="preserve">
+    <value>Soft link</value>
+  </data>
   <data name="Game.Found" xml:space="preserve">
     <value>Game Found</value>
   </data>
@@ -2554,6 +2557,9 @@ See the Conflicts page for details.</value>
   </data>
   <data name="PluginWebView.RuntimeMissing" xml:space="preserve">
     <value>Microsoft Edge WebView2 Runtime is not installed. Install it and reload this page.</value>
+  </data>
+  <data name="PluginWebView.PlatformUnsupported" xml:space="preserve">
+    <value>Web-based plugin pages require WebView2, which is not available on this platform. Declarative plugin pages remain available.</value>
   </data>
   <data name="PluginWebView.EntryMissing" xml:space="preserve">
     <value>The plugin web page entry is missing or outside the plugin directory.</value>
@@ -3794,7 +3800,7 @@ Last checked: {7}</value>
   <data name="Creator.CompressionHigh" xml:space="preserve"><value>High</value></data>
   <data name="Creator.CompressionUltra" xml:space="preserve"><value>Ultra</value></data>
   <data name="Creator.CompressionHint" xml:space="preserve"><value>Higher levels usually produce smaller files but take more time and memory. 7z uses LZMA2 solid compression.</value></data>
-  <data name="Creator.SevenZipMissing" xml:space="preserve"><value>The bundled 7-Zip tool is missing. Extract the complete application package again.</value></data>
+  <data name="Creator.SevenZipMissing" xml:space="preserve"><value>The bundled 7-Zip tool is missing. Extract the complete application package again, or install 7zip on Linux.</value></data>
   <data name="Creator.ArchiveFormatRequired" xml:space="preserve"><value>Save the mod archive as a .7z or .zip file.</value></data>
   <data name="Creator.Basic" xml:space="preserve"><value>Basic info</value></data>
   <data name="Creator.SourceDirectory" xml:space="preserve"><value>Mod source folder</value></data>
@@ -4225,6 +4231,7 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="AudioPreview.Empty" xml:space="preserve"><value>No previewable audio in the current selection.</value></data>
   <data name="AudioPreview.LoadFailed" xml:space="preserve"><value>Audio load failed: {0}</value></data>
   <data name="AudioPreview.PlaybackFailed" xml:space="preserve"><value>Playback failed: {0}</value></data>
+  <data name="AudioPreview.PlatformUnsupported" xml:space="preserve"><value>Audio preview playback is not supported on this platform.</value></data>
   <data name="AudioPreview.Summary" xml:space="preserve"><value>{0:N0} entries · {1:N0} banks · {2:N0} patches</value></data>
   <data name="AudioPreview.ModifiedCount" xml:space="preserve"><value>{0:N0} of {1:N0} replaced</value></data>
   <data name="AudioPreview.Modified" xml:space="preserve"><value>Replaced</value></data>
@@ -4608,6 +4615,7 @@ Resources read: {3}</value>
   <data name="CpuScheduling.Support.Supported" xml:space="preserve"><value>Heterogeneous cores detected</value></data>
   <data name="CpuScheduling.Support.NoHeterogeneous" xml:space="preserve"><value>No heterogeneous cores detected</value></data>
   <data name="CpuScheduling.Support.Unsupported" xml:space="preserve"><value>Unsupported CPU topology</value></data>
+  <data name="CpuScheduling.Support.PlatformUnsupported" xml:space="preserve"><value>CPU scheduling is supported on Windows only</value></data>
   <data name="CpuScheduling.StatusLabel" xml:space="preserve"><value>Current status</value></data>
   <data name="CpuScheduling.Status.Disabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="CpuScheduling.Status.WaitingForGame" xml:space="preserve"><value>Waiting for the game</value></data>
@@ -5384,5 +5392,8 @@ Resources read: {3}</value>
   </data>
   <data name="UI.CustomReadPathWatermark" xml:space="preserve">
     <value>Enter an absolute file or directory path</value>
+  </data>
+  <data name="Updates.DownloadManually" xml:space="preserve">
+    <value>Download update</value>
   </data>
 </root>

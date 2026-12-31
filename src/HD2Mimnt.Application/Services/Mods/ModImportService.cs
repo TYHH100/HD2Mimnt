@@ -608,7 +608,7 @@ public class ModImportService
     private async Task<HashSet<string>> ExpandNestedArchivesAsync(string root, IProgress<ModImportProgress>? progress,
         CancellationToken cancellationToken)
     {
-        var expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var expanded = new HashSet<string>(PathComparer.Comparer);
         foreach (var archive in EnumerateNestedArchives(root))
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -1070,11 +1070,11 @@ public class ModImportService
 
     private static async Task CopyMigratedDirectoryAsync(ExternalMigrationMod migration, string target, CancellationToken token)
     {
-        var layout = migration.FileLayout.GroupBy(file => Inside(migration.SourcePath, file.SourceRelativePath), StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.Select(file => Inside(target, file.TargetRelativePath)).ToList(), StringComparer.OrdinalIgnoreCase);
+        var layout = migration.FileLayout.GroupBy(file => Inside(migration.SourcePath, file.SourceRelativePath), PathComparer.Comparer)
+            .ToDictionary(group => group.Key, group => group.Select(file => Inside(target, file.TargetRelativePath)).ToList(), PathComparer.Comparer);
         foreach (var file in layout.Keys)
             if (!File.Exists(file)) throw new FileNotFoundException("源资源集合文件不存在", file);
-        var destinations = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var destinations = new HashSet<string>(PathComparer.Comparer);
         foreach (var file in Directory.EnumerateFiles(migration.SourcePath, "*", SearchOption.AllDirectories))
         {
             token.ThrowIfCancellationRequested();

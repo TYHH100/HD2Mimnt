@@ -1,4 +1,5 @@
 using HD2Mimnt.Core.Enums;
+using HD2Mimnt.Core.IO;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -54,8 +55,7 @@ internal static class GameInstallationPaths
            && HellForgeRootMarkers.Any(marker => File.Exists(Path.Combine(path, marker)));
 
     private static bool IsHellForgeGameSubdirectory(string path)
-        => string.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), "game",
-               StringComparison.OrdinalIgnoreCase)
+        => PathComparer.Equals(Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), "game")
            && Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path)) is { } parent
            && IsHellForgeRoot(parent);
 

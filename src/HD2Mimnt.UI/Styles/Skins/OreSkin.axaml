@@ -26,7 +26,7 @@
   <SolidColorBrush x:Key="NotificationSurfaceBrush" Color="#3A3A3A" Opacity="0.97"/>
 
   <!-- 外置字体缺失时的回退；命中应用目录的 Monocraft.ttf 时由 DisplayFontService 覆盖这一项。 -->
-  <FontFamily x:Key="DisplayFontFamily">Segoe UI Variable, Segoe UI, Microsoft YaHei UI</FontFamily>
+  <FontFamily x:Key="DisplayFontFamily">Segoe UI Variable, Segoe UI, Microsoft YaHei UI, Noto Sans CJK SC, Source Han Sans SC, WenQuanYi Micro Hei, Noto Sans, Ubuntu, DejaVu Sans, sans-serif</FontFamily>
   <BoxShadows x:Key="CardShadow">0 0 0 2 #0B0B0B</BoxShadows>
   <Thickness x:Key="CardBorderThickness">2</Thickness>
   <!-- 顶部导航浮雕走资源键：从 Application.Styles 移除皮肤样式不会撤销已生效的 setter，只有 DynamicResource 值随字典卸载回落。 -->

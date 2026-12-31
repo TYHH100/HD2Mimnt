@@ -1,10 +1,11 @@
 using System.Diagnostics;
 using System.Text;
 using HD2Mimnt.Core.Entities;
+using HD2Mimnt.Core.Platforms;
 
 namespace HD2Mimnt.Infrastructure.Archive;
 
-/// <summary>通过随程序分发的 7za 写入 LZMA2 固实压缩包。</summary>
+/// <summary>通过随程序分发的 7za（Linux 为 7zz）写入 LZMA2 固实压缩包。</summary>
 public static class SevenZipArchiveWriter
 {
     public static async Task CreateAsync(string archivePath, string source, string? sourceList,
@@ -32,8 +33,10 @@ public static class SevenZipArchiveWriter
 
     private static string ResolveExecutable()
     {
-        var executable = Path.Combine(AppContext.BaseDirectory, "Tools", "7zip", "7za.exe");
-        if (!File.Exists(executable)) throw new FileNotFoundException("Creator.SevenZipMissing", executable);
+        var executable = SevenZipToolLocator.Find(AppContext.BaseDirectory, OperatingSystem.IsWindows());
+        if (executable is null)
+            throw new FileNotFoundException("Creator.SevenZipMissing", SevenZipToolLocator.Resolve(AppContext.BaseDirectory));
+        SevenZipToolLocator.EnsureExecutable(executable);
         return executable;
     }
 

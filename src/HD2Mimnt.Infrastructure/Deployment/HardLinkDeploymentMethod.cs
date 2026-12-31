@@ -51,15 +51,12 @@ public class HardLinkDeploymentMethod : IDeploymentMethod
             }
         }
 
-        // 检查源和目标是否在同一卷上
+        // 检查源和目标是否在同一卷上（Windows 按盘符根，Linux 按 statx 设备号）
         try
         {
-            var sourceRoot = Path.GetPathRoot(Path.GetFullPath(sourceDirectory));
-            var targetRoot = Path.GetPathRoot(Path.GetFullPath(targetDirectory));
-
-            if (!string.Equals(sourceRoot, targetRoot, StringComparison.OrdinalIgnoreCase))
+            if (!FileIdentity.IsSameVolume(sourceDirectory, targetDirectory))
             {
-                return (false, $"Hard links require source and target to be on the same volume. Source: {sourceRoot}, Target: {targetRoot}");
+                return (false, $"Hard links require source and target to be on the same volume. Source: {sourceDirectory}, Target: {targetDirectory}");
             }
         }
         catch (Exception ex)
@@ -148,11 +145,8 @@ public class HardLinkDeploymentMethod : IDeploymentMethod
                 Directory.CreateDirectory(targetDir);
             }
 
-            // 检查源和目标是否在同一卷上
-            var sourceRoot = Path.GetPathRoot(Path.GetFullPath(sourcePath));
-            var targetRoot = Path.GetPathRoot(Path.GetFullPath(targetPath));
-
-            if (!string.Equals(sourceRoot, targetRoot, StringComparison.OrdinalIgnoreCase))
+            // 检查源和目标是否在同一卷上（Windows 按盘符根，Linux 按 statx 设备号）
+            if (!FileIdentity.IsSameVolume(sourcePath, targetPath))
             {
                 progress?.Report($"Failed: Source and target must be on the same volume");
                 return false;

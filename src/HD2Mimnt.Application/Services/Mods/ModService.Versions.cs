@@ -186,13 +186,13 @@ public partial class ModService
         }
         return new(changes
             .OrderBy(change => change.Kind)
-            .ThenBy(change => change.Path, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(change => change.Path, PathComparer.Comparer)
             .ToList());
     }
 
     private static Dictionary<string, (string FullPath, long Size)> IndexVersionFiles(string root, CancellationToken token)
     {
-        var files = new Dictionary<string, (string FullPath, long Size)>(StringComparer.OrdinalIgnoreCase);
+        var files = new Dictionary<string, (string FullPath, long Size)>(PathComparer.Comparer);
         foreach (var file in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
         {
             token.ThrowIfCancellationRequested();

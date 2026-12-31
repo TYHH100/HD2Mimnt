@@ -63,12 +63,17 @@ public partial class SettingsViewModel
         _ => "-"
     };
 
+    /// <summary>CPU 调度仅 Windows 提供；Linux 设置页隐藏整个分区。</summary>
+    public bool IsCpuSchedulingSupported => OperatingSystem.IsWindows();
+
     public string CpuSchedulingSupportText => _cpuSchedulingTopology switch
     {
         null => Localize("CpuScheduling.Support.NotLoaded"),
         { Supported: true } => Localize("CpuScheduling.Support.Supported"),
         { Reason: var reason } when reason.StartsWith("no heterogeneous", StringComparison.Ordinal)
             => Localize("CpuScheduling.Support.NoHeterogeneous"),
+        { Reason: var reason } when reason.StartsWith("platform unsupported", StringComparison.Ordinal)
+            => Localize("CpuScheduling.Support.PlatformUnsupported"),
         _ => Localize("CpuScheduling.Support.Unsupported")
     };
 

@@ -3,6 +3,7 @@ using System.IO.Pipes;
 using System.Security.Cryptography;
 using System.Text;
 using HD2Mimnt.Core;
+using HD2Mimnt.Core.IPC;
 
 namespace HD2Mimnt.UI.Services;
 
@@ -23,19 +24,17 @@ public sealed class BrowserProtocolHost : IDisposable
     {
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(scope)));
         _pipeName = "HD2Mimnt-" + hash;
-        _instance = new Mutex(false, @"Local\" + _pipeName, out var created);
+        _instance = new Mutex(false, BuildMutexName(_pipeName), out var created);
         IsPrimary = created;
         _listener = created ? ListenAsync() : Task.CompletedTask;
     }
 
-    public static string GetScope()
-    {
-        var data = Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH");
-        var directory = string.IsNullOrWhiteSpace(data)
-            ? RuntimeDataPaths.GetDefaultApplicationDataPath()
-            : Path.GetFullPath(data);
-        return Environment.UserDomainName + "\\" + Environment.UserName + ":" + directory.TrimEnd('\\', '/').ToUpperInvariant();
-    }
+    /// <summary>Windows 用 Local 会话命名空间；Linux 使用当前用户作用域的普通名称。</summary>
+    internal static string BuildMutexName(string pipeName)
+        => OperatingSystem.IsWindows() ? @"Local\" + pipeName : pipeName;
+
+    // 与 CLI 管道共用同一作用域算法，避免两处各算一套导致 Linux 上大小写/域前缀口径漂移。
+    public static string GetScope() => CliPipeProtocol.GetScope();
 
     public static string GetProtocolArgument(IEnumerable<string> args)
         => args.FirstOrDefault(value => IsProtocolArgument(value)) ?? "";

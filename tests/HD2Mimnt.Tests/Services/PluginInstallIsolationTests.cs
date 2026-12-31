@@ -1,3 +1,4 @@
+﻿using HD2Mimnt.TestSupport;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
@@ -109,10 +110,10 @@ public class PluginInstallIsolationTests : IDisposable
         Assert.True(File.Exists(Path.Combine(target, "Sample.dll")));
     }
 
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public async Task Uninstall_DirectoryLocked_KeepsRecordsAndReportsError()
     {
-        if (!OperatingSystem.IsWindows()) return; // 仅 Windows 强制独占共享锁阻止删除
 
         var manifestPath = await WriteDotNetPluginAsync(Path.Combine(_root, "download"));
         Plugin? installed = null;

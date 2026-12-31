@@ -13,7 +13,7 @@ public static class PortRegistration
 {
     public static IServiceCollection AddInfrastructurePorts(this IServiceCollection services)
     {
-        services.AddSingleton<IArchivePasswordProtector, DpapiArchivePasswordProtector>();
+        services.AddSingleton<IArchivePasswordProtector, ArchivePasswordProtector>();
         services.AddSingleton<IPasswordArchiveExtractor, SharpCompressArchiveExtractor>();
         services.AddSingleton<IArchiveWriter, SevenZipArchiveWriterAdapter>();
         services.AddSingleton<ILuaExtractor, LuaExtractorAdapter>();

@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using System.Diagnostics;
-using System.Text.RegularExpressions;
 using HD2Mimnt.Core.Enums;
+using HD2Mimnt.Core.Platforms;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -153,14 +153,15 @@ public class GameDetectionService
         }
 
         // 2. 未配置（或显式要求重扫）时检测常见安装位置；文件系统探测放后台线程，避免阻塞 UI
-        var detectedPath = await Task.Run(
+        var detected = await Task.Run(
             async () => await DetectFromCommonLocationsAsync(cancellationToken), cancellationToken);
-        if (detectedPath != null)
+        if (detected is { } found)
         {
-            _logger?.LogInformation("在常见位置找到游戏: {Path}", detectedPath);
+            _logger?.LogInformation("在常见位置找到游戏: {Path}", found.GamePath);
             // 保存检测到的路径
-            await _settingsService.SetSettingAsync(SettingKeys.GamePath, detectedPath);
-            await UpdateGameInfoAsync(detectedPath, GameStatus.Found, GameInstallationMode.Official, cancellationToken);
+            await _settingsService.SetSettingAsync(SettingKeys.GamePath, found.GamePath);
+            await UpdateGameInfoAsync(found.GamePath, GameStatus.Found, GameInstallationMode.Official,
+                cancellationToken, found.SteamLibraryRoot);
             return;
         }
 
@@ -295,8 +296,14 @@ public class GameDetectionService
             await UpdateGameInfoAsync(officialPath, GameStatus.Invalid, mode, cancellationToken);
             throw new InvalidOperationException($"Invalid game directory: {officialPath}");
         }
+        string? detectedLibraryRoot = null;
         if (string.IsNullOrEmpty(officialPath) && autoDetect)
-            officialPath = await Task.Run(() => DetectFromCommonLocationsAsync(cancellationToken), cancellationToken) ?? string.Empty;
+        {
+            var detected = await Task.Run(
+                async () => await DetectFromCommonLocationsAsync(cancellationToken), cancellationToken);
+            officialPath = detected?.GamePath ?? string.Empty;
+            detectedLibraryRoot = detected?.SteamLibraryRoot;
+        }
         cancellationToken.ThrowIfCancellationRequested();
         await _settingsService.SetSettingsAsync(new Dictionary<string, object>
         {
@@ -306,7 +313,8 @@ public class GameDetectionService
             [SettingKeys.GameAutoDetect] = autoDetect
         });
         await UpdateGameInfoAsync(officialPath,
-            string.IsNullOrEmpty(officialPath) ? GameStatus.NotFound : GameStatus.Found, mode, cancellationToken);
+            string.IsNullOrEmpty(officialPath) ? GameStatus.NotFound : GameStatus.Found, mode, cancellationToken,
+            detectedLibraryRoot);
     }
 
     /// <summary>
@@ -351,32 +359,49 @@ public class GameDetectionService
         return valid;
     }
 
-    private async Task<string?> DetectFromCommonLocationsAsync(CancellationToken cancellationToken)
+    private async Task<DetectedGame?> DetectFromCommonLocationsAsync(CancellationToken cancellationToken)
     {
-        foreach (var path in GetCandidateGamePaths())
+        foreach (var candidate in GetCandidateGamePaths())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (ValidateGameDirectory(path))
+            if (ValidateGameDirectory(candidate.GamePath))
             {
-                return path;
+                return candidate;
             }
         }
 
         return null;
     }
 
+    /// <summary>候选安装位置；SteamLibraryRoot 仅在候选来自 Steam 库时填写（用于 Linux 探测 Proton 前缀）。</summary>
+    private readonly record struct DetectedGame(string GamePath, string? SteamLibraryRoot);
+
     /// <summary>
-    /// 候选安装路径，按优先级排列：Steam 注册表与库文件夹扫描 → 常见静态路径 → 全盘符兜底。
+    /// 候选安装路径，按平台生成：Windows 走注册表、静态路径与全盘符兜底；
+    /// Linux 走 Steam 常见根候选、libraryfolders.vdf 与 /mnt、/media、/run/media 挂载点扫描。
+    /// </summary>
+    private IEnumerable<DetectedGame> GetCandidateGamePaths()
+    {
+        if (OperatingSystem.IsWindows())
+            return GetWindowsCandidateGamePaths();
+        if (OperatingSystem.IsLinux())
+            return GetLinuxCandidateGamePaths();
+        return [];
+    }
+
+    /// <summary>
+    /// Windows 候选安装路径，按优先级排列：Steam 注册表与库文件夹扫描 → 常见静态路径 → 全盘符兜底。
     /// 检测语义移植自旧版管理器 SettingsPageViewModel.DetectGame。
     /// </summary>
-    private IEnumerable<string> GetCandidateGamePaths()
+    private IEnumerable<DetectedGame> GetWindowsCandidateGamePaths()
     {
-        var candidates = new List<string>();
-        void Add(string? path)
+        var candidates = new List<DetectedGame>();
+        void Add(string? path, string? libraryRoot = null)
         {
-            if (!string.IsNullOrWhiteSpace(path) && !candidates.Contains(path, StringComparer.OrdinalIgnoreCase))
+            if (!string.IsNullOrWhiteSpace(path) && !candidates.Any(candidate =>
+                    string.Equals(candidate.GamePath, path, StringComparison.OrdinalIgnoreCase)))
             {
-                candidates.Add(path);
+                candidates.Add(new DetectedGame(path, libraryRoot));
             }
         }
 
@@ -386,7 +411,7 @@ public class GameDetectionService
         {
             foreach (var library in GetSteamLibraryFolders(steamPath))
             {
-                Add(Path.Combine(library, "steamapps", "common", "Helldivers 2"));
+                Add(Path.Combine(library, "steamapps", "common", "Helldivers 2"), library);
             }
         }
 
@@ -408,6 +433,92 @@ public class GameDetectionService
         }
 
         return candidates;
+    }
+
+    /// <summary>
+    /// Linux 候选安装路径：各发行版 Steam 根候选（含实测的 ~/.local/share/Steam 与 Snap 版
+    /// ~/snap/steam/common/.local/share/Steam）→ libraryfolders.vdf 登记的额外库 →
+    /// /mnt、/media、/run/media 下未登记的 SteamLibrary 扫描。
+    /// </summary>
+    private IEnumerable<DetectedGame> GetLinuxCandidateGamePaths()
+    {
+        var candidates = new List<DetectedGame>();
+        var seenLibraries = new HashSet<string>(StringComparer.Ordinal);
+        void AddLibrary(string? library)
+        {
+            if (string.IsNullOrWhiteSpace(library) || !Directory.Exists(library)) return;
+            if (!seenLibraries.Add(library)) return;
+            var gamePath = LinuxSteamLocator.GetLibraryGameDirectory(library);
+            if (!candidates.Any(candidate => string.Equals(candidate.GamePath, gamePath, StringComparison.Ordinal)))
+                candidates.Add(new DetectedGame(gamePath, library));
+        }
+
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (string.IsNullOrWhiteSpace(home))
+            home = Environment.GetEnvironmentVariable("HOME") ?? string.Empty;
+        foreach (var root in LinuxSteamLocator.CandidateSteamRoots(
+                     home, Environment.GetEnvironmentVariable("XDG_DATA_HOME")))
+        {
+            if (!Directory.Exists(root)) continue;
+            AddLibrary(root);
+            foreach (var library in ReadLibraryFolders(root))
+                AddLibrary(library);
+        }
+
+        foreach (var library in EnumerateLinuxMountLibraries())
+            AddLibrary(library);
+
+        return candidates;
+    }
+
+    /// <summary>扫描 /mnt、/media、/run/media 下的 Steam 库（最多下探两层，如 /media/&lt;user&gt;/&lt;disk&gt;）。</summary>
+    private static IEnumerable<string> EnumerateLinuxMountLibraries()
+    {
+        var results = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        void AddIfLibrary(string directory)
+        {
+            if (seen.Add(directory) && Directory.Exists(Path.Combine(directory, "steamapps")))
+                results.Add(directory);
+        }
+
+        foreach (var mountRoot in LinuxSteamLocator.MountRoots)
+        {
+            if (!Directory.Exists(mountRoot)) continue;
+            foreach (var directory in EnumerateDirectoriesSafe(mountRoot, maxDepth: 2))
+            {
+                AddIfLibrary(directory);
+                foreach (var libraryName in LinuxSteamLocator.MountLibraryNames)
+                    AddIfLibrary(Path.Combine(directory, libraryName));
+            }
+        }
+
+        return results;
+    }
+
+    private static IEnumerable<string> EnumerateDirectoriesSafe(string root, int maxDepth)
+    {
+        var pending = new Queue<(string Path, int Depth)>();
+        pending.Enqueue((root, 0));
+        while (pending.Count > 0)
+        {
+            var (current, depth) = pending.Dequeue();
+            if (depth >= maxDepth) continue;
+            string[] children;
+            try
+            {
+                children = Directory.GetDirectories(current);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                continue;
+            }
+            foreach (var child in children)
+            {
+                yield return child;
+                pending.Enqueue((child, depth + 1));
+            }
+        }
     }
 
     /// <summary>
@@ -448,7 +559,7 @@ public class GameDetectionService
     }
 
     /// <summary>
-    /// 枚举 Steam 库：Steam 根目录本身是库，其余来自 steamapps\libraryfolders.vdf。
+    /// 枚举 Steam 库：Steam 根目录本身是库，其余来自 steamapps/libraryfolders.vdf。
     /// </summary>
     private IEnumerable<string> GetSteamLibraryFolders(string steamPath)
     {
@@ -463,31 +574,59 @@ public class GameDetectionService
         }
 
         AddLibrary(steamPath);
+        foreach (var path in ReadLibraryFolders(steamPath))
+            AddLibrary(path);
+        return libraries;
+    }
 
+    /// <summary>读取 steamapps/libraryfolders.vdf 登记的库路径（不检查目录存在性）。</summary>
+    private IEnumerable<string> ReadLibraryFolders(string steamPath)
+    {
         try
         {
             var vdfPath = Path.Combine(steamPath, "steamapps", "libraryfolders.vdf");
-            if (File.Exists(vdfPath))
-            {
-                var content = File.ReadAllText(vdfPath);
-                foreach (Match match in Regex.Matches(content, @"""path""\s*""([^""]+)"""))
-                {
-                    AddLibrary(match.Groups[1].Value.Replace(@"\\", @"\"));
-                }
-            }
+            if (!File.Exists(vdfPath))
+                return [];
+            return LinuxSteamLocator.ParseLibraryFolders(File.ReadAllText(vdfPath));
         }
         catch (Exception ex)
         {
             _logger?.LogWarning(ex, "解析 libraryfolders.vdf 失败");
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Linux 下探测该 Steam 库的 Proton 前缀（steamapps/compatdata/553850/pfx）并写入日志；
+    /// 未找到时记录提示（需要在 Steam 为游戏启用 Steam Play 并至少启动一次）。
+    /// </summary>
+    private string? ResolveProtonPrefixForStatus(
+        GameStatus status, GameInstallationMode source, string? steamLibraryRoot)
+    {
+        if (!OperatingSystem.IsLinux() || string.IsNullOrWhiteSpace(steamLibraryRoot)) return null;
+        if (status != GameStatus.Found || source != GameInstallationMode.Official) return null;
+
+        var expected = LinuxSteamLocator.GetProtonPrefixDirectory(steamLibraryRoot);
+        var prefix = LinuxSteamLocator.ResolveProtonPrefix(steamLibraryRoot);
+        if (prefix is null)
+        {
+            _logger?.LogInformation(
+                "Steam 库 {Library} 未检测到 Steam Play 前缀（期望 {Expected}）：请在 Steam 中为 Helldivers 2 启用 Steam Play 并至少启动一次游戏",
+                steamLibraryRoot, expected);
+        }
+        else
+        {
+            _logger?.LogInformation("Steam 库 {Library} 检测到 Steam Play 前缀: {Prefix}", steamLibraryRoot, prefix);
         }
 
-        return libraries;
+        return prefix;
     }
 
     private async Task UpdateGameInfoAsync(string path, GameStatus status, GameInstallationMode source,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, string? steamLibraryRoot = null)
     {
         var oldInfo = CurrentGameInfo;
+        var protonPrefix = ResolveProtonPrefixForStatus(status, source, steamLibraryRoot);
 
         CurrentGameInfo = new GameInfo
         {
@@ -497,7 +636,9 @@ public class GameDetectionService
             LastChecked = DateTime.UtcNow,
             Version = status == GameStatus.Found
                 ? await GetGameVersionAsync(path, cancellationToken)
-                : null
+                : null,
+            SteamLibraryRoot = steamLibraryRoot,
+            ProtonPrefixPath = protonPrefix
         };
 
         // 触发状态变化事件
@@ -522,6 +663,12 @@ public class GameInfo
     public GameStatus Status { get; set; }
     public GameInstallationMode Source { get; set; }
     public DateTime LastChecked { get; set; }
+
+    /// <summary>命中游戏时所在的 Steam 库根目录；来自 Steam 库扫描时才填写。</summary>
+    public string? SteamLibraryRoot { get; set; }
+
+    /// <summary>Linux 下探测到的 Steam Play/Proton 前缀目录（steamapps/compatdata/553850/pfx）；未启用或未启动过游戏时为 null。</summary>
+    public string? ProtonPrefixPath { get; set; }
 }
 
 /// <summary>

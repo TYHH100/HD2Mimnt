@@ -1,6 +1,8 @@
 param(
     [Parameter(Mandatory = $true)]
-    [string]$PublishDir
+    [string]$PublishDir,
+    [ValidateSet('win-x64', 'linux-x64')]
+    [string]$RuntimeIdentifier = 'win-x64'
 )
 
 # 自包含发布布局整理：把构建产物整理成与框架依赖包一致的目录结构。
@@ -18,6 +20,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $entries = 'HD2Mimnt.UI', 'HD2Mimnt.Agent', 'HD2Mimnt.Cli', 'HD2Mimnt.PluginHost', 'HD2Mimnt.Worker'
+$isWindowsTarget = $RuntimeIdentifier -eq 'win-x64'
 $publishDir = (Resolve-Path -LiteralPath $PublishDir).Path
 $libDir = Join-Path $publishDir 'lib'
 
@@ -25,9 +28,13 @@ $libDir = Join-Path $publishDir 'lib'
 # 启动引导链在托管代码执行前由宿主/CLR 加载，无法靠 lib/ 解析回调兜底。
 $keepRoot = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
 foreach ($name in $entries) { [void]$keepRoot.Add("$name.dll") }
-foreach ($name in 'System.Private.CoreLib.dll', 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll', 'clrjit.dll', 'createdump.exe') {
-    [void]$keepRoot.Add($name)
+# 引导链与运行时文件必须在根目录：Windows 为 .dll/.exe，Linux 为 lib*.so / createdump（无后缀）。
+$bootstrapFiles = if ($isWindowsTarget) {
+    'System.Private.CoreLib.dll', 'hostfxr.dll', 'hostpolicy.dll', 'coreclr.dll', 'clrjit.dll', 'createdump.exe'
+} else {
+    'System.Private.CoreLib.dll', 'libhostfxr.so', 'libhostpolicy.so', 'libcoreclr.so', 'libclrjit.so', 'createdump'
 }
+foreach ($name in $bootstrapFiles) { [void]$keepRoot.Add($name) }
 
 # 每个入口的 deps.json 必须存在——自包含发布启用 GenerateDependencyFile 后才有。
 $depsFiles = @()

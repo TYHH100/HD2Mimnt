@@ -33,7 +33,8 @@
                     CornerRadius="12">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" MaxWidth="520">
                     <TextBlock Text="{Binding WebErrorMessage}" TextWrapping="Wrap" HorizontalAlignment="Center"/>
-                    <Button Classes="accent" Content="{loc:Loc PluginWebView.Reload}" Click="OnReloadWebViewClick"/>
+                    <Button Classes="accent" Content="{loc:Loc PluginWebView.Reload}" Click="OnReloadWebViewClick"
+                            IsVisible="{Binding CanReloadWebView}"/>
                 </StackPanel>
             </Border>
         </Grid>

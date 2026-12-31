@@ -13,11 +13,23 @@
     <Version>0.4.1-alpha</Version>
   </PropertyGroup>
 
-  <!-- 本应用仅面向 Windows（DPAPI/GDI+/硬链接/命名管道 CurrentUserOnly）；
-       程序集级声明让 CA1416 只在真正的跨平台边界报告，而不是每个调用点 -->
+  <!-- 目标平台：windows 或 linux。优先显式 HD2TargetOs，其次由 HD2RuntimeIdentifier 或全局 RuntimeIdentifier
+       （命令行 -r）推导，缺省 windows。HD2TargetOs 只用于条件化构建内容与 SupportedOSPlatform 声明。 -->
+  <PropertyGroup>
+    <HD2TargetOs Condition="'$(HD2TargetOs)' == '' and '$(HD2RuntimeIdentifier)' != '' and $(HD2RuntimeIdentifier.StartsWith('linux'))">linux</HD2TargetOs>
+    <HD2TargetOs Condition="'$(HD2TargetOs)' == '' and '$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.StartsWith('linux'))">linux</HD2TargetOs>
+    <HD2TargetOs Condition="'$(HD2TargetOs)' == ''">windows</HD2TargetOs>
+    <!-- 可执行工程默认 RID：本地不传参数仍为 win-x64；Linux 构建建议用 -p:HD2RuntimeIdentifier=linux-x64，
+         避免全局 -r 流入库项目导致 bin/obj 路径错位。 -->
+    <HD2RuntimeIdentifier Condition="'$(HD2RuntimeIdentifier)' == '' and '$(HD2TargetOs)' == 'linux'">linux-x64</HD2RuntimeIdentifier>
+    <HD2RuntimeIdentifier Condition="'$(HD2RuntimeIdentifier)' == ''">win-x64</HD2RuntimeIdentifier>
+  </PropertyGroup>
+
+  <!-- 程序集级 SupportedOSPlatform 声明随目标平台变化：Windows 构建保持原行为，
+       Linux 构建让 CA1416 只在真正的跨平台边界报告（Windows 专属 API 调用处），而不是每个调用点 -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net10.0'">
     <AssemblyAttribute Include="System.Runtime.Versioning.SupportedOSPlatformAttribute">
-      <_Parameter1>windows</_Parameter1>
+      <_Parameter1>$(HD2TargetOs)</_Parameter1>
     </AssemblyAttribute>
   </ItemGroup>
 

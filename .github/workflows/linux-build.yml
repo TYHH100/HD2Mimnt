@@ -1,0 +1,76 @@
+name: Linux Build
+
+# Linux 桌面支持（Phase 0 L-06 / Phase 3 L-32）：
+# 1) linux-build：构建 linux-x64 目标，不产出发布包。UI 工程通过项目引用带上
+#    Agent/Cli/PluginHost/Worker 与全部库工程，构建 UI 即覆盖全部入口。
+# 2) linux-test：在 Linux 上运行平台无关测试子集（排除 Platform=Windows 与慢/性能用例）。
+#    D7 观察期该作业 continue-on-error：已知平台差异只告警，不阻塞 PR；稳定后再转为门禁。
+on:
+  push:
+    branches:
+      - dev
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-build:
+    name: linux-build-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # 用 HD2RuntimeIdentifier 而不是 -r：避免全局 RID 流入库项目造成输出路径错位。
+      - name: Build Linux target
+        run: dotnet build src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -p:HD2RuntimeIdentifier=linux-x64
+
+  linux-test:
+    name: linux-test-observation
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    continue-on-error: true
+    env:
+      DOTNET_NOLOGO: true
+      DOTNET_CLI_TELEMETRY_OPTOUT: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      # bubblewrap 供插件沙箱测试探测；Noto CJK 固定中文字形，避免字体回退影响界面文本断言。
+      - name: Install Linux test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap fonts-noto-cjk
+
+      - name: Test core (platform-neutral subset)
+        run: >
+          dotnet test tests/HD2Mimnt.Tests/HD2Mimnt.Tests.csproj -c Release
+          -p:HD2RuntimeIdentifier=linux-x64
+          --filter "Platform!=Windows&Category!=Slow&Category!=Performance"
+
+      - name: Test UI (platform-neutral subset)
+        run: >
+          dotnet test tests/HD2Mimnt.UITests/HD2Mimnt.UITests.csproj -c Release
+          -p:HD2RuntimeIdentifier=linux-x64
+          --filter "Platform!=Windows&Category!=Performance"

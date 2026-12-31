@@ -220,7 +220,7 @@ internal sealed class DeploymentReconciler
                     .Select(operation => operation.Current!.TargetPath))
                 .Select(DeploymentPlanBuilder.NormalizePath)
                 .OfType<string>()
-                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Distinct(PathComparer.Comparer)
                 .ToList();
             var removedCount = 0;
             progress?.Report(new DeploymentProgress
@@ -313,7 +313,7 @@ internal sealed class DeploymentReconciler
         }
 
         var sameTarget = string.Equals(DeploymentPlanBuilder.NormalizePath(current.TargetPath),
-            desired.TargetPath, StringComparison.OrdinalIgnoreCase);
+            desired.TargetPath, PathComparer.Comparison);
         if (desired.TrustExisting)
         {
             if (sameTarget) return OperationKind.Keep;
@@ -353,11 +353,11 @@ internal sealed class DeploymentReconciler
             .Concat(operations.Where(operation => operation.Kind == OperationKind.MoveReplace)
                 .Select(operation => DeploymentPlanBuilder.NormalizePath(operation.Current!.TargetPath)))
             .Where(path => path != null)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(PathComparer.Comparer);
         var stagedSources = operations.Where(operation => operation.Kind == OperationKind.Move)
             .Select(operation => DeploymentPlanBuilder.NormalizePath(operation.Current!.TargetPath))
             .Where(path => path != null)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(PathComparer.Comparer);
 
         foreach (var operation in operations)
         {
@@ -421,7 +421,7 @@ internal sealed class DeploymentReconciler
                 AppliedAt = now
             };
             record.Files = plan.Files.Where(file => file.ModId == mod.Mod.Id)
-                .OrderBy(file => file.TargetPath, StringComparer.OrdinalIgnoreCase)
+                .OrderBy(file => file.TargetPath, PathComparer.Comparer)
                 .Select(file => new DeploymentFile
                 {
                     Id = matchedIds.TryGetValue((file.ModId, file.SourceKey), out var id) ? id : Guid.NewGuid(),
@@ -452,7 +452,7 @@ internal sealed class DeploymentReconciler
                 || !string.Equals(record.ModVersion, mod.ModVersion, StringComparison.Ordinal)
                 || !string.Equals(record.DeploymentMethod, mod.Method.ToString(), StringComparison.Ordinal)
                 || !string.Equals(record.DeploymentOrder, plan.Order.ToString(), StringComparison.Ordinal)
-                || !string.Equals(record.GamePath, plan.GamePath, StringComparison.OrdinalIgnoreCase))
+                || !PathComparer.Equals(record.GamePath, plan.GamePath))
                 return true;
 
             var desiredFiles = plan.Files.Where(file => file.ModId == mod.Mod.Id).ToList();
@@ -461,16 +461,14 @@ internal sealed class DeploymentReconciler
             {
                 var match = record.Files.FirstOrDefault(file =>
                                 !string.IsNullOrWhiteSpace(file.SourceKey)
-                                && string.Equals(file.SourceKey, desired.SourceKey, StringComparison.OrdinalIgnoreCase))
+                                && PathComparer.Equals(file.SourceKey, desired.SourceKey))
                             ?? record.Files.FirstOrDefault(file =>
-                                string.Equals(DeploymentPlanBuilder.NormalizePath(file.TargetPath), desired.TargetPath,
-                                    StringComparison.OrdinalIgnoreCase));
+                                PathComparer.Equals(DeploymentPlanBuilder.NormalizePath(file.TargetPath), desired.TargetPath));
                 if (match == null
-                    || !string.Equals(DeploymentPlanBuilder.NormalizePath(match.TargetPath), desired.TargetPath,
-                        StringComparison.OrdinalIgnoreCase)
+                    || !PathComparer.Equals(DeploymentPlanBuilder.NormalizePath(match.TargetPath), desired.TargetPath)
                     || !string.Equals(match.Method, desired.Method.ToString(), StringComparison.Ordinal)
-                    || !string.Equals(DeploymentPlanBuilder.NormalizePath(match.SourcePath),
-                        DeploymentPlanBuilder.NormalizePath(desired.SourcePath), StringComparison.OrdinalIgnoreCase))
+                    || !PathComparer.Equals(DeploymentPlanBuilder.NormalizePath(match.SourcePath),
+                        DeploymentPlanBuilder.NormalizePath(desired.SourcePath)))
                     return true;
             }
         }
@@ -498,7 +496,7 @@ internal sealed class DeploymentReconciler
     private void CleanupStaleTemps(DeploymentPlan plan)
     {
         foreach (var directory in plan.Files.Select(file => Path.GetDirectoryName(file.TargetPath)!)
-                     .Distinct(StringComparer.OrdinalIgnoreCase))
+                     .Distinct(PathComparer.Comparer))
         {
             if (!Directory.Exists(directory)) continue;
             try

@@ -38,6 +38,25 @@ public sealed partial class FluentAvaloniaUiTests
             window.UpdateLayout();
 
             Assert.True(view.FindControl<ComboBox>("FontSourceInput")!.IsEffectivelyVisible);
+            // 语言版本变化会重算所有 loc:Loc 绑定：界面字体项曾是 Content 绑定与子控件块撞车，这里校验切换语言后控件块仍在树上。
+            var localization = scope.Services.GetRequiredService<HD2Mimnt.Core.Interfaces.ILocalizationService>();
+            HD2Mimnt.UI.Localization.UiLocalization.Current.Attach(localization);
+            try
+            {
+                foreach (var language in new[] { "en-US", "zh-CN" })
+                {
+                    await localization.SetLanguageAsync(language);
+                    Dispatcher.UIThread.RunJobs();
+                    window.UpdateLayout();
+                    var sourceInput = view.FindControl<ComboBox>("FontSourceInput")!;
+                    Assert.NotNull(TopLevel.GetTopLevel(sourceInput));
+                    Assert.True(sourceInput.IsEffectivelyVisible);
+                }
+            }
+            finally
+            {
+                await localization.SetLanguageAsync("zh-CN");
+            }
             var family = view.FindControl<ComboBox>("FontFamilyInput")!;
             var fileRow = view.FindControl<Grid>("FontFileRow")!;
             Assert.False(family.IsEffectivelyVisible);

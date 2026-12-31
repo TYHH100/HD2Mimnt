@@ -29,7 +29,7 @@ public sealed class ArchivePasswordTests : IDisposable
                 return Task.CompletedTask;
             });
         _settings = new(_repository.Object, _root);
-        _passwords = new(_settings, new DpapiArchivePasswordProtector());
+        _passwords = new(_settings, new ArchivePasswordProtector());
     }
 
     private async Task<string> CreateArchiveAsync(string extension, string password)
@@ -55,7 +55,7 @@ public sealed class ArchivePasswordTests : IDisposable
         Assert.DoesNotContain(secret, persisted);
         Assert.DoesNotContain("常用", persisted);
         Assert.DoesNotContain(secret, entry.ToString());
-        var restarted = new ArchivePasswordService(new SettingsService(_repository.Object, _root), new DpapiArchivePasswordProtector());
+        var restarted = new ArchivePasswordService(new SettingsService(_repository.Object, _root), new ArchivePasswordProtector());
         Assert.Equal(entry, Assert.Single(restarted.Read().Entries));
         Assert.Equal(entry.Id, restarted.Read().DefaultId);
         var updated = await _passwords.SaveAsync("常用", "new value", false);

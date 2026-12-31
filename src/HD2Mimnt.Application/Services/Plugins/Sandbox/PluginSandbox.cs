@@ -86,6 +86,10 @@ public sealed class PluginSandbox : IPluginSandbox
     private readonly WindowsAppContainerSandbox _windows = new();
     private readonly LinuxBubblewrapSandbox _linux = new();
 
+    /// <summary>Linux 上查找可用的 bwrap 可执行文件路径；非 Linux 或未安装返回 null。供启动期能力探测使用。</summary>
+    public static string? FindBubblewrap()
+        => OperatingSystem.IsLinux() ? LinuxBubblewrapSandbox.FindBubblewrap() : null;
+
     public PluginSandboxStatus Probe(PluginSandboxPolicy policy)
     {
         if (!policy.SandboxEnabled)

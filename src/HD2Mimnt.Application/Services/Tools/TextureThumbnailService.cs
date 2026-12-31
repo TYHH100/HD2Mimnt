@@ -1,7 +1,6 @@
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Runtime.InteropServices;
+using SkiaSharp;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.ModelPreview;
@@ -41,22 +40,15 @@ public sealed class TextureThumbnailService(IModRepository mods, IPatchResourceI
         return await Task.Run(() => EncodePng(pixels, preview.Width, preview.Height), token);
     }
 
-    /// <summary>BGRA 像素编码为 PNG；System.Drawing 的 Format32bppArgb 内存布局即 BGRA，可直接拷贝。</summary>
+    /// <summary>BGRA 像素编码为 PNG（SkiaSharp，跨平台）；纹理像素是非预乘 alpha，按 Unpremul 解释。</summary>
     private static byte[] EncodePng(byte[] bgra, int width, int height)
     {
-        using var bitmap = new Bitmap(width, height, PixelFormat.Format32bppArgb);
-        var rectangle = new Rectangle(0, 0, width, height);
-        var data = bitmap.LockBits(rectangle, ImageLockMode.WriteOnly, PixelFormat.Format32bppArgb);
-        try
-        {
-            Marshal.Copy(bgra, 0, data.Scan0, checked(width * height * 4));
-        }
-        finally
-        {
-            bitmap.UnlockBits(data);
-        }
-        using var stream = new MemoryStream();
-        bitmap.Save(stream, ImageFormat.Png);
-        return stream.ToArray();
+        var info = new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Unpremul);
+        using var bitmap = new SKBitmap(info);
+        Marshal.Copy(bgra, 0, bitmap.GetPixels(), checked(width * height * 4));
+        using var pixmap = bitmap.PeekPixels();
+        using var data = pixmap.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidOperationException("PNG 编码失败。");
+        return data.ToArray();
     }
 }

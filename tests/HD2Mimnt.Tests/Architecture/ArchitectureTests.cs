@@ -162,6 +162,52 @@ public class ArchitectureTests
         Assert.True(violations.Count == 0, Format(ArchitectureRules.Ui, violations));
     }
 
+    /// <summary>
+    /// 平台守卫（L-33）：DllImport/LibraryImport 与 Microsoft.Win32.Registry 只能出现在白名单类型中，
+    /// 防止新增裸调用在 Linux 上直接 DllNotFoundException/PlatformNotSupportedException。
+    /// </summary>
+    [Fact]
+    public void WindowsNativeApis_OnlyInWhitelistedTypes_True()
+    {
+        static bool IsWindowsNativeApi(string dependency)
+        {
+            return dependency is "System.Runtime.InteropServices.DllImportAttribute"
+                       or "System.Runtime.InteropServices.LibraryImportAttribute"
+                   || dependency.StartsWith("Microsoft.Win32.Registry", StringComparison.Ordinal);
+        }
+
+        var actual = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach (var module in Modules)
+        {
+            foreach (var type in Map.Value.Types.Where(type => ArchitectureRules.IsIn(type, module)))
+            {
+                var hits = Map.Value.DependenciesOf(type)
+                    .Where(IsWindowsNativeApi)
+                    .Order(StringComparer.Ordinal)
+                    .ToList();
+                if (hits.Count > 0) actual[type] = hits;
+            }
+        }
+
+        var allowed = ArchitectureRules.WindowsNativeApiTypes.ToHashSet(StringComparer.Ordinal);
+        var added = actual.Keys.Where(type => !allowed.Contains(type)).Order(StringComparer.Ordinal).ToList();
+        var removed = allowed.Where(type => !actual.ContainsKey(type)).Order(StringComparer.Ordinal).ToList();
+        if (added.Count == 0 && removed.Count == 0) return;
+
+        var builder = new StringBuilder();
+        builder.AppendLine("Windows 原生 API（DllImport/LibraryImport/Microsoft.Win32.Registry）只能出现在白名单类型中。");
+        builder.AppendLine($"  新增未登记类型 {added.Count} 个：{string.Join(", ", added)}");
+        builder.AppendLine($"  白名单中已无调用、可移除 {removed.Count} 个：{string.Join(", ", removed)}");
+        builder.AppendLine("新增调用前先确认入口有 OperatingSystem.IsWindows() 守卫（或只由带判定的调用方触达），");
+        builder.AppendLine("再登记到 ArchitectureRules.WindowsNativeApiTypes；当前全部调用点：");
+        foreach (var (type, dependencies) in actual.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            builder.AppendLine($"  {type} -> {string.Join(", ", dependencies)}");
+        }
+
+        Assert.Fail(builder.ToString());
+    }
+
     private static Assembly Load(string name)
     {
         var assembly = Assembly.Load(new AssemblyName(name));

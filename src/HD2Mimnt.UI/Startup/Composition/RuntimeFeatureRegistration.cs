@@ -53,11 +53,16 @@ internal static class RuntimeFeatureRegistration
             sp.GetService<ILogger<GameDetectionService>>()));
 
         // 游戏运行时 CPU 调度：拓扑/控制器/观察器都在 Infrastructure，UI 只经过 Application 服务。
-        services.AddSingleton<ICpuTopologyProvider, Win32CpuTopologyProvider>();
+        // CPU 调度仅 Windows 可用；其他平台注册“不支持”拓扑提供器，服务层返回 Unsupported 而不调用 Win32。
+        services.AddSingleton<ICpuTopologyProvider>(_ => OperatingSystem.IsWindows()
+            ? new Win32CpuTopologyProvider()
+            : new UnsupportedCpuTopologyProvider());
         services.AddSingleton<IProcessSchedulingNativeApi, Win32ProcessSchedulingNativeApi>();
         services.AddSingleton<IProcessSchedulingController>(sp => new Win32ProcessSchedulingController(
             sp.GetRequiredService<IProcessSchedulingNativeApi>()));
-        services.AddSingleton<IGameProcessLocator, GameProcessLocator>();
+        services.AddSingleton<IGameProcessLocator>(_ => OperatingSystem.IsWindows()
+            ? new GameProcessLocator()
+            : new HD2Mimnt.Infrastructure.Scheduling.ProtonGameProcessLocator());
         services.AddSingleton<IGameCpuSchedulingService>(sp => new GameCpuSchedulingService(
             sp.GetRequiredService<SettingsService>(),
             sp.GetRequiredService<ICpuTopologyProvider>(),

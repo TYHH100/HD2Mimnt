@@ -166,3 +166,4 @@ __pycache__/
 gmpublisher/
 examples/
 tests/HD2Mimnt.PerformanceTests/TestData/
+.verify-linux-publish/

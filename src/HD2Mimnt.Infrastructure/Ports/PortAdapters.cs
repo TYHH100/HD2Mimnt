@@ -18,7 +18,8 @@ namespace HD2Mimnt.Infrastructure.Ports;
 /// 把静态工具类接到 Core 端口上的薄适配器。适配器不含业务逻辑，只做转发，
 /// 使 Application 只依赖 <see cref="HD2Mimnt.Core.Interfaces"/> 中的端口而无需引用 Infrastructure。
 /// </summary>
-public sealed class DpapiArchivePasswordProtector : IArchivePasswordProtector
+/// <summary>归档密码保护端口适配器：按平台走 <see cref="ArchivePasswordProtection"/>（Windows DPAPI / Linux AES-GCM）。</summary>
+public sealed class ArchivePasswordProtector : IArchivePasswordProtector
 {
     public string Protect(string value) => ArchivePasswordProtection.Protect(value);
 

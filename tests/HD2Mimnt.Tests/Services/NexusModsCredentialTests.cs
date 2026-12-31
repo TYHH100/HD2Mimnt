@@ -1,3 +1,4 @@
+﻿using HD2Mimnt.TestSupport;
 using System.Security.Cryptography;
 using System.Text;
 using HD2Mimnt.Application.Services;
@@ -21,10 +22,10 @@ public sealed class NexusModsCredentialTests
         return new(registry, store, oauth ?? new FakeOAuth(), Options);
     }
 
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public async Task Credentials_ShouldBeEncryptedRestoredAfterDatabaseReopenAndDeletedByLogout()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var root = Path.Combine(Path.GetTempPath(), "HD2Mimnt-Credentials-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "test.db");
@@ -69,10 +70,10 @@ public sealed class NexusModsCredentialTests
         finally { Directory.Delete(root, true); }
     }
 
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public async Task CorruptedCredential_ShouldRejectRestoreAndAllowExplicitReplacement()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var root = Path.Combine(Path.GetTempPath(), "HD2Mimnt-Credentials-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         using var client = new HttpClient();

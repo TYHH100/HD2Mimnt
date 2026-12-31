@@ -1,3 +1,4 @@
+using HD2Mimnt.TestSupport;
 using HD2Mimnt.UI.Services;
 using Microsoft.Win32;
 
@@ -31,9 +32,31 @@ public sealed class BrowserProtocolHostTests
     }
 
     [Fact]
+    public void LinuxDesktopEntry_ShouldDeclareNxmHandlerAndQuoteExecutable()
+    {
+        var root = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "xdg-data"));
+        var desktopPath = WebsiteDownloadLauncher.GetLinuxDesktopFilePath(root);
+        Assert.Equal(Path.Combine(root, "applications", "hd2mimnt.desktop"), desktopPath);
+
+        var entry = WebsiteDownloadLauncher.BuildLinuxDesktopEntry("/opt/HD2 Mimnt/HD2Mimnt.UI", "/opt/HD2 Mimnt/HD2Mimnt.UI.dll");
+        Assert.Contains("[Desktop Entry]\n", entry);
+        Assert.Contains("Exec=\"/opt/HD2 Mimnt/HD2Mimnt.UI\" %u\n", entry);
+        Assert.Contains("MimeType=x-scheme-handler/nxm;\n", entry);
+        Assert.Contains("Type=Application\n", entry);
+
+        var dotnetExec = WebsiteDownloadLauncher.BuildLinuxDesktopExec("/usr/bin/dotnet", "/opt/HD2 Mimnt/HD2Mimnt.UI.dll");
+        Assert.Equal("\"/usr/bin/dotnet\" \"/opt/HD2 Mimnt/HD2Mimnt.UI.dll\" %u", dotnetExec);
+
+        Assert.True(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler(null));
+        Assert.True(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("  \n"));
+        Assert.True(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("hd2mimnt.desktop\n"));
+        Assert.False(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("other-manager.desktop\n"));
+    }
+
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public void Registration_WhenCurrent_ShouldSkipWritesAndRepairMissingEntries()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var path = @"Software\HD2Mimnt-Protocol-Test-" + Guid.NewGuid().ToString("N");
         const string executable = @"C:\Mod Tools\HD2Mimnt.exe";
         var command = WebsiteDownloadLauncher.BuildCommand(executable, "");
@@ -55,10 +78,10 @@ public sealed class BrowserProtocolHostTests
         finally { Registry.CurrentUser.DeleteSubKeyTree(path, false); }
     }
 
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public void Registration_ShouldOfferApplicationWithoutTakingOverNxmHandler()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var path = @"Software\HD2Mimnt-Protocol-Test-" + Guid.NewGuid().ToString("N");
         const string executable = @"C:\Mod Tools\HD2Mimnt.UI.exe";
         var command = WebsiteDownloadLauncher.BuildCommand(executable, "");

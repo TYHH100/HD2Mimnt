@@ -67,6 +67,8 @@ public static class PreviewMemoryReclaimer
 
     private static void TrimWorkingSet()
     {
+        // 收缩工作集是 Windows 专属优化；Linux 等平台没有对应系统调用，跳过即可。
+        if (!OperatingSystem.IsWindows()) return;
         // -1/-1 表示让系统按当前活动页重新裁剪工作集；失败不影响下次预览。
         SetProcessWorkingSetSize(GetCurrentProcess(), new IntPtr(-1), new IntPtr(-1));
     }

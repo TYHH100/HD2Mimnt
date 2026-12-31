@@ -1,18 +1,20 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
-    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <ApplicationManifest Condition="'$(HD2TargetOs)' == 'windows'">app.manifest</ApplicationManifest>
+    <ApplicationIcon Condition="'$(HD2TargetOs)' == 'windows'">Assets\app.ico</ApplicationIcon>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
     <Platforms>AnyCPU;x64</Platforms>
     <PlatformTarget>x64</PlatformTarget>
     <ProductName>HD2Mimnt</ProductName>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(HD2RuntimeIdentifier)</RuntimeIdentifier>
     <!-- 不生成 *.deps.json：自包含发布把所有托管依赖（含运行时程序集）平铺在应用目录，
          宿主缺 deps 时按应用目录探测，实测 UI/Cli 均可运行。
          runtimeconfig.json 仍由宿主按固定文件名读取，且必须带 includedFrameworks 标记自包含。 -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
+    <!-- WebView2 仅在 Windows 目标引入；非 Windows 编译走 PluginWebView2Control/Environment 的占位实现。 -->
+    <DefineConstants Condition="'$(HD2TargetOs)' == 'windows'">$(DefineConstants);HD2_WEBVIEW2</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -74,12 +76,12 @@
       <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
     </PackageReference>
     <PackageReference Include="CommunityToolkit.Mvvm" />
-    <PackageReference Include="Microsoft.Web.WebView2" ExcludeAssets="build;buildTransitive" GeneratePathProperty="true" />
-    <Reference Include="Microsoft.Web.WebView2.Core">
+    <PackageReference Include="Microsoft.Web.WebView2" ExcludeAssets="build;buildTransitive" GeneratePathProperty="true" Condition="'$(HD2TargetOs)' == 'windows'" />
+    <Reference Include="Microsoft.Web.WebView2.Core" Condition="'$(HD2TargetOs)' == 'windows'">
       <HintPath>$(PkgMicrosoft_Web_WebView2)\lib_manual\netcoreapp3.0\Microsoft.Web.WebView2.Core.dll</HintPath>
       <Private>true</Private>
     </Reference>
-    <Content Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll">
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\runtimes\win-x64\native\WebView2Loader.dll" Condition="'$(HD2TargetOs)' == 'windows'">
       <Link>WebView2Loader.dll</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>

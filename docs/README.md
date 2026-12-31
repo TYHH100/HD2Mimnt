@@ -5,6 +5,7 @@
 | 用途 | 入口 |
 | --- | --- |
 | 开发协作与易错点 | [仓库规则](../AGENTS.md)，按索引读取 `agent-guides/` |
+| 平台适配与 Linux 桌面（路径比较、Proton、打包、平台测试） | [platform-and-linux.md](agent-guides/platform-and-linux.md) |
 | 构建与发布流程、版本标签规范 | [RELEASE_PROCESS.md](RELEASE_PROCESS.md) |
 | Nexus Mods 接入、认证与在线更新 | [NEXUS_MODS.md](features/NEXUS_MODS.md) |
 | Ayaka Mods 接入、工具密钥与 OAuth2 配置 | [AYAKA_MODS.md](features/AYAKA_MODS.md) |
@@ -27,6 +28,7 @@
 | HellForge 私服：安装根、玩家档案、会话进度、模组同步、启动设置与日志 | [HELLFORGE_INTEGRATION.md](features/HELLFORGE_INTEGRATION.md) |
 | Nexus Mods v3 API 契约快照 | [nexus_openapi.yaml](references/nexus_openapi.yaml) |
 | 总体设计与路线 | [v2 总体开发计划](plans/HD2Mimnt%20v2%20%E6%80%BB%E4%BD%93%E5%BC%80%E5%8F%91%E8%AE%A1%E5%88%92.md)；计划不等于已实现功能 |
+| Linux 桌面支持实施计划（Proton 默认场景） | [Linux 桌面支持实施计划](plans/HD2Mimnt%20Linux%20%E6%A1%8C%E9%9D%A2%E6%94%AF%E6%8C%81%E5%AE%9E%E6%96%BD%E8%AE%A1%E5%88%92.md) |
 | 自动冲突检查与性能测量边界 | [性能评估](reports/automatic-conflict-check-performance.md) |
 | 1 万模组、配图与大量 SQL 联合压力测试 | [2026-10-17 实测](reports/large-library-performance-2026-10-17.md) |
 | 历史架构、UI、HD2IR 阶段报告 | [归档索引](Archive%20records/README.md) |

@@ -33,7 +33,6 @@ internal delegate Task HellForgeFilePlace(string sourcePath, string destinationP
 /// </summary>
 internal static class HellForgeModExporter
 {
-    private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
 
     public static HellForgeModKind ResolveKind(Mod mod) => TryQualifyAsPack(mod, out _) ? HellForgeModKind.Pack : HellForgeModKind.Flat;
 
@@ -121,7 +120,7 @@ internal static class HellForgeModExporter
         if (selected.Count == 0)
             throw new InvalidDataException($"模组“{mod.Name}”没有可部署的补丁。");
         // 空编号表：每个 bundle 从 0 起按 HD2Mimnt 有效顺序连续编号，HellForge 按 (bundle, 编号) 排序即可复现。
-        var entries = PatchDeploymentPlanner.BuildFiles(selected, new Dictionary<string, int>(PathComparer),
+        var entries = PatchDeploymentPlanner.BuildFiles(selected, new Dictionary<string, int>(PathComparer.Comparer),
             cancellationToken, mod.Path);
 
         var dataDirectory = Path.Combine(exportDirectory, "data");
@@ -375,7 +374,7 @@ internal static class HellForgeModExporter
     private static IEnumerable<(string Rel, string Abs)> EnumeratePackFiles(Mod mod)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.Path));
-        var seen = new HashSet<string>(PathComparer);
+        var seen = new HashSet<string>(PathComparer.Comparer);
         // 根目录的 manifest.json 不搬：导出总要按 HD2Mimnt 清单重写一份（见 ExportAsync），
         // 搬过来也只会在被硬链接时写穿库文件。
 
@@ -404,7 +403,7 @@ internal static class HellForgeModExporter
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.Path));
         var directories = new List<string>();
-        var seen = new HashSet<string>(PathComparer);
+        var seen = new HashSet<string>(PathComparer.Comparer);
         if (mod.Manifest?.Options == null) return directories;
         foreach (var option in mod.Manifest.Options)
         {

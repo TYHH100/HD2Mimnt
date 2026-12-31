@@ -1,4 +1,5 @@
 using HD2Mimnt.Core.IPC;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.PluginHost.IPC;
 using HD2Mimnt.PluginSDK;
 using System.Text.Json;
@@ -31,7 +32,7 @@ class Program
 
         if (string.IsNullOrWhiteSpace(pluginId) || string.IsNullOrEmpty(pipeName))
         {
-            Console.Error.WriteLine("Usage: HD2Mimnt.PluginHost.exe --plugin-id <id> --pipe-name <name>");
+            Console.Error.WriteLine($"Usage: {ExecutablePathResolver.ExecutableName("HD2Mimnt.PluginHost")} --plugin-id <id> --pipe-name <name>");
             return 1;
         }
 

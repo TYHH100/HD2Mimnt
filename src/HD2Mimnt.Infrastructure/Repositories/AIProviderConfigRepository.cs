@@ -8,7 +8,7 @@ namespace HD2Mimnt.Infrastructure.Repositories;
 
 /// <summary>
 /// Repository implementation for AI provider configuration management.
-/// ApiKey 经 DPAPI（IPlatformCredentialStore）加密保存，数据库 ApiKey 列恒为 NULL；
+/// ApiKey 经 IPlatformCredentialStore 本机加密（Windows DPAPI / Linux AES-GCM）保存，数据库 ApiKey 列恒为 NULL；
 /// 读取时若发现旧版本遗留的明文密钥，自动迁移到加密存储并清除列值。
 /// </summary>
 public class AIProviderConfigRepository : IAIProviderConfigRepository

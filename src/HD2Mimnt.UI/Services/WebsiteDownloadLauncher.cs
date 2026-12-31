@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using Microsoft.Win32;
 
 namespace HD2Mimnt.UI.Services;
@@ -8,9 +9,12 @@ public interface IWebsiteDownloadLauncher
     void Open(string url);
 }
 
-/// <summary>向 Windows 登记当前应用，然后打开平台文件网页。</summary>
+/// <summary>向平台登记当前应用的 nxm:// 协议关联（Windows 注册表 / Linux .desktop + xdg-mime），然后打开平台文件网页。</summary>
 public sealed class WebsiteDownloadLauncher : IWebsiteDownloadLauncher
 {
+    public const string LinuxDesktopFileName = "hd2mimnt.desktop";
+    public const string NxmSchemeHandler = "x-scheme-handler/nxm";
+
     public void Open(string url)
     {
         RegisterCurrentApplication();
@@ -19,9 +23,105 @@ public sealed class WebsiteDownloadLauncher : IWebsiteDownloadLauncher
 
     public static void RegisterCurrentApplication()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        if (!OperatingSystem.IsWindows())
+        {
+            RegisterLinux();
+            return;
+        }
         var executable = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定应用执行路径。");
         Register(Registry.CurrentUser, BuildCommand(executable, typeof(App).Assembly.Location), executable);
+    }
+
+    public static string GetLinuxDesktopFilePath(string? xdgDataHome = null)
+    {
+        var root = string.IsNullOrWhiteSpace(xdgDataHome)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            : Path.GetFullPath(xdgDataHome);
+        return Path.Combine(root, "applications", LinuxDesktopFileName);
+    }
+
+    /// <summary>按 XDG 桌面入口规范生成 Exec 行（含 URL 占位 %u）。</summary>
+    public static string BuildLinuxDesktopExec(string executable, string assembly)
+    {
+        if (executable.Contains('"') || assembly.Contains('"')) throw new ArgumentException("应用路径无效。");
+        var parts = new List<string> { QuoteDesktopArgument(executable) };
+        if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+            parts.Add(QuoteDesktopArgument(assembly));
+        parts.Add("%u");
+        return string.Join(' ', parts);
+    }
+
+    public static string BuildLinuxDesktopEntry(string executable, string assembly)
+    {
+        var builder = new StringBuilder();
+        builder.Append("[Desktop Entry]\n");
+        builder.Append("Type=Application\n");
+        builder.Append("Name=HD2Mimnt\n");
+        builder.Append("Comment=Helldivers 2 Mod Manager\n");
+        builder.Append("Exec=").Append(BuildLinuxDesktopExec(executable, assembly)).Append('\n');
+        builder.Append("Icon=hd2mimnt\n");
+        builder.Append("Terminal=false\n");
+        builder.Append("Categories=Game;Utility;\n");
+        builder.Append("MimeType=").Append(NxmSchemeHandler).Append(";\n");
+        builder.Append("NoDisplay=true\n");
+        return builder.ToString();
+    }
+
+    /// <summary>与 Windows 一致不抢占已有第三方默认处理器：仅在未登记或已指向本应用时声明默认。</summary>
+    public static bool ShouldSetLinuxDefaultHandler(string? currentDefault)
+        => string.IsNullOrWhiteSpace(currentDefault)
+           || string.Equals(currentDefault.Trim(), LinuxDesktopFileName, StringComparison.Ordinal);
+
+    private static void RegisterLinux()
+    {
+        var executable = Environment.ProcessPath ?? throw new InvalidOperationException("无法确定应用执行路径。");
+        var desktopPath = GetLinuxDesktopFilePath();
+        var content = BuildLinuxDesktopEntry(executable, typeof(App).Assembly.Location);
+        Directory.CreateDirectory(Path.GetDirectoryName(desktopPath)!);
+        if (!File.Exists(desktopPath) || !string.Equals(File.ReadAllText(desktopPath), content, StringComparison.Ordinal))
+            File.WriteAllText(desktopPath, content, new UTF8Encoding(false));
+        if (!ShouldSetLinuxDefaultHandler(RunLinuxTool("xdg-mime", "query", "default", NxmSchemeHandler))) return;
+        RunLinuxTool("xdg-mime", "default", LinuxDesktopFileName, NxmSchemeHandler);
+    }
+
+    private static string? RunLinuxTool(string fileName, params string[] arguments)
+    {
+        try
+        {
+            var startInfo = new ProcessStartInfo(fileName)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (var argument in arguments) startInfo.ArgumentList.Add(argument);
+            using var process = Process.Start(startInfo);
+            if (process is null) return null;
+            var output = process.StandardOutput.ReadToEnd();
+            process.StandardError.ReadToEnd();
+            if (!process.WaitForExit(3000))
+            {
+                try { process.Kill(true); } catch { /* 工具未退出时放弃 */ }
+                return null;
+            }
+            return process.ExitCode == 0 ? output : null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return null;
+        }
+    }
+
+    private static string QuoteDesktopArgument(string value)
+    {
+        var builder = new StringBuilder("\"");
+        foreach (var ch in value)
+        {
+            if (ch is '"' or '`' or '$' or '\\') builder.Append('\\');
+            builder.Append(ch);
+        }
+        return builder.Append('"').ToString();
     }
 
     public static string BuildCommand(string executable, string assembly)

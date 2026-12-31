@@ -99,7 +99,8 @@ public static class GlassMaterialService
         _applying = true;
         try
         {
-            var requested = IsRequested(variant, intensity, hasBackgroundImage);
+            // 非 Windows（无系统丙烯酸/实时取屏能力）直接按不透明外观处理，不请求透明级别，避免窗口透明后露出黑底。
+            var requested = IsRequested(variant, intensity, hasBackgroundImage) && OperatingSystem.IsWindows();
             MaterialState? state = null;
             var live = false;
 

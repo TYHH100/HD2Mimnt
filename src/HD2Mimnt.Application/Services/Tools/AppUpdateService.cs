@@ -12,11 +12,18 @@ namespace HD2Mimnt.Application.Services;
 public static class AppUpdateConstants
 {
     public const string Repository = "TYHH100/HD2Mimnt";
-    // 发布产物按项目名输出为 HD2Mimnt.UI.exe（AssemblyName 未改写）。
-    public const string MainExecutableName = "HD2Mimnt.UI.exe";
+    // 发布产物按项目名输出：Windows 为 HD2Mimnt.UI.exe，Linux 无 .exe 后缀（AssemblyName 未改写）。
+    public static string MainExecutableName => OperatingSystem.IsWindows() ? "HD2Mimnt.UI.exe" : "HD2Mimnt.UI";
     // CI 并行产出依赖框架与自包含两个包；更新必须选与当前安装形态一致的包，否则覆盖后会丢失运行时或混入旧依赖。
-    public const string AssetNameTemplate = "HD2Mimnt-{0}-win-x64.zip";
-    public const string SelfContainedAssetNameTemplate = "HD2Mimnt-{0}-win-x64-self-contained.zip";
+    public static string AssetNameTemplate => GetAssetNameTemplate(OperatingSystem.IsWindows(), selfContained: false);
+    public static string SelfContainedAssetNameTemplate => GetAssetNameTemplate(OperatingSystem.IsWindows(), selfContained: true);
+    public static string CurrentRuntimeIdentifier => OperatingSystem.IsWindows() ? "win-x64" : "linux-x64";
+    /// <summary>自动更新安装脚本依赖 PowerShell 与 Windows 文件替换语义，Linux 首版仅提示手动下载。</summary>
+    public static bool SupportsAutoInstall => OperatingSystem.IsWindows();
+    /// <summary>按平台与安装形态给出发布包命名模板；Windows 保持既有 zip 资产名。</summary>
+    public static string GetAssetNameTemplate(bool isWindows, bool selfContained) => isWindows
+        ? (selfContained ? "HD2Mimnt-{0}-win-x64-self-contained.zip" : "HD2Mimnt-{0}-win-x64.zip")
+        : (selfContained ? "HD2Mimnt-{0}-linux-x64-self-contained.tar.gz" : "HD2Mimnt-{0}-linux-x64.tar.gz");
     // 自包含安装根目录必有 CoreLib；框架依赖发布把托管 dll 收进 lib/，根目录绝不会有它。
     public const string SelfContainedRuntimeMarker = "System.Private.CoreLib.dll";
     public const string ReleasePageUrl = "https://github.com/TYHH100/HD2Mimnt/releases/latest";
@@ -119,8 +126,10 @@ public sealed class AppUpdateService(
     public async Task<AppUpdateStaging> PrepareAsync(AppUpdateInfo update, IProgress<DownloadProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        if (!AppUpdateConstants.SupportsAutoInstall)
+            throw new InvalidOperationException("当前平台不支持自动安装更新，请打开发布页手动下载新版本。");
         if (string.IsNullOrEmpty(update.AssetUrl))
-            throw new InvalidOperationException("该版本没有找到可自动安装的 win-x64 安装包，请手动下载。");
+            throw new InvalidOperationException($"该版本没有找到可自动安装的 {AppUpdateConstants.CurrentRuntimeIdentifier} 安装包，请手动下载。");
 
         var installDirectory = _installDirectoryOverride ?? AppContext.BaseDirectory;
         EnsureWritable(installDirectory);
@@ -188,6 +197,8 @@ public sealed class AppUpdateService(
 
     public void LaunchPendingInstaller(AppUpdateStaging staging)
     {
+        if (!AppUpdateConstants.SupportsAutoInstall)
+            throw new InvalidOperationException("当前平台不支持自动安装更新，请打开发布页手动下载新版本。");
         if (!File.Exists(staging.InstallerScriptPath))
             throw new FileNotFoundException("安装脚本不存在，请重新下载更新。", staging.InstallerScriptPath);
         logger?.LogInformation("启动应用更新安装脚本：{Script}", staging.InstallerScriptPath);

@@ -1,3 +1,4 @@
+﻿using HD2Mimnt.TestSupport;
 using System.Text;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Interfaces;
@@ -11,10 +12,10 @@ namespace HD2Mimnt.Tests.Services;
 
 public sealed class AyakaModsCredentialTests
 {
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public async Task Key_ShouldRemainSeparateFromNexusEncryptedRestoredAndExplicitlyCleared()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var root = Path.Combine(Path.GetTempPath(), "HD2Mimnt-AyakaCredential-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         var path = Path.Combine(root, "test.db");

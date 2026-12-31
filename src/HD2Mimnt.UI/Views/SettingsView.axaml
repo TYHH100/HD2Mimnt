@@ -161,6 +161,7 @@
                 <RadioButton x:Name="OfficialGameSourceRadio" GroupName="GameSource" Content="{loc:Loc UI.GameSourceOfficial}"
                              IsChecked="{Binding IsOfficialGameSource}" Margin="0,0,20,4"/>
                 <RadioButton x:Name="HellForgeGameSourceRadio" GroupName="GameSource" Content="{loc:Loc UI.GameSourceHellForge}"
+                             IsVisible="{Binding IsHellForgeSourceSupported}"
                              IsChecked="{Binding IsHellForgeGameSource}" Margin="0,0,0,4"/>
               </WrapPanel>
               <TextBlock Text="{loc:Loc UI.GameSourceHelp}" Classes="caption-text" TextWrapping="Wrap"/>
@@ -190,7 +191,9 @@
           <fa:FASettingsExpanderItem x:Name="AutoDetectGameItem" Content="{loc:Loc UI.AutoDetectGameAtStartup}" IsVisible="{Binding IsOfficialGameSource}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch IsChecked="{Binding AutoDetectGame}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
-          <fa:FASettingsExpanderItem x:Name="CpuSchedulingItem" Content="{loc:Loc CpuScheduling.Title}" Description="{loc:Loc CpuScheduling.Description}">
+          <!-- 同界面字体项：不要同时给 Content 绑定 loc 与直接子元素，语言版本变化时绑定回写会顶掉子控件。 -->
+          <fa:FASettingsExpanderItem x:Name="CpuSchedulingItem" Description="{loc:Loc CpuScheduling.Description}"
+                                     IsVisible="{Binding IsCpuSchedulingSupported}">
             <StackPanel Spacing="10">
               <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                 <TextBlock Text="{loc:Loc CpuScheduling.Enable}" VerticalAlignment="Center"/>
@@ -485,7 +488,10 @@
           <fa:FASettingsExpanderItem Content="{loc:Loc UI.Theme}">
             <fa:FASettingsExpanderItem.Footer><ComboBox ItemsSource="{Binding ThemeOptions}" SelectedItem="{Binding Theme}" Width="200"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:LocalizedBinding}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
-          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Appearance.FontSource}" Description="{loc:Loc Settings.Appearance.FontSourceHelp}">
+          <!-- 界面字体：控件块就是 Content，不能再写 Content="{loc:Loc ...}"：ContentControl 的 Content 会被直接子元素
+               覆盖成控件块，而 loc:Loc 绑定在 UiLocalization.Revision 变化（Linux 启动语言检测、切换语言）时会回写标题
+               文本，把整个控件块顶掉，页面只剩空行。标题文案由该块的控件与 Description 表达。 -->
+          <fa:FASettingsExpanderItem Description="{loc:Loc Settings.Appearance.FontSourceHelp}">
             <StackPanel Spacing="8">
               <ComboBox x:Name="FontSourceInput" ItemsSource="{Binding FontSourceOptions}" SelectedItem="{Binding FontSource}"
                         Width="220" HorizontalAlignment="Left">
@@ -598,7 +604,8 @@
                 <TextBlock Text="{loc:LocalizedBinding AppUpdate.LatestVersion, FormatKey=Updates.NewVersionAvailable}" Classes="muted" FontWeight="SemiBold" />
                 <TextBlock IsVisible="{Binding AppUpdate.Changelog, Converter={StaticResource NotNullConverter}}" Text="{Binding AppUpdate.Changelog}" Classes="muted" TextWrapping="Wrap" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                  <Button Content="{loc:Loc Updates.DownloadAndInstall}" Classes="accent" Command="{Binding AppUpdate.DownloadAndInstallCommand}" IsEnabled="{Binding !AppUpdate.IsBusy}" />
+                  <Button Content="{loc:Loc Updates.DownloadAndInstall}" Classes="accent" Command="{Binding AppUpdate.DownloadAndInstallCommand}" IsEnabled="{Binding !AppUpdate.IsBusy}" IsVisible="{Binding AppUpdate.CanAutoInstall}" />
+                  <Button Content="{loc:Loc Updates.DownloadManually}" Classes="accent" Command="{Binding AppUpdate.DownloadManuallyCommand}" IsVisible="{Binding AppUpdate.IsManualDownload}" />
                   <Button Content="{loc:Loc Updates.OpenReleasePage}" Command="{Binding AppUpdate.OpenReleasePageCommand}" />
                   <Button Content="{loc:Loc Common.Cancel}" Command="{Binding AppUpdate.CancelCommand}" IsVisible="{Binding AppUpdate.IsDownloading}" />
                 </StackPanel>

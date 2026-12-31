@@ -1,7 +1,6 @@
 using HD2Mimnt.Core.Interfaces;
 using Microsoft.Extensions.Logging;
-using System.Drawing;
-using System.Drawing.Imaging;
+using SkiaSharp;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -122,17 +121,18 @@ public class ThumbnailService
     }
 
     /// <summary>
-    /// 创建缩略图（实际图像处理）
+    /// 创建缩略图（实际图像处理）；用 SkiaSharp 缩放并编码 PNG，Windows 与 Linux 行为一致。
     /// </summary>
     private void CreateThumbnail(string sourcePath, string targetPath)
     {
-        using var sourceImage = Image.FromFile(sourcePath);
+        using var source = SKBitmap.Decode(sourcePath)
+            ?? throw new InvalidOperationException($"无法解码图片: {sourcePath}");
 
         // 计算缩略图尺寸（保持宽高比）
         int width = ThumbnailWidth;
         int height = ThumbnailHeight;
 
-        var aspectRatio = (double)sourceImage.Width / sourceImage.Height;
+        var aspectRatio = (double)source.Width / source.Height;
         if (aspectRatio > 1)
         {
             height = (int)(width / aspectRatio);
@@ -141,26 +141,25 @@ public class ThumbnailService
         {
             width = (int)(height * aspectRatio);
         }
+        width = Math.Max(1, width);
+        height = Math.Max(1, height);
 
-        // 创建缩略图
-        using var thumbnail = new Bitmap(width, height);
-        using var graphics = Graphics.FromImage(thumbnail);
+        // Mitchell 三次卷积对应原 GDI+ HighQualityBicubic；Skia 的越界采样会钳制到边缘像素，
+        // 不需要 GDI+ 那样额外的 TileFlipXY 镜像。
+        using var thumbnail = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        using (var canvas = new SKCanvas(thumbnail))
+        {
+            canvas.Clear(SKColors.Transparent);
+            using var sourceImage = SKImage.FromBitmap(source);
+            using var paint = new SKPaint { IsAntialias = true };
+            canvas.DrawImage(sourceImage, new SKRect(0, 0, width, height),
+                new SKSamplingOptions(SKCubicResampler.Mitchell), paint);
+        }
 
-        graphics.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.HighQualityBicubic;
-        graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.HighQuality;
-        graphics.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.HighQuality;
-        graphics.CompositingQuality = System.Drawing.Drawing2D.CompositingQuality.HighQuality;
-
-        // 高质量插值会向源图边界外采样（透明黑），放大时边缘像素被晕染；
-        // TileFlipXY 让越界采样镜像回源图，消除缩略图边缘伪影。
-        using var attributes = new ImageAttributes();
-        attributes.SetWrapMode(System.Drawing.Drawing2D.WrapMode.TileFlipXY);
-        graphics.DrawImage(sourceImage,
-            new Rectangle(0, 0, width, height),
-            0, 0, sourceImage.Width, sourceImage.Height,
-            GraphicsUnit.Pixel, attributes);
-
-        // 保存为 PNG
-        thumbnail.Save(targetPath, ImageFormat.Png);
+        using var resultImage = SKImage.FromBitmap(thumbnail);
+        using var encoded = resultImage.Encode(SKEncodedImageFormat.Png, 100)
+            ?? throw new InvalidOperationException("PNG 编码失败。");
+        using var stream = File.Create(targetPath);
+        encoded.SaveTo(stream);
     }
 }

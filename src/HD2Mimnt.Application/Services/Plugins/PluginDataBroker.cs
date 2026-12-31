@@ -5,6 +5,7 @@ using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Enums;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.IO;
 using HD2Mimnt.Core.Resources;
 using HD2Mimnt.PluginSDK;
 using Microsoft.Extensions.Logging;
@@ -282,7 +283,7 @@ public sealed class PluginDataBroker : IPluginDataBroker
             }
         }
 
-        files.Sort((left, right) => string.Compare(left.RelativePath, right.RelativePath, StringComparison.OrdinalIgnoreCase));
+        files.Sort((left, right) => string.Compare(left.RelativePath, right.RelativePath, PathComparer.Comparison));
         return files;
     }
 
@@ -426,7 +427,7 @@ public sealed class PluginDataBroker : IPluginDataBroker
         var trackedTargets = tracked.SelectMany(record => record.Files)
             .Select(file => DeploymentPlanBuilder.NormalizePath(file.TargetPath))
             .OfType<string>()
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .ToHashSet(PathComparer.Comparer);
 
         var plan = await new DeploymentPlanBuilder().BuildProfilePlanAsync(profile, modsById, method, order, gamePath,
             lockLoaders, trackedTargets, cancellationToken).ConfigureAwait(false);
@@ -576,9 +577,9 @@ public sealed class PluginDataBroker : IPluginDataBroker
                     }
                 }
 
-                diff.AddedPaths.Sort(StringComparer.OrdinalIgnoreCase);
-                diff.RemovedPaths.Sort(StringComparer.OrdinalIgnoreCase);
-                diff.ChangedPaths.Sort(StringComparer.OrdinalIgnoreCase);
+                diff.AddedPaths.Sort(PathComparer.Comparer);
+                diff.RemovedPaths.Sort(PathComparer.Comparer);
+                diff.ChangedPaths.Sort(PathComparer.Comparer);
                 return Ok(diff);
             }
             default:
@@ -725,7 +726,7 @@ public sealed class PluginDataBroker : IPluginDataBroker
 
     private static Dictionary<string, long> IndexFilesBySize(Mod mod)
     {
-        var index = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var index = new Dictionary<string, long>(PathComparer.Comparer);
         if (string.IsNullOrWhiteSpace(mod.Path) || !Directory.Exists(mod.Path))
         {
             return index;

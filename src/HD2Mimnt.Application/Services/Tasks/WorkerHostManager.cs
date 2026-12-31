@@ -5,6 +5,7 @@ using System.Text.Json;
 using HD2Mimnt.Application.IPC;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Core.Platforms;
 using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
@@ -34,7 +35,7 @@ public class WorkerHostManager : IWorkerHostManager, IDisposable
         _connectTimeout = connectTimeout ?? TimeSpan.FromSeconds(10);
         // Worker.exe 与主程序同目录（发布流程保证）；测试可注入独立宿主路径。
         _workerExecutablePath = workerExecutablePath
-            ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.Worker.exe");
+            ?? ExecutablePathResolver.Resolve(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.Worker");
     }
 
     public async Task<Guid> StartWorkerAsync(

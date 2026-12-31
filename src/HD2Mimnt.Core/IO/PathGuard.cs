@@ -1,7 +1,7 @@
 namespace HD2Mimnt.Core.IO;
 
 /// <summary>
-/// 共享的“路径必须位于根目录内”校验，统一 GetFullPath 规范化与 Windows 大小写不敏感比较。
+/// 共享的“路径必须位于根目录内”校验，统一 GetFullPath 规范化并按平台比较大小写。
 /// </summary>
 public static class PathGuard
 {
@@ -13,7 +13,7 @@ public static class PathGuard
     {
         var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         var full = Path.GetFullPath(path);
-        return full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        return full.StartsWith(fullRoot + Path.DirectorySeparatorChar, PathComparer.Comparison);
     }
 
     /// <summary>校验路径在根内并返回其绝对路径形式；越界抛 <see cref="InvalidDataException"/>。</summary>

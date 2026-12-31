@@ -9,6 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- 共享源文件由各测试工程按各自 xunit 版本链接编译，本工程不引用测试框架。 -->
+    <Compile Remove="PlatformFactAttribute.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="K4os.Compression.LZ4" />
     <PackageReference Include="Microsoft.Data.Sqlite" />
   </ItemGroup>

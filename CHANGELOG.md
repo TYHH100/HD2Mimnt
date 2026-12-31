@@ -2,6 +2,23 @@
 
 本文件记录已发布版本的变更摘要；发布时按版本追加，详细提交记录见对应 GitHub Release。
 
+## 未发布
+
+- `feat(platform)`：新增 Linux 桌面支持（首版面向 Steam + Steam Play / Proton）：构建与目标平台条件化、凭据 AES-GCM 本地保护、SkiaSharp 缩略图、7z Linux `7zz`、`statx` 文件身份与硬链接同卷判断、分离进程、Linux Steam 库与 Proton 前缀检测、路径大小写比较器 `PathComparer`、`/proc` Proton 进程识别、字体回退与不透明外观降级。
+- `feat(linux)`：Linux 下 `nxm://` 协议通过 `.desktop` + `xdg-mime` 注册（不抢占已有默认处理器）；发布流水线新增 `build-linux`（框架依赖/自包含 `tar.gz`、布局校验、`packaging/linux` 安装脚本与应用图标，图标与 Windows `app.ico` 同源）。
+- `feat(platform)`：Linux 首版明确不支持的能力给出显式提示：插件 Steam 采集权限、HellForge 集成与 CLI 命令、自动更新自动安装（改为手动下载新包）、CPU 核心调度、插件 Web UI、音效预览、玻璃透明背景。
+- `test(platform)`：新增 `PlatformFactAttribute` 与 `Platform=Windows/Linux` trait，`linux-build.yml` 增加观察期平台无关测试作业（`continue-on-error`）；架构守卫新增 Windows 原生 API（`DllImport`/`Microsoft.Win32.Registry`）白名单。
+- `docs(platform)`：新增[平台适配与 Linux 桌面指南](docs/agent-guides/platform-and-linux.md)；README 增加 Linux 支持范围与已知限制说明。
+- `fix(platform)`：修复 Linux 下 `HD2Mimnt.Cli`（及 Agent 管道探测）启动即因 `PipeProbe` 调用 `kernel32!GetFileAttributesW` 抛出 `DllNotFoundException`；Linux 改为探测运行时命名管道套接字 `CoreFxPipe_<name>`。`CliPipeProtocol.GetScope` 与 `BrowserProtocolHost.GetScope` 合并为同一实现（Linux 不折叠大小写、不加域前缀）。
+- `fix(linux)`：`packaging/linux/uninstall.sh` 卸载时清理 `mimeapps.list` 中指向 `hd2mimnt.desktop` 的 `nxm://` 默认关联。
+- `fix(linux)`：Linux 下关闭 Avalonia X11 的 D-Bus 全局菜单导出（`X11PlatformOptions.UseDBusMenu = false`），避免 GNOME Wayland 等没有 `com.canonical.AppMenu.Registrar` 服务的环境启动后产生 `ServiceUnknown` 未观察任务异常与错误通知。
+- `feat(linux)`：Linux 下部署方式的“符号链接”按本地习惯显示为“软链接”（新增 `Options.SoftLink`，Windows 仍显示“符号链接”）；仅显示文案变化，枚举值、设置值与已保存的默认部署方式不变。
+- `fix(linux)`：Linux 下清空 Avalonia X11 的 GLX 渲染器黑名单（默认含 `llvmpipe`、`SVGA3D`），避免无 GPU 加速的虚拟机/桌面回退 Skia 软件合成后模型预览（`OpenGlControlBase`）静默空白；GLX 初始化失败时仍回退软件渲染。
+- `fix(preview)`：模型预览片元着色器改用非保留字 `dataSample`（原 `packed` 在 Mesa 下编译失败导致视口空白），Windows 渲染不受影响。
+- `feat(linux)`：音频预览支持 Linux 输出：NAudio 升级到 3.4.0 并按平台拆分包（Windows 保持 `NAudio.Wasapi`/`NAudio.WinMM` 的 WASAPI→WaveOutEvent 路径不变；Linux 目标改用 `NAudio.Alsa` 的 `AlsaOut` 走系统 ALSA，需安装 `libasound2t64`/`libasound2`），音频预览不再在 Linux 显示“平台不支持”，缺少运行库或无可用输出设备时返回明确失败原因；关于页 NAudio 许可证更新为 MIT。
+- `fix(linux)`：音频预览的播放/暂停/停止/音量图标改用 `UtilityIcon`（FluentAvalonia 内置 Fluent 图标字体），替换仅 Windows 存在的 `Segoe MDL2 Assets` 私用区码点；原先在 Linux 上回退到中文字体显示为乱码汉字。
+- `fix(settings)`：设置 → 外观 → 界面字体在语言版本刷新后丢失字体来源下拉、字体族下拉和预览卡片（Linux 启动语言检测时必现，其他平台切换语言也会触发）：`FASettingsExpanderItem` 同时绑定 `Content` 本地化文本与直接子元素，刷新时标题文本把控件块顶掉；界面字体项去掉冲突的 `Content` 绑定（与 Windows 现有布局一致），CPU 调度项同步修正同类隐患。新增切换语言后控件仍在可视树的回归断言。
+
 ## 0.4.0-alpha — 2026-11-27
 
 - `feat(plugins)`：新增纯网页插件与 WebView2 内嵌 UI，完善 Lua、混合插件和声明式界面运行时；已安装插件整包隔离到独立目录，按插件 ID 存储，卸载不影响源文件与私有数据目录。

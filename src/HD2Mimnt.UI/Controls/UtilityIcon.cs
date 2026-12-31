@@ -23,7 +23,9 @@ public sealed class UtilityIcon : FASymbolIcon
         ["Copy"] = FASymbol.Copy, ["Edit"] = FASymbol.Edit, ["Home"] = FASymbol.Home,
         ["ListOrdered"] = FASymbol.List, ["Warning"] = FASymbol.Important, ["Wrench"] = FASymbol.Repair,
         ["Globe"] = FASymbol.Globe, ["Lock"] = FASymbol.Admin,
-        ["User"] = FASymbol.Contact, ["Download"] = FASymbol.Download, ["Clock"] = FASymbol.Clock
+        ["User"] = FASymbol.Contact, ["Download"] = FASymbol.Download, ["Clock"] = FASymbol.Clock,
+        // 音频预览播放控制：Fluent 图标字体随 FluentAvalonia 打包，Linux 上无需系统字体。
+        ["Play"] = FASymbol.Play, ["Pause"] = FASymbol.Pause, ["Stop"] = FASymbol.Stop, ["Volume"] = FASymbol.Volume
     };
 
     public UtilityIcon()

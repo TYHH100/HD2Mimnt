@@ -7,7 +7,7 @@
     <!-- 发布不生成 *.deps.json，见 UI 工程同名属性说明。 -->
     <GenerateDependencyFile>false</GenerateDependencyFile>
     <!-- 与 UI 相同的 RID：无 deps.json 时原生库（e_sqlite3 等）按 RID 平铺到输出根目录，DllImport 才能找到 -->
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(HD2RuntimeIdentifier)</RuntimeIdentifier>
   </PropertyGroup>
 
   <ItemGroup>

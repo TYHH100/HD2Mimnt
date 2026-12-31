@@ -1,3 +1,4 @@
+#if HD2_WEBVIEW2
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Avalonia;
@@ -478,3 +479,38 @@ public sealed class PluginWebView2Control : NativeControlHost
         PluginWebView2Environment? Environment,
         Func<string, IReadOnlyDictionary<string, JsonElement>, Task<PluginOperationResult>> Execute);
 }
+
+#else
+using System.Text.Json;
+using Avalonia.Controls;
+using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.UI.Localization;
+using HD2Mimnt.UI.Services;
+
+namespace HD2Mimnt.UI.Controls;
+
+/// <summary>非 Windows 目标未引入 WebView2：宿主控件退化为普通空控件，只在配置或重载时报告不支持。</summary>
+public sealed class PluginWebView2Control : Control
+{
+    public event EventHandler<string?>? ErrorChanged;
+
+    public void Configure(
+        string pluginId,
+        string surfaceId,
+        string? entryPath,
+        PluginWebView2Environment? environment,
+        Func<string, IReadOnlyDictionary<string, JsonElement>, Task<PluginOperationResult>> execute)
+        => ErrorChanged?.Invoke(this, UiLocalization.Current["PluginWebView.PlatformUnsupported"]);
+
+    public void SetHostVisible(bool visible)
+    {
+    }
+
+    public void Reset()
+    {
+    }
+
+    public void Reload()
+        => ErrorChanged?.Invoke(this, UiLocalization.Current["PluginWebView.PlatformUnsupported"]);
+}
+#endif

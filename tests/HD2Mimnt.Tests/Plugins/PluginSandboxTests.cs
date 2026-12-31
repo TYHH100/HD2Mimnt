@@ -1,3 +1,4 @@
+﻿using HD2Mimnt.TestSupport;
 using System.Diagnostics;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Entities;
@@ -280,10 +281,10 @@ public class PluginSandboxTests : IDisposable
         Assert.Equal(expected, WindowsAppContainerSandbox.ComputeActiveProcessLimit(maxChildProcesses));
     }
 
-    [Fact]
+    [PlatformFact("Windows")]
+    [Trait("Platform", "Windows")]
     public void AttachKillOnCloseJob_WhenLaunchDisposed_TerminatesBoundProcessTree()
     {
-        if (!OperatingSystem.IsWindows()) return;
 
         using var process = Process.Start(new ProcessStartInfo
         {

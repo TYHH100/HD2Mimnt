@@ -24,7 +24,7 @@ public partial class SettingsViewModel
         new ThirdPartyLicense("K4os.Compression.LZ4", "MIT", "https://github.com/MiloszKrajewski/K4os.Compression.LZ4"),
         new ThirdPartyLicense("BCnEncoder.Net", "MIT OR Unlicense", "https://github.com/Nominom/BCnEncoder.NET"),
         new ThirdPartyLicense("MoonSharp", "BSD-3-Clause", "https://github.com/xanathar/moonsharp"),
-        new ThirdPartyLicense("NAudio", "MS-PL", "https://github.com/naudio/NAudio"),
+        new ThirdPartyLicense("NAudio", "MIT", "https://github.com/naudio/NAudio"),
         new ThirdPartyLicense("NVorbis", "MIT", "https://github.com/NVorbis/NVorbis"),
         new ThirdPartyLicense("Ww2Ogg.Core", "BSD-3-Clause", "https://github.com/coconutbird/ww2ogg-core"),
         new ThirdPartyLicense("7-Zip", "LGPL-2.1+ / BSD", "https://www.7-zip.org/"),

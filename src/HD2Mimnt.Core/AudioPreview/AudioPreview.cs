@@ -108,6 +108,9 @@ public enum AudioPlaybackState
 
 public interface IAudioPlaybackEngine : IDisposable
 {
+    /// <summary>当前平台是否提供音频输出后端（Windows WASAPI/WinMM、Linux ALSA）；不支持时播放请求会返回明确失败。</summary>
+    bool IsSupported { get; }
+
     /// <summary>在音频线程触发：当前播放自然结束或失败。error 为 null 表示自然播完。</summary>
     event Action<AudioEntry, string?>? PlaybackEnded;
 

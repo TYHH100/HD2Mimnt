@@ -404,6 +404,8 @@ public sealed class DigestCommand : IPluginCommand
 
 页面由管理器通过 Avalonia `NativeControlHost` + CoreWebView2 内嵌显示，HTML/CSS/JavaScript 不进入插件进程，插件 DLL 也不进入 UI 进程。对 `dotnet` / `lua` / 混合插件，宿主提供 `window.hd2.invoke`；纯 `web` 插件没有命令运行时，只能使用页面本地 JavaScript。
 
+> 平台说明：WebView2 仅在 Windows 目标的构建中存在。非 Windows（Linux）构建下网页型插件页面显示“当前平台不可用”的占位说明，声明式插件页面与插件命令、权限流程照常可用；后续若接入 WebKitGTK 会另行更新本节。
+
 ```js
 const result = await window.hd2.invoke('dashboard', { name: 'Helldiver' });
 console.log(result.message, result.data);

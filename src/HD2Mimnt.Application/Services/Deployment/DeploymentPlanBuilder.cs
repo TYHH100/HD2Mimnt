@@ -68,7 +68,6 @@ internal sealed class DeploymentPlan
 /// </summary>
 internal sealed class DeploymentPlanBuilder
 {
-    private static readonly StringComparer PathComparer = StringComparer.OrdinalIgnoreCase;
     private static readonly string[] SuffixOrder = ["", ".gpu_resources", ".stream"];
     private readonly ILogger? _logger;
 
@@ -186,8 +185,8 @@ internal sealed class DeploymentPlanBuilder
         var trackedTargets = currentRecords.SelectMany(record => record.Files)
             .Select(file => NormalizePath(file.TargetPath))
             .OfType<string>()
-            .ToHashSet(PathComparer);
-        var nativeTargets = new Dictionary<string, string>(PathComparer);
+            .ToHashSet(PathComparer.Comparer);
+        var nativeTargets = new Dictionary<string, string>(PathComparer.Comparer);
 
         foreach (var record in currentRecords
                      .OrderBy(record => record.DeploymentOrderIndex ?? int.MaxValue)
@@ -262,7 +261,7 @@ internal sealed class DeploymentPlanBuilder
         DeploymentMethod fallbackMethod)
     {
         var recordMethod = ParseMethod(record.DeploymentMethod) ?? fallbackMethod;
-        var patchGroups = new Dictionary<string, SortedDictionary<int, List<PlannedResourceFile>>>(PathComparer);
+        var patchGroups = new Dictionary<string, SortedDictionary<int, List<PlannedResourceFile>>>(PathComparer.Comparer);
         var fixedFiles = new List<PlannedFixedFile>();
         var dataPath = Path.Combine(gamePath, "data");
 
@@ -313,7 +312,7 @@ internal sealed class DeploymentPlanBuilder
         DeploymentMethod method, CancellationToken cancellationToken)
     {
         var selected = PatchDeploymentPlanner.CollectSelectedFiles(mod, optionsJson, cancellationToken);
-        var entries = PatchDeploymentPlanner.BuildFiles(selected, new Dictionary<string, int>(PathComparer),
+        var entries = PatchDeploymentPlanner.BuildFiles(selected, new Dictionary<string, int>(PathComparer.Comparer),
             cancellationToken, mod.Path);
         // 主文件为空或缺失时必须在改动旧部署之前失败。
         foreach (var entry in entries.Where(entry => entry.Suffix.Length == 0))
@@ -354,11 +353,11 @@ internal sealed class DeploymentPlanBuilder
 
     private static void AssignTargets(DeploymentPlan plan)
     {
-        var nextIndexes = new Dictionary<string, int>(PathComparer);
-        var targets = new HashSet<string>(PathComparer);
+        var nextIndexes = new Dictionary<string, int>(PathComparer.Comparer);
+        var targets = new HashSet<string>(PathComparer.Comparer);
         foreach (var mod in plan.Mods)
         {
-            var keys = new HashSet<string>(PathComparer);
+            var keys = new HashSet<string>(PathComparer.Comparer);
             foreach (var resource in mod.Patches)
             {
                 var index = nextIndexes.GetValueOrDefault(resource.Prefix);
@@ -437,8 +436,8 @@ internal sealed class DeploymentPlanBuilder
         var normalizedPath = NormalizePath(path);
         var normalizedRoot = NormalizePath(root);
         if (normalizedPath == null || normalizedRoot == null) return false;
-        if (normalizedPath.Equals(normalizedRoot, StringComparison.OrdinalIgnoreCase)) return true;
-        return normalizedPath.StartsWith(normalizedRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-            || normalizedPath.StartsWith(normalizedRoot + Path.AltDirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+        if (PathComparer.Equals(normalizedPath, normalizedRoot)) return true;
+        return PathComparer.StartsWith(normalizedPath, normalizedRoot + Path.DirectorySeparatorChar)
+            || PathComparer.StartsWith(normalizedPath, normalizedRoot + Path.AltDirectorySeparatorChar);
     }
 }

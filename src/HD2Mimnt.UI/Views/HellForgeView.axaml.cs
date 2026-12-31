@@ -103,9 +103,7 @@ public partial class HellForgeView : UserControl
         if (DataContext is not HellForgeViewModel viewModel || string.IsNullOrEmpty(viewModel.ModsDirectory)) return;
         try
         {
-            var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-            start.ArgumentList.Add(viewModel.ModsDirectory);
-            Process.Start(start);
+            Process.Start(HD2Mimnt.Core.Platforms.PlatformFolderLauncher.CreateOpenDirectory(viewModel.ModsDirectory));
         }
         catch (Exception error)
         {

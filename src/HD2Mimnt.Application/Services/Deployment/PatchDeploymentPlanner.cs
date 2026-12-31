@@ -47,18 +47,18 @@ internal static partial class PatchDeploymentPlanner
             ? plan.Directories
             : FullDirectoryRoots(root, manifest, state);
         var files = new List<string>();
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(PathComparer.Comparer);
         foreach (var relative in directories)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var directory = Path.GetFullPath(Path.Combine(root, relative));
-            if ((!directory.Equals(root, StringComparison.OrdinalIgnoreCase) && !PathGuard.IsInsideRoot(root, directory))
+            if ((!PathComparer.Equals(directory, root) && !PathGuard.IsInsideRoot(root, directory))
                 || !visited.Add(directory) || !Directory.Exists(directory))
                 continue;
 
             // 递归会把未选中的嵌套变体一并部署。
             foreach (var file in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
-                         .OrderBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase))
+                         .OrderBy(Path.GetFileName, PathComparer.Comparer))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var match = PatchNameRegex().Match(Path.GetFileName(file));
@@ -92,7 +92,7 @@ internal static partial class PatchDeploymentPlanner
     {
         var result = new List<FileEntry>();
         var resourceOrdinal = 0;
-        foreach (var directory in selectedFiles.GroupBy(Path.GetDirectoryName, StringComparer.OrdinalIgnoreCase))
+        foreach (var directory in selectedFiles.GroupBy(Path.GetDirectoryName, PathComparer.Comparer))
         {
             var matches = directory.Select(file => (File: file, Match: PatchNameRegex().Match(Path.GetFileName(file)))).ToList();
             foreach (var resource in matches.GroupBy(item => item.Match.Groups[1].Value.ToLowerInvariant()))

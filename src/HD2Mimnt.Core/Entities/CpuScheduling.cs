@@ -120,6 +120,10 @@ public sealed class CpuTopology
         }
     }
 
+    /// <summary>构造“当前平台不可用”的拓扑结果（Linux 等非 Windows 平台使用）。</summary>
+    public static CpuTopology CreateUnsupported(string reason, string? cpuName = null)
+        => new(cpuName ?? string.Empty, [], [], [], [], [], null, false, reason);
+
     public static CpuTopology Analyze(IEnumerable<CpuSetSnapshot> sets, string? cpuName = null)
     {
         var allSets = sets.ToArray();

@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using HD2Mimnt.Application.Services;
 using HD2Mimnt.Core.Migration;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.UI.Localization;
 
 namespace HD2Mimnt.UI.ViewModels;
@@ -14,6 +15,7 @@ public partial class ManagerMigrationViewModel : ObservableObject
     private readonly ExternalManagerMigrationService _import;
     private readonly ExternalManagerExportService _export;
     private readonly SettingsService _settings;
+    private readonly GameDetectionService? _gameDetection;
     private ExternalMigrationPlan? _plan;
     private CancellationTokenSource? _cancellation;
     public Task Completion { get; private set; } = Task.CompletedTask;
@@ -34,24 +36,48 @@ public partial class ManagerMigrationViewModel : ObservableObject
     public bool CanEdit => !IsBusy;
     public bool IsHd2MM => SelectedManager?.Kind == ExternalManagerKind.Helldivers2ModManager;
 
-    public ManagerMigrationViewModel(ExternalManagerMigrationService import, ExternalManagerExportService export, SettingsService settings)
+    public ManagerMigrationViewModel(ExternalManagerMigrationService import, ExternalManagerExportService export,
+        SettingsService settings, GameDetectionService? gameDetection = null)
     {
-        _import = import; _export = export; _settings = settings;
+        _import = import; _export = export; _settings = settings; _gameDetection = gameDetection;
         SelectedManager = Managers[0];
+    }
+
+    /// <summary>
+    /// 外部管理器的默认数据目录：Windows 用 %APPDATA%/%LOCALAPPDATA%；
+    /// Linux 通过 Proton 前缀映射到 drive_c 下对应目录；前缀缺失时返回空字符串，由用户手填。
+    /// </summary>
+    internal static string GetDefaultDataPath(ExternalManagerKind kind, bool isWindows, string? protonPrefix)
+    {
+        if (isWindows)
+        {
+            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+            return kind switch
+            {
+                ExternalManagerKind.Echelon => Path.Combine(appData, "Echelon"),
+                ExternalManagerKind.HD2Arsenal => Path.Combine(localAppData, "hd2arsenal"),
+                _ => Path.Combine(localAppData, "HD2ModManager", "Mods")
+            };
+        }
+        if (string.IsNullOrWhiteSpace(protonPrefix)) return string.Empty;
+        return kind switch
+        {
+            ExternalManagerKind.Echelon => Path.Combine(ProtonPaths.GetWindowsUserAppData(protonPrefix), "Echelon"),
+            ExternalManagerKind.HD2Arsenal => Path.Combine(ProtonPaths.GetWindowsUserLocalAppData(protonPrefix), "hd2arsenal"),
+            _ => Path.Combine(ProtonPaths.GetWindowsUserLocalAppData(protonPrefix), "HD2ModManager", "Mods")
+        };
     }
 
     partial void OnSelectedManagerChanged(MigrationManagerChoice? value)
     {
         if (value == null) return;
-        var prefix = "Migration." + value.Kind + ".";
-        DataPath = _settings.GetSetting(prefix + "DataPath", value.Kind switch
-        {
-            ExternalManagerKind.Echelon => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Echelon"),
-            ExternalManagerKind.HD2Arsenal => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "hd2arsenal"),
-            _ => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HD2ModManager", "Mods")
-        });
-        InstallationPath = _settings.GetSetting(prefix + "InstallationPath", "");
-        ModsPath = _settings.GetSetting(prefix + "ModsPath", "");
+        var settingPrefix = "Migration." + value.Kind + ".";
+        var protonPrefix = _gameDetection?.CurrentGameInfo?.ProtonPrefixPath;
+        DataPath = _settings.GetSetting(settingPrefix + "DataPath",
+            GetDefaultDataPath(value.Kind, OperatingSystem.IsWindows(), protonPrefix));
+        InstallationPath = _settings.GetSetting(settingPrefix + "InstallationPath", "");
+        ModsPath = _settings.GetSetting(settingPrefix + "ModsPath", "");
         OnPropertyChanged(nameof(IsHd2MM)); InvalidatePlan();
     }
     partial void OnDataPathChanged(string value) => InvalidatePlan();

@@ -433,6 +433,26 @@ public sealed partial class FluentAvaloniaUiTests
         finally { window.Close(); app.RequestedThemeVariant = originalTheme; }
     }
 
+    [AvaloniaFact]
+    public async Task DeploymentMethodLabels_ShouldFollowPlatformTerminology()
+    {
+        await using var scope = await UiScope.CreateAsync(systemLanguage: new TestSystemLanguage());
+        var localizer = scope.Services.GetRequiredService<UiLocalization>();
+        var service = scope.Services.GetRequiredService<ILocalizationService>();
+        var linux = OperatingSystem.IsLinux();
+        await service.SetLanguageAsync("zh-CN");
+        Assert.Equal(linux ? "软链接" : "符号链接", localizer.Translate(DeploymentMethod.SymbolicLink));
+        // 保留原资源键与 Windows 术语，供设置值与已有文案反查继续使用。
+        Assert.Equal("符号链接", localizer["Options.SymbolicLink"]);
+        Assert.Equal("软链接", localizer["Options.SoftLink"]);
+        Assert.Equal("硬链接", localizer.Translate(DeploymentMethod.HardLink));
+        Assert.Equal("复制文件", localizer.Translate(DeploymentMethod.Copy));
+        await service.SetLanguageAsync("zh-TW");
+        Assert.Equal(linux ? "軟連結" : "符號連結", localizer.Translate(DeploymentMethod.SymbolicLink));
+        await service.SetLanguageAsync("en-US");
+        Assert.Equal(linux ? "Soft link" : "Symbolic link", localizer.Translate(DeploymentMethod.SymbolicLink));
+    }
+
     private sealed class TestSystemLanguage : ISystemLanguageProvider
     {
         public CultureInfo Culture { get; set; } = CultureInfo.GetCultureInfo("zh-CN");

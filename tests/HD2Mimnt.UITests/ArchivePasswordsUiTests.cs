@@ -20,7 +20,7 @@ public sealed partial class FluentAvaloniaUiTests
     {
         await using var scope = await UiScope.CreateAsync();
         var settings = scope.Services.GetRequiredService<SettingsService>();
-        var passwords = new ArchivePasswordsViewModel(new ArchivePasswordService(settings, new DpapiArchivePasswordProtector()));
+        var passwords = new ArchivePasswordsViewModel(new ArchivePasswordService(settings, new ArchivePasswordProtector()));
         var editor = new ArchivePasswordsControl { DataContext = passwords };
         var window = new Window { Content = editor, Width = 560, Height = 600 };
         try
@@ -37,9 +37,9 @@ public sealed partial class FluentAvaloniaUiTests
             var creation = scope.Services.GetRequiredService<ModCreationViewModel>();
             Assert.True(creation.Passwords.UsePassword);
             Assert.Equal(FakePassword("test ", "pass!word"), creation.Passwords.GetExportPassword());
-            var change = await new ArchivePasswordService(settings, new DpapiArchivePasswordProtector()).SaveAsync("另一个默认", "changed", true);
+            var change = await new ArchivePasswordService(settings, new ArchivePasswordProtector()).SaveAsync("另一个默认", "changed", true);
             Assert.Equal("changed", creation.Passwords.GetExportPassword());
-            await new ArchivePasswordService(settings, new DpapiArchivePasswordProtector()).DeleteAsync(change.Id);
+            await new ArchivePasswordService(settings, new ArchivePasswordProtector()).DeleteAsync(change.Id);
             Assert.Null(creation.Passwords.GetExportPassword());
             passwords.MakeDefault = true;
             await passwords.SaveCommand.ExecuteAsync(null);
@@ -55,7 +55,7 @@ public sealed partial class FluentAvaloniaUiTests
             Assert.True(File.Exists(archive), creation.StatusMessage);
 
             // 清空库后用真实 UI ViewModel 等待密码，错误密码后仍可重试。
-            var service = new ArchivePasswordService(settings, new DpapiArchivePasswordProtector());
+            var service = new ArchivePasswordService(settings, new ArchivePasswordProtector());
             await service.DeleteAsync(Assert.Single(service.Read().Entries).Id);
             var library = scope.Services.GetRequiredService<LibraryViewModel>();
             var import = library.Import;

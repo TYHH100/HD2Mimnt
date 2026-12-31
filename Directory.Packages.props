@@ -2,7 +2,7 @@
 
   <!-- 中央包管理（CPM）：包版本只在此声明，项目引用不带 Version。
        Microsoft.Extensions 全系统一 10.0.11；xunit v2/v3 双轨（runner 3.x 同时支持两者）。
-       System.Drawing.Common 保留 9.0.0（仅 ThumbnailService 使用，升 10 有 GDI 行为风险）。 -->
+       System.Drawing.Common 保留 9.0.0（仅测试工程生成/读取样本图片使用，运行时不依赖 GDI+）。 -->
   <PropertyGroup>
     <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
   </PropertyGroup>
@@ -31,6 +31,9 @@
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.11" />
     <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
     <PackageVersion Include="System.Drawing.Common" Version="9.0.0" />
+    <!-- 图像缩放与 PNG 编解码：与 Avalonia 12 依赖的版本保持一致，避免降级/冲突；Linux 原生库仅 Linux 目标随包 -->
+    <PackageVersion Include="SkiaSharp" Version="3.119.4-preview.1.1" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux" Version="3.119.4-preview.1.1" />
     <PackageVersion Include="SharpCompress" Version="0.50.7" />
     <PackageVersion Include="K4os.Compression.LZ4" Version="1.3.8" />
     <PackageVersion Include="BCnEncoder.Net" Version="2.3.0" />
@@ -38,8 +41,13 @@
     <!-- Lua 插件运行时：纯托管实现，无原生依赖，可在插件宿主进程内沙箱执行脚本 -->
     <PackageVersion Include="MoonSharp" Version="2.0.0" />
 
-    <!-- 音频预览：WEM(Wwise Vorbis) → Ogg 转换与解码播放（仅 Windows 输出） -->
-    <PackageVersion Include="NAudio" Version="2.2.1" />
+    <!-- 音频预览：WEM(Wwise Vorbis) → Ogg 转换与解码播放。
+         NAudio 3 按平台拆分包：Core 跨平台，WinMM/Wasapi 仅 Windows，Alsa 仅 Linux（P/Invoke 系统 libasound.so.2）。
+         项目文件按 HD2TargetOs 条件引用，不要把 NAudio/Alsa 合并成元包（元包会连带 MIDI 且不含 Alsa）。 -->
+    <PackageVersion Include="NAudio.Core" Version="3.4.0" />
+    <PackageVersion Include="NAudio.WinMM" Version="3.4.0" />
+    <PackageVersion Include="NAudio.Wasapi" Version="3.4.0" />
+    <PackageVersion Include="NAudio.Alsa" Version="3.4.0" />
     <PackageVersion Include="NVorbis" Version="0.10.5" />
     <PackageVersion Include="Ww2Ogg.Core" Version="1.0.0" />
 

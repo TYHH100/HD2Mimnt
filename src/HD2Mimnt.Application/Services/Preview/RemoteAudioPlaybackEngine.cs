@@ -5,7 +5,7 @@ using HD2Mimnt.Core.IPC;
 namespace HD2Mimnt.Application.Services;
 
 /// <summary>
-/// 播放引擎代理：实际 WASAPI/NVorbis 播放发生在预览 Worker 进程内，这里只转发命令并缓存
+/// 播放引擎代理：实际解码与音频输出发生在预览 Worker 进程内，这里只转发命令并缓存
 /// Worker 推送的状态。关闭预览会终止 Worker，解码缓冲与音频设备随进程一起释放。
 /// </summary>
 public sealed class RemoteAudioPlaybackEngine : IAudioPlaybackEngine
@@ -23,6 +23,10 @@ public sealed class RemoteAudioPlaybackEngine : IAudioPlaybackEngine
         _session = session;
         _session.EventReceived += OnSessionEvent;
     }
+
+    /// <summary>UI 与预览 Worker 同机同平台；Windows（WASAPI/WinMM）与 Linux（ALSA）提供输出，
+    /// Linux 缺少 libasound 或无可用设备时由 Worker 返回具体失败原因。</summary>
+    public bool IsSupported => OperatingSystem.IsWindows() || OperatingSystem.IsLinux();
 
     public event Action<AudioEntry, string?>? PlaybackEnded;
 

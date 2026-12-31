@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using HD2Mimnt.Core.Platforms;
 using HD2Mimnt.UI.Localization;
 using HD2Mimnt.UI.ViewModels;
 
@@ -26,9 +27,7 @@ public partial class DirectDownloadView : UserControl
         if (DataContext is not DirectDownloadViewModel { HasSavedFile: true } vm) return;
         try
         {
-            var start = new ProcessStartInfo("explorer.exe") { UseShellExecute = true };
-            start.ArgumentList.Add("/select,"); start.ArgumentList.Add(vm.SavedPath);
-            Process.Start(start);
+            Process.Start(PlatformFolderLauncher.CreateRevealFile(vm.SavedPath));
         }
         catch (Exception ex) { vm.StatusMessage = ex.Message; }
     }

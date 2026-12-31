@@ -2411,6 +2411,9 @@
   <data name="Options.SymbolicLink" xml:space="preserve">
     <value>符號連結</value>
   </data>
+  <data name="Options.SoftLink" xml:space="preserve">
+    <value>軟連結</value>
+  </data>
   <data name="Game.Found" xml:space="preserve">
     <value>已找到游戲</value>
   </data>
@@ -2515,6 +2518,9 @@
   </data>
   <data name="PluginWebView.RuntimeMissing" xml:space="preserve">
     <value>未安裝 Microsoft Edge WebView2 Runtime。請安裝後重新載入此頁面。</value>
+  </data>
+  <data name="PluginWebView.PlatformUnsupported" xml:space="preserve">
+    <value>網頁型外掛頁面依賴 WebView2，目前平台不可用；宣告式外掛頁面仍可正常使用。</value>
   </data>
   <data name="PluginWebView.EntryMissing" xml:space="preserve">
     <value>外掛網頁入口不存在或越出外掛目錄。</value>
@@ -3755,7 +3761,7 @@
   <data name="Creator.CompressionHigh" xml:space="preserve"><value>高壓縮</value></data>
   <data name="Creator.CompressionUltra" xml:space="preserve"><value>極限壓縮</value></data>
   <data name="Creator.CompressionHint" xml:space="preserve"><value>等級越高，通常體積越小，耗時及記憶體用量也越高。7z 使用 LZMA2 固實壓縮。</value></data>
-  <data name="Creator.SevenZipMissing" xml:space="preserve"><value>缺少隨程式附帶的 7-Zip 工具，請重新解壓縮完整的程式包。</value></data>
+  <data name="Creator.SevenZipMissing" xml:space="preserve"><value>缺少隨程式附帶的 7-Zip 工具，請重新解壓縮完整的程式包，或在 Linux 上安裝 7zip。</value></data>
   <data name="Creator.ArchiveFormatRequired" xml:space="preserve"><value>請將模組包儲存為 .7z 或 .zip 檔案。</value></data>
   <data name="Creator.Basic" xml:space="preserve"><value>基本資訊</value></data>
   <data name="Creator.SourceDirectory" xml:space="preserve"><value>模組來源目錄</value></data>
@@ -4186,6 +4192,7 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="AudioPreview.Empty" xml:space="preserve"><value>目前選項沒有可預覽的音訊。</value></data>
   <data name="AudioPreview.LoadFailed" xml:space="preserve"><value>音訊讀取失敗：{0}</value></data>
   <data name="AudioPreview.PlaybackFailed" xml:space="preserve"><value>播放失敗：{0}</value></data>
+  <data name="AudioPreview.PlatformUnsupported" xml:space="preserve"><value>目前平台不支援音訊預覽播放。</value></data>
   <data name="AudioPreview.Summary" xml:space="preserve"><value>{0:N0} 條音訊 · {1:N0} 個音訊庫 · {2:N0} 個補丁</value></data>
   <data name="AudioPreview.ModifiedCount" xml:space="preserve"><value>已替換 {0:N0} / {1:N0}</value></data>
   <data name="AudioPreview.Modified" xml:space="preserve"><value>已替換</value></data>
@@ -4569,6 +4576,7 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="CpuScheduling.Support.Supported" xml:space="preserve"><value>已識別異構核心</value></data>
   <data name="CpuScheduling.Support.NoHeterogeneous" xml:space="preserve"><value>未偵測到異構核心</value></data>
   <data name="CpuScheduling.Support.Unsupported" xml:space="preserve"><value>不支援目前 CPU 拓撲</value></data>
+  <data name="CpuScheduling.Support.PlatformUnsupported" xml:space="preserve"><value>目前平台不支援 CPU 調度（僅支援 Windows）</value></data>
   <data name="CpuScheduling.StatusLabel" xml:space="preserve"><value>目前狀態</value></data>
   <data name="CpuScheduling.Status.Disabled" xml:space="preserve"><value>已關閉</value></data>
   <data name="CpuScheduling.Status.WaitingForGame" xml:space="preserve"><value>等待遊戲啟動</value></data>
@@ -5345,5 +5353,8 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   </data>
   <data name="UI.CustomReadPathWatermark" xml:space="preserve">
     <value>輸入檔案或目錄的絕對路徑</value>
+  </data>
+  <data name="Updates.DownloadManually" xml:space="preserve">
+    <value>下載更新包</value>
   </data>
 </root>

@@ -332,6 +332,26 @@ public sealed class AudioPreviewTests : IDisposable
         Assert.Null(engine.CurrentEntry);
     }
 
+    [Fact]
+    public async Task Engine_UnsupportedPlatform_ReportsPlatformErrorWithoutTouchingMedia()
+    {
+        using var engine = new AudioPlaybackEngine(NullLogger<AudioPlaybackEngine>.Instance, isSupported: false);
+        Assert.False(engine.IsSupported);
+        var entry = new AudioEntry(1, AudioEntryOrigin.BankMedia, "x.patch_0", null, 0,
+            Path.Combine(_root, "missing.patch_0"), 0, 10, 2, 48000, AudioEntryIssue.None);
+        var (success, error) = await engine.PlayAsync(entry, CancellationToken.None);
+        Assert.False(success);
+        Assert.NotNull(error);
+        Assert.Contains("not supported", error, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Windows", error);
+        Assert.Equal(AudioPlaybackState.Idle, engine.State);
+        Assert.Null(engine.CurrentEntry);
+        engine.Pause();
+        engine.Resume();
+        Assert.Equal(0, engine.Seek(10));
+        engine.SetVolume(0.3f);
+    }
+
     private async Task<AudioInventoryResult> InspectWithBaseline(IGameAudioBaseline baseline, params Resource[] resources)
     {
         var path = WritePatch(_root, $"{PackageName}.patch_0", resources: resources);

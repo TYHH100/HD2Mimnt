@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Text;
 using HD2Mimnt.Core;
 using HD2Mimnt.Core.IPC;
+using HD2Mimnt.Core.Platforms;
 
 namespace HD2Mimnt.Cli;
 
@@ -79,7 +80,7 @@ internal static class Program
             return await AgentLauncher.RunOnceAsync(agentExe, invocation, tokens,
                 new CancellationTokenSource(timeout + LaunchAgentTimeout).Token);
 
-        Console.Error.WriteLine("未找到 HD2Mimnt.Agent.exe。请把 CLI 与主程序放在同一目录，或用环境变量 HD2MIMNT_AGENT_EXE 指定服务端路径。");
+        Console.Error.WriteLine($"未找到 {ExecutablePathResolver.ExecutableName("HD2Mimnt.Agent")}。请把 CLI 与主程序放在同一目录，或用环境变量 HD2MIMNT_AGENT_EXE 指定服务端路径。");
         return 1;
     }
 
@@ -98,7 +99,7 @@ internal static class Program
 
         var uiExe = UiLauncher.Find();
         if (uiExe == null)
-            return Print(json, 1, "未找到 HD2Mimnt.UI.exe。请把 CLI 与管理器放在同一目录，或用环境变量 HD2MIMNT_UI_EXE 指定主程序路径。");
+            return Print(json, 1, $"未找到 {ExecutablePathResolver.ExecutableName("HD2Mimnt.UI")}。请把 CLI 与管理器放在同一目录，或用环境变量 HD2MIMNT_UI_EXE 指定主程序路径。");
         if (!UiLauncher.TryStart(uiExe))
             return Print(json, 1, "启动管理器失败。");
 
@@ -145,7 +146,7 @@ internal static class Program
 
             var agentExe = AgentLauncher.Find();
             if (agentExe == null)
-                return Print(json, 1, "未找到 HD2Mimnt.Agent.exe。");
+                return Print(json, 1, $"未找到 {ExecutablePathResolver.ExecutableName("HD2Mimnt.Agent")}。");
             if (!AgentLauncher.TryStartServe(agentExe))
                 return Print(json, 1, "启动 Agent 失败。");
 

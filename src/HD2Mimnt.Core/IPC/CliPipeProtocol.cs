@@ -29,14 +29,20 @@ public static class CliPipeProtocol
     /// <summary>请求帧类型标记：控制命令（如 daemon shutdown），服务端处理后不进入命令分发。</summary>
     public const string FrameControl = "control";
 
-    /// <summary>与 UI 的 BrowserProtocolHost.GetScope 相同的作用域：同一用户 + 同一数据目录。</summary>
+    /// <summary>
+    /// 与 UI 的 BrowserProtocolHost.GetScope 共用的作用域：同一用户 + 同一数据目录。
+    /// Windows 路径不区分大小写，统一转大写；Linux 路径区分大小写，不能折叠大小写或加域前缀。
+    /// </summary>
     public static string GetScope()
     {
         var data = Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH");
         var directory = string.IsNullOrWhiteSpace(data)
             ? RuntimeDataPaths.GetDefaultApplicationDataPath()
             : Path.GetFullPath(data);
-        return Environment.UserDomainName + "\\" + Environment.UserName + ":" + directory.TrimEnd('\\', '/').ToUpperInvariant();
+        directory = directory.TrimEnd('\\', '/');
+        return OperatingSystem.IsWindows()
+            ? Environment.UserDomainName + "\\" + Environment.UserName + ":" + directory.ToUpperInvariant()
+            : Environment.UserName + ":" + directory;
     }
 
     private static string Hash(string scope)

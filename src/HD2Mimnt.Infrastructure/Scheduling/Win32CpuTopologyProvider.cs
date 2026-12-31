@@ -9,7 +9,9 @@ namespace HD2Mimnt.Infrastructure.Scheduling;
 public sealed class Win32CpuTopologyProvider : ICpuTopologyProvider
 {
     public CpuTopology GetTopology()
-        => CpuTopology.Analyze(CpuSetNativeApi.Enumerate(), ReadCpuName());
+        => OperatingSystem.IsWindows()
+            ? CpuTopology.Analyze(CpuSetNativeApi.Enumerate(), ReadCpuName())
+            : CpuTopology.CreateUnsupported(UnsupportedCpuTopologyProvider.PlatformReason);
 
     private static string ReadCpuName()
     {

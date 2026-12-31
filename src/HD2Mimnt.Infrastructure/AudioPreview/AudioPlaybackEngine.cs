@@ -1,7 +1,11 @@
 using System.IO;
 using HD2Mimnt.Core.AudioPreview;
 using Microsoft.Extensions.Logging;
+#if HD2_AUDIO_ALSA
+using NAudio.Wave.Alsa;
+#else
 using NAudio.CoreAudioApi;
+#endif
 using NAudio.Wave;
 using NVorbis;
 using Ww2Ogg.Core;
@@ -12,11 +16,23 @@ namespace HD2Mimnt.Infrastructure.AudioPreview;
 /// 播放单个 <see cref="AudioEntry"/>：从模组的 patch 或 .stream 文件读取 WEM 切片，经
 /// ww2ogg 的 .NET 移植转成 Ogg Vorbis（HD2 音频用 aoTuV codebook 编码，先试 AoTuV 再试
 /// 普通 packed codebook —— VorbisReader 构造函数会完整解析 setup 头，因此可用来验证选择），
-/// 再经 NVorbis 解码、WASAPI 渲染。同一时间只播放一个条目；开始新的播放会停掉上一个。
+/// 再经 NVorbis 解码，输出到平台音频后端：Windows 为 WASAPI（不可用时回退 WaveOutEvent），
+/// Linux 为 ALSA（NAudio.Alsa，要求系统有 libasound.so.2）。同一时间只播放一个条目；开始新的播放会停掉上一个。
 /// </summary>
-public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = null) : IAudioPlaybackEngine
+public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = null, bool? isSupported = null) : IAudioPlaybackEngine
 {
+    private const string PlatformUnsupportedMessage = "Audio preview playback is not supported on this platform.";
+#if HD2_AUDIO_ALSA
+    private const string MissingAlsaRuntimeMessage =
+        "Linux audio output requires the ALSA runtime library (libasound.so.2). Install libasound2t64 or libasound2.";
+    private const string AlsaOutputUnavailablePrefix = "ALSA audio output unavailable: ";
+#endif
+
     private readonly object _gate = new();
+    private readonly bool? _isSupported = isSupported;
+
+    /// <summary>Windows 与 Linux 提供音频输出后端；其他平台在播放入口直接返回不支持。</summary>
+    public bool IsSupported => _isSupported ?? (OperatingSystem.IsWindows() || OperatingSystem.IsLinux());
     private int _generation;
     private IWavePlayer? _output;
     private VorbisReader? _reader;
@@ -67,6 +83,12 @@ public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = n
     public async Task<(bool Success, string? Error)> PlayAsync(AudioEntry entry, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(entry);
+
+        if (!IsSupported)
+        {
+            Stop(replaceEntry: true);
+            return (false, PlatformUnsupportedMessage);
+        }
 
         Stop(replaceEntry: true);
         Volatile.Write(ref _state, (int)AudioPlaybackState.Loading);
@@ -143,8 +165,8 @@ public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = n
             {
                 reader?.Dispose();
                 oggStream?.Dispose();
-                lastError = ex.Message;
-                logger?.LogDebug(ex, "WEM conversion/decode with {Codebook} failed", codebook == CodebookLibrary.AoTuV ? "AoTuV" : "Default");
+                lastError = DescribeFailure(ex);
+                logger?.LogDebug(ex, "Audio conversion/decode/output with {Codebook} failed", codebook == CodebookLibrary.AoTuV ? "AoTuV" : "Default");
             }
         }
 
@@ -152,9 +174,37 @@ public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = n
         return (false, lastError);
     }
 
+    /// <summary>把底层输出后端的异常转成用户可读的原因（ALSA 缺库/无设备时给出明确指引）。</summary>
+    private static string DescribeFailure(Exception ex)
+    {
+#if HD2_AUDIO_ALSA
+        if (ex is DllNotFoundException || ex.InnerException is DllNotFoundException)
+            return MissingAlsaRuntimeMessage;
+        if (ex is AlsaException)
+            return AlsaOutputUnavailablePrefix + ex.Message;
+#endif
+        return ex.Message;
+    }
+
     private IWavePlayer CreateOutput(VorbisReader reader, out Action<float> volumeSetter)
     {
         var sampleProvider = new NvorbisFloatSampleProvider(reader);
+#if HD2_AUDIO_ALSA
+        // AlsaOut 内部再经 SampleChannel 做软件音量与单声道处理，喂 float 采样可避免先量化到 16 位再转回浮点。
+        var alsa = new AlsaOut();
+        try
+        {
+            alsa.Init(new NAudio.Wave.SampleProviders.SampleToWaveProvider(sampleProvider));
+            volumeSetter = value => alsa.Volume = value;
+            alsa.PlaybackStopped += OnOutputStopped;
+            return alsa;
+        }
+        catch
+        {
+            alsa.Dispose();
+            throw;
+        }
+#else
         WasapiOut? wasapi = null;
         try
         {
@@ -175,6 +225,7 @@ public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = n
             waveOut.PlaybackStopped += OnOutputStopped;
             return waveOut;
         }
+#endif
     }
 
     public void Pause()
@@ -303,14 +354,6 @@ public sealed class AudioPlaybackEngine(ILogger<AudioPlaybackEngine>? logger = n
 
         public WaveFormat WaveFormat => WaveFormat.CreateIeeeFloatWaveFormat(_reader.SampleRate, _reader.Channels);
 
-        public int Read(float[] buffer, int offset, int count)
-        {
-            if (offset != 0)
-            {
-                // NVorbis 从给定 offset 开始填充；保持 buffer 切片语义。
-                return _reader.ReadSamples(buffer, offset, count);
-            }
-            return _reader.ReadSamples(buffer, 0, count);
-        }
+        public int Read(Span<float> buffer) => _reader.ReadSamples(buffer);
     }
 }

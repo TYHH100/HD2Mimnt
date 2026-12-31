@@ -11,6 +11,10 @@ public sealed class GameProcessLocator : IGameProcessLocator
 {
     public GameProcessInfo? FindGameProcess(string gameDirectory)
     {
+        // 映像路径匹配依赖 Win32 QueryFullProcessImageName；Linux/Proton 进程树识别见 ProtonGameProcessLocator。
+        if (!OperatingSystem.IsWindows())
+            return null;
+
         if (string.IsNullOrWhiteSpace(gameDirectory))
             return null;
 

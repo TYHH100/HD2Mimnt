@@ -25,9 +25,11 @@ class Program
             return;
         }
         try { WebsiteDownloadLauncher.RegisterCurrentApplication(); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
         {
-            ProtocolRegistrationError = "N 网链接接收注册失败，请检查当前用户的注册表写入权限后重启应用。";
+            ProtocolRegistrationError = OperatingSystem.IsWindows()
+                ? "N 网链接接收注册失败，请检查当前用户的注册表写入权限后重启应用。"
+                : "N 网链接接收注册失败，请检查当前用户的协议关联配置后重启应用。";
         }
         ProtocolHost = protocolHost;
         if (protocolLink.Length != 0) protocolHost.Receive(protocolLink);
@@ -64,9 +66,26 @@ class Program
     }
 
     public static AppBuilder BuildAvaloniaApp()
-        => AppBuilder.Configure<App>()
-            .UsePlatformDetect()
+    {
+        var builder = AppBuilder.Configure<App>()
             .LogToTrace();
+        if (OperatingSystem.IsLinux())
+        {
+            // Avalonia X11 后端默认向 com.canonical.AppMenu.Registrar 导出全局菜单。GNOME Wayland（XWayland）
+            // 等环境没有该 D-Bus 服务，启动时会抛 ServiceUnknown 并被 CrashGuard 记为后台未观察异常。
+            // 应用没有原生菜单需要导出，关闭后启动不再访问该服务；Windows 不受影响。
+            // Avalonia 默认把 llvmpipe、SVGA3D 等软件 GL 渲染器列入 GLX 黑名单，命中后整体回退 Skia 软件渲染；
+            // 软件合成器不提供 GPU interop，OpenGlControlBase（模型预览）会静默无法初始化。虚拟机和未启用
+            // 3D 加速的 Linux 桌面普遍使用这类渲染器，清空黑名单让 GLX 路径可用；GLX 初始化失败时仍会回退 Software。
+            builder = builder.With(new X11PlatformOptions
+            {
+                UseDBusMenu = false,
+                GlxRendererBlacklist = []
+            });
+        }
+        return builder
+            .UsePlatformDetect();
+    }
 
     public static void SetAppHost(IHost host)
     {
