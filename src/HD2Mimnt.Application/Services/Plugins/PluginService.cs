@@ -23,6 +23,8 @@ public class PluginService : IPluginService
     private readonly IPluginAuditService? _auditService;
     private readonly PluginAuditContext _auditContext;
     private readonly string? _installedPluginsPath;
+    private readonly IArchiveExtractor? _archiveExtractor;
+    private readonly string? _tempDirectory;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _commandGates = new(StringComparer.OrdinalIgnoreCase);
 
     public PluginService(
@@ -34,7 +36,9 @@ public class PluginService : IPluginService
         IPluginPermissionChecker? permissionChecker = null,
         string? installedPluginsPath = null,
         IPluginAuditService? auditService = null,
-        PluginAuditContext? auditContext = null)
+        PluginAuditContext? auditContext = null,
+        IArchiveExtractor? archiveExtractor = null,
+        string? tempDirectory = null)
     {
         _pluginRepository = pluginRepository;
         _pluginPermissionRepository = pluginPermissionRepository;
@@ -42,11 +46,105 @@ public class PluginService : IPluginService
         _pluginHostManager = pluginHostManager;
         _grantSession = grantSession ?? new PluginGrantSession();
         _installedPluginsPath = string.IsNullOrWhiteSpace(installedPluginsPath) ? null : Path.GetFullPath(installedPluginsPath);
+        _archiveExtractor = archiveExtractor;
+        _tempDirectory = string.IsNullOrWhiteSpace(tempDirectory) ? null : tempDirectory;
         // 权限判定与宿主启动快照共用同一实现；未注入时按现有依赖就地构造
         _permissionChecker = permissionChecker ?? new PluginPermissionChecker(pluginRepository, pluginPermissionRepository, _grantSession);
         _auditService = auditService;
         // 未注入审计上下文时使用独立实例，保证命令追踪标识仍可传给宿主管理器（若其共享同一实例则由 DI 注入）
         _auditContext = auditContext ?? new PluginAuditContext();
+    }
+
+    /// <summary>压缩包安装临时目录前缀；进程被杀残留由启动清扫（CleanupStaleWorkspaces 同目录约定）处理。</summary>
+    private const string ArchiveInstallTempPrefix = "hd2mimnt_plugin_install_";
+
+    public async Task<PluginArchivePreparation> PrepareArchiveInstallAsync(string archivePath, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(archivePath))
+        {
+            throw new FileNotFoundException($"插件包不存在: {archivePath}", archivePath);
+        }
+
+        if (_archiveExtractor is null || string.IsNullOrWhiteSpace(_tempDirectory))
+        {
+            throw new InvalidOperationException("当前环境未配置压缩包解压能力，请解压插件包后选择 manifest.json 安装。");
+        }
+
+        if (!_archiveExtractor.IsArchiveFile(archivePath))
+        {
+            throw new InvalidOperationException(
+                $"不支持的插件包格式: {Path.GetFileName(archivePath)}。请使用 zip/7z/rar 等压缩包，或解压后选择 manifest.json 安装。");
+        }
+
+        var extractDirectory = Path.Combine(_tempDirectory, $"{ArchiveInstallTempPrefix}{Guid.NewGuid():N}");
+        try
+        {
+            await _archiveExtractor.ExtractToDirectoryAsync(archivePath, extractDirectory, cancellationToken);
+            var manifestPath = LocateArchiveManifest(extractDirectory);
+            return new PluginArchivePreparation { ManifestPath = manifestPath, ExtractDirectory = extractDirectory };
+        }
+        catch
+        {
+            // 准备失败（解压出错、找不到或存在多个 manifest）立即清理临时目录；
+            // 成功时由调用方在安装流程结束后清理
+            await CleanupArchiveInstallAsync(extractDirectory, cancellationToken);
+            throw;
+        }
+    }
+
+    public Task CleanupArchiveInstallAsync(string extractDirectory, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(extractDirectory) || !Directory.Exists(extractDirectory))
+        {
+            return Task.CompletedTask;
+        }
+
+        try
+        {
+            Directory.Delete(extractDirectory, recursive: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 临时目录清理失败不阻断安装流程；残留目录带固定前缀，启动清扫会兜底
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// 在解压树中定位 manifest.json：优先压缩包根目录，其次恰好一个包含 manifest.json 的一层子目录
+    /// （兼容压缩包内套一层文件夹的打包习惯）。零个或多个命中均报错，多层包裹不支持，
+    /// 避免把嵌套的示例集合误当成插件包。
+    /// </summary>
+    private static string LocateArchiveManifest(string extractDirectory)
+    {
+        var rootManifest = Path.Combine(extractDirectory, "manifest.json");
+        if (File.Exists(rootManifest))
+        {
+            return rootManifest;
+        }
+
+        string? single = null;
+        foreach (var directory in Directory.EnumerateDirectories(extractDirectory))
+        {
+            var candidate = Path.Combine(directory, "manifest.json");
+            if (!File.Exists(candidate)) continue;
+            if (single is not null)
+            {
+                throw new InvalidOperationException(
+                    "压缩包中包含多个 manifest.json，无法确定插件入口。请解压后手动选择正确的 manifest.json 安装。");
+            }
+
+            single = candidate;
+        }
+
+        if (single is null)
+        {
+            throw new InvalidOperationException(
+                "压缩包中未找到 manifest.json。请确认这是插件包：manifest.json 应位于压缩包根目录或其唯一一层子目录中。");
+        }
+
+        return single;
     }
 
     public Task<PluginOperationResult> InstallPluginAsync(string manifestPath, CancellationToken cancellationToken = default)

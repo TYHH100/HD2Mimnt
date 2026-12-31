@@ -228,8 +228,31 @@ internal static partial class CliHandlers
             PluginInstallConsent? consent = args.Flag("--full-access")
                 ? new PluginInstallConsent { PermissionMode = PluginSDK.PluginPermissions.FullAccessMode }
                 : null;
-            var result = await context.Get<IPluginService>().InstallPluginAsync(positional[0], consent, ct);
-            return ToOperationResponse("安装", result);
+            var service = context.Get<IPluginService>();
+            var path = positional[0];
+            if (path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            {
+                var result = await service.InstallPluginAsync(path, consent, ct);
+                return ToOperationResponse("安装", result);
+            }
+
+            // 插件压缩包（zip/7z 等）：解压临时目录 → 定位 manifest → 安装 → 清理
+            PluginArchivePreparation? preparation = null;
+            try
+            {
+                preparation = await service.PrepareArchiveInstallAsync(path, ct);
+                var result = await service.InstallPluginAsync(preparation.ManifestPath, consent, ct);
+                return ToOperationResponse("安装", result);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or FileNotFoundException or IOException)
+            {
+                return CliCommandResponse.Fail($"安装失败：{ex.Message}");
+            }
+            finally
+            {
+                if (preparation is not null)
+                    await service.CleanupArchiveInstallAsync(preparation.ExtractDirectory, ct);
+            }
         }
 
         public static async Task<CliCommandResponse> EnableAsync(CliCommandContext context, CancellationToken ct)

@@ -357,7 +357,9 @@ internal static class AgentHost
             permissionChecker: sp.GetRequiredService<IPluginPermissionChecker>(),
             installedPluginsPath: locations.InstalledPluginsPath,
             auditService: sp.GetRequiredService<IPluginAuditService>(),
-            auditContext: sp.GetRequiredService<PluginAuditContext>()));
+            auditContext: sp.GetRequiredService<PluginAuditContext>(),
+            archiveExtractor: sp.GetRequiredService<IArchiveExtractor>(),
+            tempDirectory: locations.TempPath));
 
         services.AddSingleton(sp => new SearchService(
             sp.GetRequiredService<IModRepository>(),

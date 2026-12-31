@@ -323,6 +323,36 @@ public partial class PluginManagementViewModel : ObservableObject
     public Task<PluginManifestPreview?> GetManifestPreviewAsync(string manifestPath, CancellationToken cancellationToken = default) =>
         _pluginService.GetManifestPreviewAsync(manifestPath, cancellationToken);
 
+    /// <summary>
+    /// 解压插件压缩包并定位 manifest.json。失败时返回 null 并把原因写入状态栏。
+    /// 返回的准备结果必须在流程结束后调用 <see cref="CleanupArchiveInstallAsync"/> 清理临时目录。
+    /// </summary>
+    public async Task<PluginArchivePreparation?> PrepareArchiveInstallAsync(string archivePath, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await _pluginService.PrepareArchiveInstallAsync(archivePath, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"插件包准备失败：{ex.Message}";
+            return null;
+        }
+    }
+
+    /// <summary>删除压缩包安装的临时解压目录；失败不阻断安装流程（清理失败只写状态栏）。</summary>
+    public async Task CleanupArchiveInstallAsync(string extractDirectory, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await _pluginService.CleanupArchiveInstallAsync(extractDirectory, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"清理插件包临时目录失败：{ex.Message}";
+        }
+    }
+
     [RelayCommand]
     private async Task EnablePluginAsync(PluginItemViewModel? plugin)
     {

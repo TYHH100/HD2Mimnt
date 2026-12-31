@@ -144,7 +144,9 @@ internal static class ModManagementRegistration
             permissionChecker: sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker>(),
             installedPluginsPath: storageLocations.InstalledPluginsPath,
             auditService: sp.GetRequiredService<IPluginAuditService>(),
-            auditContext: sp.GetRequiredService<PluginAuditContext>()));
+            auditContext: sp.GetRequiredService<PluginAuditContext>(),
+            archiveExtractor: sp.GetRequiredService<IArchiveExtractor>(),
+            tempDirectory: storageLocations.TempPath));
 
         services.AddSingleton(sp => new SearchService(
             sp.GetRequiredService<IModRepository>(),

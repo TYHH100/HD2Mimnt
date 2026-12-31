@@ -2306,8 +2306,14 @@
   <data name="UI.ChoosePluginManifest" xml:space="preserve">
     <value>選擇插件 manifest</value>
   </data>
+  <data name="UI.ChoosePluginPackage" xml:space="preserve">
+    <value>選擇插件 manifest 或壓縮包</value>
+  </data>
   <data name="UI.PluginManifest" xml:space="preserve">
     <value>插件 manifest</value>
+  </data>
+  <data name="UI.PluginArchive" xml:space="preserve">
+    <value>插件壓縮包</value>
   </data>
   <data name="UI.SetAsCurrent" xml:space="preserve">
     <value>設為當前</value>

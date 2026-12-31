@@ -2345,8 +2345,14 @@ See the Conflicts page for details.</value>
   <data name="UI.ChoosePluginManifest" xml:space="preserve">
     <value>Choose plugin manifest</value>
   </data>
+  <data name="UI.ChoosePluginPackage" xml:space="preserve">
+    <value>Choose plugin manifest or archive</value>
+  </data>
   <data name="UI.PluginManifest" xml:space="preserve">
     <value>Plugin manifest</value>
+  </data>
+  <data name="UI.PluginArchive" xml:space="preserve">
+    <value>Plugin archive</value>
   </data>
   <data name="UI.SetAsCurrent" xml:space="preserve">
     <value>Set as current</value>

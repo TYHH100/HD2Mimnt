@@ -68,7 +68,7 @@ public class ModImportService
     {
         string[] prefixes =
         {
-            "hd2mimnt_import_", "hd2mimnt_hd2ir_", "HD2Mimnt-HD2CL", "HD2Mimnt-IAS", "HD2Mimnt-MMD"
+            "hd2mimnt_import_", "hd2mimnt_hd2ir_", "hd2mimnt_plugin_install_", "HD2Mimnt-HD2CL", "HD2Mimnt-IAS", "HD2Mimnt-MMD"
         };
         try
         {

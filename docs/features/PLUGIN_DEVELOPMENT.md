@@ -621,7 +621,7 @@ SDK 是**对外契约**，不是独立产品，因此不拆到单独分支：
 - `LuaModCheck` / `LuaHybrid`：Lua 与 DLL 混合。
 - `SandboxProbe` / `EscapeProbe`：脚本层与进程层安全探针。
 
-模板仓库通过本仓库发布的 `HD2Mimnt.PluginSDK` NuGet 包构建。安装时选择对应目标输出目录中的 `manifest.json`，不要只复制单个 DLL。
+模板仓库通过本仓库发布的 `HD2Mimnt.PluginSDK` NuGet 包构建。安装时选择对应目标输出目录中的 `manifest.json`，不要只复制单个 DLL。也可以直接选择插件压缩包（zip/7z/rar 等）：管理器会解压到应用临时目录、定位 manifest.json 并在安装结束后自动清理临时目录；manifest.json 必须位于压缩包根目录或其唯一一层子目录中，压缩包内出现多个 manifest.json 会被拒绝。
 
 ## 9. 调试
 

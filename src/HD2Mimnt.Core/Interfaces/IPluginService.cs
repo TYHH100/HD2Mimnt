@@ -22,6 +22,17 @@ public interface IPluginService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 解压插件压缩包到应用临时目录并定位 manifest.json，只做准备不安装。
+    /// manifest 优先取压缩包根目录，其次恰好一个一层子目录；失败抛出异常并清理临时目录。
+    /// 调用方必须在流程结束（安装成功、失败或用户取消）后调用
+    /// <see cref="CleanupArchiveInstallAsync"/> 删除 <see cref="PluginArchivePreparation.ExtractDirectory"/>。
+    /// </summary>
+    Task<PluginArchivePreparation> PrepareArchiveInstallAsync(string archivePath, CancellationToken cancellationToken = default);
+
+    /// <summary>删除 PrepareArchiveInstallAsync 产生的临时解压目录；幂等，清理失败不抛出。</summary>
+    Task CleanupArchiveInstallAsync(string extractDirectory, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 启动插件宿主进程（启动前校验程序集哈希与安装记录一致）
     /// </summary>
     Task<PluginOperationResult> StartPluginAsync(string pluginId, CancellationToken cancellationToken = default);
@@ -251,6 +262,19 @@ public sealed class PluginInstallConsent
 
     /// <summary>用户在安装对话框中设置的子进程数上限（仅持久化授权时写入）。</summary>
     public int? MaxChildProcesses { get; init; }
+}
+
+/// <summary>
+/// 压缩包安装准备结果：<see cref="ExtractDirectory"/> 是应用临时目录下的解压目录，
+/// 由调用方在安装流程结束后经 <see cref="IPluginService.CleanupArchiveInstallAsync"/> 清理。
+/// </summary>
+public sealed class PluginArchivePreparation
+{
+    /// <summary>解压树中定位到的 manifest.json 绝对路径。</summary>
+    public required string ManifestPath { get; init; }
+
+    /// <summary>临时解压目录；安装流程结束后必须删除。</summary>
+    public required string ExtractDirectory { get; init; }
 }
 
 public sealed class PluginManifestPreview
