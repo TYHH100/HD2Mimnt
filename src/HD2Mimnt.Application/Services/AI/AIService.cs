@@ -70,6 +70,11 @@ public class AIService : IAIService
             return new AIResponse { Success = false, Error = "未配置 AI 服务，请先在设置中填写并保存。" };
         }
 
+        return await TestConnectionDetailedAsync(config, cancellationToken);
+    }
+
+    public async Task<AIResponse> TestConnectionDetailedAsync(AIProviderConfig config, CancellationToken cancellationToken = default)
+    {
         var provider = CreateProvider(config);
         if (provider is IAIProviderProbe probe)
         {

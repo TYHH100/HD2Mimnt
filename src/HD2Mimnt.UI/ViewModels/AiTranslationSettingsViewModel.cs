@@ -14,20 +14,28 @@ public sealed record AiTargetLanguageChoice(string Code, string DisplayName);
 
 public sealed record AiThinkingEffortChoice(string Value, string DisplayName);
 
+/// <summary>服务配置下拉项：DisplayName 已含“使用中”后缀（若为活动配置）。</summary>
+public sealed record AiProfileChoice(string Id, string DisplayName);
+
 /// <summary>
-/// 设置页“AI 服务”分类：复用 AIProviderConfigs 里的单一活动配置，密钥仍由数据层用 DPAPI 加密。
+/// 设置页“AI 服务”分类：支持保存多套服务配置（端点 + 密钥 + 模型），同一时间只有一套在使用。
+/// 下拉框选中的是编辑目标；密钥仍由数据层按配置 Id 用 DPAPI 加密。
 /// </summary>
 public partial class AiTranslationSettingsViewModel : ObservableObject
 {
-    private const string ProviderId = "default";
-    private const string ProviderDisplayName = "AI 服务";
+    /// <summary>首个配置沿用历史固定 Id，保持旧数据（单配置时代）兼容。</summary>
+    private const string DefaultConfigId = "default";
 
     private readonly IAIService _ai;
     private readonly IAIProviderConfigRepository _repository;
     private readonly SettingsService _settings;
+    private List<AIProviderConfig> _configs = [];   // 最近一次加载的配置缓存（含解密后的密钥）
+    private string _editingId = DefaultConfigId;    // 当前编辑目标（可能尚未保存）
+    private string? _activeId;                      // 当前“使用中”的配置 Id
     private string? _savedApiKey;
     private string? _loadedProviderType;
     private bool _loading;
+    private bool _suppressProfileLoad;
 
     [ObservableProperty] private string _providerType = nameof(AIProviderType.OpenAI);
     [ObservableProperty] private string _endpoint = string.Empty;
@@ -37,6 +45,8 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
     [ObservableProperty] private bool _enableThinking;
     [ObservableProperty] private string _thinkingEffort = "medium";
     [ObservableProperty] private string _balanceText = string.Empty;
+    [ObservableProperty] private string _configName = string.Empty;
+    [ObservableProperty] private AiProfileChoice? _selectedProfile;
     [ObservableProperty] private AiTargetLanguageChoice _selectedTargetLanguage = TargetLanguages[0];
     [ObservableProperty] private string _statusMessage = string.Empty;
     [ObservableProperty] private bool _isBusy;
@@ -64,13 +74,15 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
 
     public ObservableCollection<AiThinkingEffortChoice> ThinkingEfforts { get; } = new();
 
-    public bool HasAvailableModels => AvailableModels.Count > 0;
+    public ObservableCollection<AiProfileChoice> Profiles { get; } = new();
 
     public bool ShowThinking => ParseProviderType() != AIProviderType.LocalLLM;
 
     public bool ShowThinkingEffort => EnableThinking && ThinkingEfforts.Count > 0;
 
     public bool ShowBalance => ProviderType == nameof(AIProviderType.DeepSeek);
+
+    public bool CanActivateProfile => SelectedProfile != null && SelectedProfile.Id != _activeId;
 
     public string ApiKeyHint => HasSavedApiKey && IsSameProviderAsSaved
         ? UiLocalization.Current["Settings.AiTranslation.ApiKeySaved"]
@@ -102,50 +114,32 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
 
     partial void OnEnableThinkingChanged(bool value) => OnPropertyChanged(nameof(ShowThinkingEffort));
 
+    partial void OnSelectedProfileChanged(AiProfileChoice? value)
+    {
+        if (_loading || _suppressProfileLoad || value == null) return;
+        if (value.Id == _editingId) return;
+        LoadEditingProfile(value.Id);
+    }
+
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         _loading = true;
         IsBusy = true;
         try
         {
-            var config = await _repository.GetByIdAsync(ProviderId, cancellationToken);
-            if (config != null)
-            {
-                ProviderType = config.Type.ToString();
-                Endpoint = config.ApiEndpoint;
-                Model = config.Model ?? string.Empty;
-                EnableThinking = config.EnableThinking;
-                ThinkingEffort = config.ThinkingEffort;
-                _savedApiKey = config.ApiKey;
-                _loadedProviderType = config.Type.ToString();
-                HasSavedApiKey = !string.IsNullOrWhiteSpace(config.ApiKey);
-            }
-            else
-            {
-                ApplyDefaults(ProviderType);
-                EnableThinking = false;
-                ThinkingEffort = "medium";
-                _savedApiKey = null;
-                _loadedProviderType = null;
-                HasSavedApiKey = false;
-            }
-
-            UpdateThinkingChoices();
-            ApiKey = string.Empty;
-            ResetProbeResults();
-            OnPropertyChanged(nameof(ShowBalance));
-            OnPropertyChanged(nameof(ApiKeyHint));
+            _configs = await _repository.GetAllAsync(cancellationToken);
+            _activeId = _configs.FirstOrDefault(config => config.IsEnabled)?.Id;
+            _editingId = _activeId
+                         ?? _configs.FirstOrDefault()?.Id
+                         ?? DefaultConfigId;
+            LoadEditingProfile(_editingId);
+            RebuildProfileChoices();
 
             var code = _settings.GetSetting(
                 SettingKeys.AiTranslationTargetLanguage, OptionTranslationService.DefaultTargetLanguage);
             SelectedTargetLanguage = TargetLanguages.FirstOrDefault(
                 language => language.Code.Equals(code, StringComparison.OrdinalIgnoreCase)) ?? TargetLanguages[0];
             StatusMessage = string.Empty;
-
-            if (!string.IsNullOrWhiteSpace(_savedApiKey))
-            {
-                _ = RefreshProbeDataQuietlyAsync();
-            }
         }
         catch (Exception ex)
         {
@@ -182,18 +176,19 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var existing = await _repository.GetByIdAsync(ProviderId, cancellationToken);
+            var existing = await _repository.GetByIdAsync(_editingId, cancellationToken);
             if (existing == null)
             {
                 var config = new AIProviderConfig
                 {
-                    Id = ProviderId,
-                    Name = ProviderDisplayName,
+                    Id = _editingId,
+                    Name = ResolveProfileName(),
                     Type = type,
                     ApiEndpoint = Endpoint.Trim(),
                     ApiKey = ApiKey.Trim(),
                     Model = Model.Trim(),
-                    IsEnabled = true,
+                    // 无活动配置时新保存的配置立即启用；否则保持禁用，由“设为使用中”切换。
+                    IsEnabled = _activeId == null || _activeId == _editingId,
                     MaxTokens = 4000,
                     Temperature = 0.2,
                     EnableThinking = EnableThinking,
@@ -201,23 +196,39 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
                     CreatedAt = DateTime.UtcNow
                 };
                 await _repository.AddAsync(config, cancellationToken);
+                _configs.RemoveAll(item => item.Id == _editingId);
+                _configs.Add(config);
+                if (config.IsEnabled)
+                {
+                    _activeId = _editingId;
+                }
             }
             else
             {
-                existing.Name = ProviderDisplayName;
+                existing.Name = ResolveProfileName();
                 existing.Type = type;
                 existing.ApiEndpoint = Endpoint.Trim();
                 existing.Model = Model.Trim();
-                existing.IsEnabled = true;
                 existing.Temperature = 0.2;
                 existing.EnableThinking = EnableThinking;
                 existing.ThinkingEffort = ThinkingEffort;
+                // IsEnabled 保留库中的值：编辑非活动配置不会把它顶成活动配置。
                 if (!string.IsNullOrWhiteSpace(ApiKey))
                     existing.ApiKey = ApiKey.Trim();
                 await _repository.UpdateAsync(existing, cancellationToken);
+                var index = _configs.FindIndex(item => item.Id == _editingId);
+                if (index >= 0)
+                {
+                    _configs[index] = existing;
+                }
             }
 
-            await _repository.SetActiveProviderAsync(ProviderId, cancellationToken);
+            if (_activeId == _editingId || _activeId == null)
+            {
+                await _repository.SetActiveProviderAsync(_editingId, cancellationToken);
+                _activeId = _editingId;
+            }
+
             await _settings.SetSettingAsync(
                 SettingKeys.AiTranslationTargetLanguage, SelectedTargetLanguage.Code);
 
@@ -230,6 +241,7 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
 
             _loadedProviderType = ProviderType;
             OnPropertyChanged(nameof(ApiKeyHint));
+            RebuildProfileChoices();
             StatusMessage = UiLocalization.Current["Settings.AiTranslation.Saved"];
             return true;
         }
@@ -253,7 +265,8 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var result = await _ai.TestConnectionDetailedAsync();
+            // 测试当前编辑目标而不是活动配置，否则编辑非活动配置时会测错对象。
+            var result = await _ai.TestConnectionDetailedAsync(BuildProbeConfig());
             if (!result.Success)
             {
                 StatusMessage = string.IsNullOrWhiteSpace(result.Error)
@@ -334,14 +347,115 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
         }
     }
 
+    [RelayCommand]
+    private void NewProfile()
+    {
+        var id = "profile-" + Guid.NewGuid().ToString("N");
+        _suppressProfileLoad = true;
+        try
+        {
+            _editingId = id;
+            LoadEditingProfile(id);
+            RebuildProfileChoices();
+        }
+        finally
+        {
+            _suppressProfileLoad = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task DeleteProfileAsync()
+    {
+        var target = SelectedProfile;
+        if (target == null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            var displayName = target.DisplayName;
+            await _repository.DeleteAsync(target.Id);
+            _configs.RemoveAll(item => item.Id == target.Id);
+
+            // 删除的是使用中的配置：回退到剩余的启用配置或第一个配置。
+            if (_activeId == target.Id)
+            {
+                _activeId = _configs.FirstOrDefault(config => config.IsEnabled)?.Id
+                            ?? _configs.FirstOrDefault()?.Id;
+                if (_activeId != null)
+                {
+                    await _repository.SetActiveProviderAsync(_activeId);
+                }
+            }
+
+            _editingId = _activeId
+                         ?? _configs.FirstOrDefault()?.Id
+                         ?? DefaultConfigId;
+            LoadEditingProfile(_editingId);
+            RebuildProfileChoices();
+            StatusMessage = UiLocalization.Current.Format("Settings.AiTranslation.ProfileDeleted", displayName);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ActivateProfileAsync()
+    {
+        if (SelectedProfile == null)
+        {
+            return;
+        }
+
+        if (!await SaveAsync())
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            await _repository.SetActiveProviderAsync(_editingId);
+            _activeId = _editingId;
+            RebuildProfileChoices();
+            StatusMessage = UiLocalization.Current.Format(
+                "Settings.AiTranslation.ProfileActivated", ConfigName);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     public async Task ResetAsync(CancellationToken cancellationToken = default)
     {
         IsBusy = true;
         try
         {
-            await _repository.DeleteAsync(ProviderId, cancellationToken);
+            // 恢复默认清空全部配置；DeleteAsync 同时清理各配置的 DPAPI 凭据。
+            foreach (var config in _configs)
+            {
+                await _repository.DeleteAsync(config.Id, cancellationToken);
+            }
+
             await _settings.SetSettingAsync(
                 SettingKeys.AiTranslationTargetLanguage, OptionTranslationService.DefaultTargetLanguage);
+            _configs.Clear();
+            _activeId = null;
+            _editingId = DefaultConfigId;
             _loading = true;
             ProviderType = nameof(AIProviderType.OpenAI);
             SelectedTargetLanguage = TargetLanguages[0];
@@ -352,9 +466,8 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
             _savedApiKey = null;
             _loadedProviderType = null;
             _loading = false;
-            ApplyDefaults(ProviderType);
-            UpdateThinkingChoices();
-            ResetProbeResults();
+            LoadEditingProfile(DefaultConfigId);
+            RebuildProfileChoices();
             OnPropertyChanged(nameof(ShowBalance));
             StatusMessage = string.Empty;
         }
@@ -368,6 +481,98 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
             IsBusy = false;
         }
     }
+
+    /// <summary>把编辑目标载入界面字段；缓存中不存在时视为新建（未保存）配置。</summary>
+    private void LoadEditingProfile(string id)
+    {
+        _loading = true;
+        try
+        {
+            _editingId = id;
+            var config = _configs.FirstOrDefault(item => item.Id == id);
+            if (config != null)
+            {
+                ConfigName = config.Name;
+                ProviderType = config.Type.ToString();
+                Endpoint = config.ApiEndpoint;
+                Model = config.Model ?? string.Empty;
+                EnableThinking = config.EnableThinking;
+                ThinkingEffort = config.ThinkingEffort;
+                _savedApiKey = config.ApiKey;
+                _loadedProviderType = config.Type.ToString();
+                HasSavedApiKey = !string.IsNullOrWhiteSpace(config.ApiKey);
+            }
+            else
+            {
+                ConfigName = UiLocalization.Current.Format(
+                    "Settings.AiTranslation.ProfileDefaultName", _configs.Count + 1);
+                ProviderType = nameof(AIProviderType.OpenAI);
+                ApplyDefaults(ProviderType);
+                EnableThinking = false;
+                ThinkingEffort = "medium";
+                _savedApiKey = null;
+                _loadedProviderType = null;
+                HasSavedApiKey = false;
+            }
+
+            ApiKey = string.Empty;
+            UpdateThinkingChoices();
+            ResetProbeResults();
+            OnPropertyChanged(nameof(ShowBalance));
+            OnPropertyChanged(nameof(ApiKeyHint));
+            OnPropertyChanged(nameof(CanActivateProfile));
+
+            if (!string.IsNullOrWhiteSpace(_savedApiKey))
+            {
+                _ = RefreshProbeDataQuietlyAsync();
+            }
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void RebuildProfileChoices()
+    {
+        _suppressProfileLoad = true;
+        try
+        {
+            Profiles.Clear();
+            foreach (var config in _configs)
+            {
+                Profiles.Add(new AiProfileChoice(
+                    config.Id, BuildDisplayName(config.Name, config.Id == _activeId)));
+            }
+
+            // 正在编辑尚未保存的配置时补一个下拉项，保证选中项与编辑目标一致。
+            if (Profiles.All(choice => choice.Id != _editingId))
+            {
+                Profiles.Add(new AiProfileChoice(
+                    _editingId, BuildDisplayName(ResolveProfileName(), isActive: false)));
+            }
+
+            SelectedProfile = Profiles.FirstOrDefault(choice => choice.Id == _editingId)
+                              ?? Profiles.FirstOrDefault();
+            OnPropertyChanged(nameof(CanActivateProfile));
+        }
+        finally
+        {
+            _suppressProfileLoad = false;
+        }
+    }
+
+    /// <summary>配置名为空时用“配置 N”兜底（N 为现有配置数 + 1，仅用于展示，允许重名）。</summary>
+    private string ResolveProfileName()
+        => string.IsNullOrWhiteSpace(ConfigName)
+            ? UiLocalization.Current.Format(
+                "Settings.AiTranslation.ProfileDefaultName", _configs.Count + 1)
+            : ConfigName.Trim();
+
+    private string BuildDisplayName(string name, bool isActive)
+        => isActive
+            ? UiLocalization.Current.Format("Settings.AiTranslation.ProfileActive", name)
+            : name;
 
     private async Task FetchModelsCoreAsync(bool updateStatus)
     {
@@ -460,6 +665,7 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
 
     private void SetAvailableModels(IEnumerable<string> models)
     {
+        var current = Model;
         AvailableModels.Clear();
         foreach (var id in models
                      .Where(id => !string.IsNullOrWhiteSpace(id))
@@ -469,28 +675,37 @@ public partial class AiTranslationSettingsViewModel : ObservableObject
         }
 
         // 当前模型可能不在服务返回的列表里（自定义/别名），保留它以便下拉框能显示选中值。
-        if (!string.IsNullOrWhiteSpace(Model)
-            && !AvailableModels.Any(id => id.Equals(Model, StringComparison.OrdinalIgnoreCase)))
+        if (!string.IsNullOrWhiteSpace(current)
+            && !AvailableModels.Any(id => id.Equals(current, StringComparison.OrdinalIgnoreCase)))
         {
-            AvailableModels.Insert(0, Model);
+            AvailableModels.Insert(0, current);
         }
 
-        OnPropertyChanged(nameof(HasAvailableModels));
+        // 可编辑 ComboBox 在列表清空/重灌时会重置选中项并把空文本经绑定写回 Model；
+        // 重新断言一次，防止用户已填或刚获取的模型名被冲掉。
+        if (!string.Equals(Model, current, StringComparison.Ordinal))
+        {
+            Model = current;
+        }
     }
 
     private void ResetProbeResults()
     {
+        var current = Model;
         AvailableModels.Clear();
-        OnPropertyChanged(nameof(HasAvailableModels));
         BalanceText = string.Empty;
+        if (!string.Equals(Model, current, StringComparison.Ordinal))
+        {
+            Model = current;
+        }
     }
 
     private AIProviderConfig BuildProbeConfig()
     {
         return new AIProviderConfig
         {
-            Id = ProviderId,
-            Name = ProviderDisplayName,
+            Id = _editingId,
+            Name = ConfigName,
             Type = ParseProviderType(),
             ApiEndpoint = Endpoint.Trim(),
             ApiKey = ResolveApiKey(),

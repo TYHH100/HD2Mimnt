@@ -79,6 +79,11 @@ public interface IAIService
     Task<AIResponse> TestConnectionDetailedAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Test connection against an explicit provider configuration (may be an unsaved draft)
+    /// </summary>
+    Task<AIResponse> TestConnectionDetailedAsync(AIProviderConfig config, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Fetch models from a provider configuration (may be an unsaved draft)
     /// </summary>
     Task<AIProviderModelsResult> ListModelsAsync(AIProviderConfig config, CancellationToken cancellationToken = default);

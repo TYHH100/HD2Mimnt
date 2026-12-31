@@ -4230,6 +4230,16 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="Settings.AiTranslation.NavItem" xml:space="preserve"><value>AI 服務</value></data>
   <data name="Settings.AiTranslation.Help" xml:space="preserve"><value>設定 AI 服務（內建 OpenAI、Claude、DeepSeek、本機模型或自訂相容介面）。支援翻譯模組選項、自動取得模型清單、查詢 DeepSeek 餘額，並可開啟模型的思考模式。API Key 使用 Windows DPAPI 加密儲存。</value></data>
   <data name="Settings.AiTranslation.Provider" xml:space="preserve"><value>服務類型</value></data>
+  <data name="Settings.AiTranslation.Profiles" xml:space="preserve"><value>服務設定檔</value></data>
+  <data name="Settings.AiTranslation.ProfilesHelp" xml:space="preserve"><value>可儲存多組服務設定檔，同一時間只有一組在使用；下拉選單選擇的是正在編輯的設定檔，頁面底部「儲存設定」會儲存它。</value></data>
+  <data name="Settings.AiTranslation.ProfileName" xml:space="preserve"><value>設定檔名稱</value></data>
+  <data name="Settings.AiTranslation.ProfileNew" xml:space="preserve"><value>新增</value></data>
+  <data name="Settings.AiTranslation.ProfileDelete" xml:space="preserve"><value>刪除</value></data>
+  <data name="Settings.AiTranslation.ProfileActivate" xml:space="preserve"><value>設為使用中</value></data>
+  <data name="Settings.AiTranslation.ProfileActive" xml:space="preserve"><value>{0}（使用中）</value></data>
+  <data name="Settings.AiTranslation.ProfileDefaultName" xml:space="preserve"><value>設定檔 {0}</value></data>
+  <data name="Settings.AiTranslation.ProfileActivated" xml:space="preserve"><value>已切換到「{0}」。</value></data>
+  <data name="Settings.AiTranslation.ProfileDeleted" xml:space="preserve"><value>已刪除設定檔「{0}」。</value></data>
   <data name="Settings.AiTranslation.Endpoint" xml:space="preserve"><value>API 端點</value></data>
   <data name="Settings.AiTranslation.Model" xml:space="preserve"><value>模型</value></data>
   <data name="Settings.AiTranslation.ApiKey" xml:space="preserve"><value>API Key</value></data>

@@ -4269,6 +4269,16 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="Settings.AiTranslation.NavItem" xml:space="preserve"><value>AI Service</value></data>
   <data name="Settings.AiTranslation.Help" xml:space="preserve"><value>Configure an AI service (built-in OpenAI, Claude, DeepSeek, local models, or a custom compatible endpoint). Supports mod option translation, model discovery, DeepSeek balance display, and a thinking-mode toggle. The API key is encrypted with Windows DPAPI.</value></data>
   <data name="Settings.AiTranslation.Provider" xml:space="preserve"><value>Provider type</value></data>
+  <data name="Settings.AiTranslation.Profiles" xml:space="preserve"><value>Service configuration</value></data>
+  <data name="Settings.AiTranslation.ProfilesHelp" xml:space="preserve"><value>Save multiple service configurations; only one is in use at a time. The combo box selects the profile being edited, and "Save settings" saves it.</value></data>
+  <data name="Settings.AiTranslation.ProfileName" xml:space="preserve"><value>Profile name</value></data>
+  <data name="Settings.AiTranslation.ProfileNew" xml:space="preserve"><value>New</value></data>
+  <data name="Settings.AiTranslation.ProfileDelete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Settings.AiTranslation.ProfileActivate" xml:space="preserve"><value>Set in use</value></data>
+  <data name="Settings.AiTranslation.ProfileActive" xml:space="preserve"><value>{0} (in use)</value></data>
+  <data name="Settings.AiTranslation.ProfileDefaultName" xml:space="preserve"><value>Profile {0}</value></data>
+  <data name="Settings.AiTranslation.ProfileActivated" xml:space="preserve"><value>Switched to "{0}".</value></data>
+  <data name="Settings.AiTranslation.ProfileDeleted" xml:space="preserve"><value>Deleted profile "{0}".</value></data>
   <data name="Settings.AiTranslation.Endpoint" xml:space="preserve"><value>API endpoint</value></data>
   <data name="Settings.AiTranslation.Model" xml:space="preserve"><value>Model</value></data>
   <data name="Settings.AiTranslation.ApiKey" xml:space="preserve"><value>API key</value></data>

@@ -362,6 +362,21 @@
           </fa:FASettingsExpanderItem>
         </fa:FASettingsExpander>
         <fa:FASettingsExpander x:Name="AiTranslationSettings" Header="{loc:Loc Settings.AiTranslation.Title}" IconSource="Setting" IsExpanded="False" IsVisible="{Binding IsAiCategoryVisible}" Description="{loc:Loc Settings.AiTranslation.Help}">
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.Profiles}" Description="{loc:Loc Settings.AiTranslation.ProfilesHelp}">
+            <fa:FASettingsExpanderItem.Footer>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <ComboBox Width="170"
+                          ItemsSource="{Binding AiTranslation.Profiles}"
+                          SelectedItem="{Binding AiTranslation.SelectedProfile}"/>
+                <Button Content="{loc:Loc Settings.AiTranslation.ProfileNew}" Command="{Binding AiTranslation.NewProfileCommand}" IsEnabled="{Binding !AiTranslation.IsBusy}"/>
+                <Button Content="{loc:Loc Settings.AiTranslation.ProfileDelete}" Command="{Binding AiTranslation.DeleteProfileCommand}" IsEnabled="{Binding !AiTranslation.IsBusy}"/>
+                <Button Content="{loc:Loc Settings.AiTranslation.ProfileActivate}" Command="{Binding AiTranslation.ActivateProfileCommand}" IsEnabled="{Binding AiTranslation.CanActivateProfile}"/>
+              </StackPanel>
+            </fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.ProfileName}">
+            <fa:FASettingsExpanderItem.Footer><TextBox Width="380" Text="{Binding AiTranslation.ConfigName, UpdateSourceTrigger=PropertyChanged}"/></fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.Provider}">
             <fa:FASettingsExpanderItem.Footer><ComboBox Width="200" ItemsSource="{Binding AiTranslation.ProviderTypes}" SelectedItem="{Binding AiTranslation.ProviderType}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
@@ -371,13 +386,13 @@
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.Model}">
             <fa:FASettingsExpanderItem.Footer>
               <StackPanel Orientation="Horizontal" Spacing="8">
-                <TextBox Width="300" Text="{Binding AiTranslation.Model, UpdateSourceTrigger=PropertyChanged}"/>
+                <!-- 可编辑下拉框：手填模型名或从“获取模型”返回的列表中选择，写入同一个 Model。 -->
+                <ComboBox Width="300" IsEditable="True"
+                          ItemsSource="{Binding AiTranslation.AvailableModels}"
+                          Text="{Binding AiTranslation.Model, UpdateSourceTrigger=PropertyChanged}"/>
                 <Button Content="{loc:Loc Settings.AiTranslation.FetchModels}" Command="{Binding AiTranslation.FetchModelsCommand}" IsEnabled="{Binding !AiTranslation.IsBusy}"/>
               </StackPanel>
             </fa:FASettingsExpanderItem.Footer>
-          </fa:FASettingsExpanderItem>
-          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.AvailableModels}" IsVisible="{Binding AiTranslation.HasAvailableModels}">
-            <fa:FASettingsExpanderItem.Footer><ComboBox Width="380" ItemsSource="{Binding AiTranslation.AvailableModels}" SelectedItem="{Binding AiTranslation.Model}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
           <fa:FASettingsExpanderItem Content="{loc:Loc Settings.AiTranslation.ApiKey}" Description="{Binding AiTranslation.ApiKeyHint}">
             <fa:FASettingsExpanderItem.Footer><TextBox Width="380" PasswordChar="●" Text="{Binding AiTranslation.ApiKey, UpdateSourceTrigger=PropertyChanged}"/></fa:FASettingsExpanderItem.Footer>

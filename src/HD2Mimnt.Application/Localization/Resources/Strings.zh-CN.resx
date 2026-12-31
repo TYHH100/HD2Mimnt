@@ -4230,6 +4230,16 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="Settings.AiTranslation.NavItem" xml:space="preserve"><value>AI 服务</value></data>
   <data name="Settings.AiTranslation.Help" xml:space="preserve"><value>配置 AI 服务（内置 OpenAI、Claude、DeepSeek、本地模型或自定义兼容接口）。支持翻译模组选项、自动获取模型列表、查询 DeepSeek 余额，并可开启模型的思考模式。API Key 使用 Windows DPAPI 加密保存。</value></data>
   <data name="Settings.AiTranslation.Provider" xml:space="preserve"><value>服务类型</value></data>
+  <data name="Settings.AiTranslation.Profiles" xml:space="preserve"><value>服务配置</value></data>
+  <data name="Settings.AiTranslation.ProfilesHelp" xml:space="preserve"><value>可保存多套服务配置，同一时间只有一套在使用；下拉框选择的是正在编辑的配置，页面底部“保存设置”保存它。</value></data>
+  <data name="Settings.AiTranslation.ProfileName" xml:space="preserve"><value>配置名称</value></data>
+  <data name="Settings.AiTranslation.ProfileNew" xml:space="preserve"><value>新建</value></data>
+  <data name="Settings.AiTranslation.ProfileDelete" xml:space="preserve"><value>删除</value></data>
+  <data name="Settings.AiTranslation.ProfileActivate" xml:space="preserve"><value>设为使用中</value></data>
+  <data name="Settings.AiTranslation.ProfileActive" xml:space="preserve"><value>{0}（使用中）</value></data>
+  <data name="Settings.AiTranslation.ProfileDefaultName" xml:space="preserve"><value>配置 {0}</value></data>
+  <data name="Settings.AiTranslation.ProfileActivated" xml:space="preserve"><value>已切换到“{0}”。</value></data>
+  <data name="Settings.AiTranslation.ProfileDeleted" xml:space="preserve"><value>已删除配置“{0}”。</value></data>
   <data name="Settings.AiTranslation.Endpoint" xml:space="preserve"><value>API 端点</value></data>
   <data name="Settings.AiTranslation.Model" xml:space="preserve"><value>模型</value></data>
   <data name="Settings.AiTranslation.ApiKey" xml:space="preserve"><value>API Key</value></data>
