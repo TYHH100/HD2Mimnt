@@ -5,6 +5,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\HD2Mimnt.PluginSDK\HD2Mimnt.PluginSDK.csproj" Private="false" />
     <ProjectReference Include="..\HD2Mimnt.PluginFixtures.Dependency\HD2Mimnt.PluginFixtures.Dependency.csproj" />
   </ItemGroup>
