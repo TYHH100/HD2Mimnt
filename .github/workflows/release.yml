@@ -45,7 +45,14 @@ jobs:
       # dotnet publish 自带还原与依赖构建。版本号来自标签名（去掉 v/V 前缀）。
       - name: Compute version
         shell: pwsh
-        run: Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$($env:GITHUB_REF_NAME -replace '^[vV]', '')"
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^[vV]', ''
+          # 版本号最终传给 dotnet 的 -p:Version；非法 SemVer（如含下划线）会让 dotnet restore
+          # 静默失败（MSB4181 RestoreTask returned false），因此先校验再写入环境变量。
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
+            throw "版本号 '$version' 不符合 SemVer（示例：0.4.2-alpha.1）；预发布标识只能用字母、数字、连字符和点，不能包含下划线。"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
 
       # 插件 SDK 只需产出一份，由 framework-dependent 分支负责上传
       - name: Package plugin SDK
@@ -196,7 +203,14 @@ jobs:
 
       - name: Compute version
         shell: pwsh
-        run: Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$($env:GITHUB_REF_NAME -replace '^[vV]', '')"
+        run: |
+          $version = $env:GITHUB_REF_NAME -replace '^[vV]', ''
+          # 版本号最终传给 dotnet 的 -p:Version；非法 SemVer（如含下划线）会让 dotnet restore
+          # 静默失败（MSB4181 RestoreTask returned false），因此先校验再写入环境变量。
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
+            throw "版本号 '$version' 不符合 SemVer（示例：0.4.2-alpha.1）；预发布标识只能用字母、数字、连字符和点，不能包含下划线。"
+          }
+          Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
 
       # 用 HD2RuntimeIdentifier 而不是 -r：避免全局 RID 流入库项目造成输出路径错位。
       - name: Publish app

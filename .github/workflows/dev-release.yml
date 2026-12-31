@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'dev 版本号（留空则使用 Directory.Build.props 中的 Version）'
+        description: 'dev 版本号（留空则使用 Directory.Build.props 中的 Version；须符合 SemVer，如 0.4.2-alpha.1，不能含下划线）'
         required: false
         type: string
 
@@ -55,6 +55,12 @@ jobs:
               Where-Object { $_ } | Select-Object -First 1)
           }
           $version = $version -replace '^[vV]', ''
+          # NuGet/SemVer 2.0 的预发布标识只允许字母、数字、连字符和点（不含下划线）；
+          # 非法版本号会让 dotnet restore 静默失败（MSB4181 RestoreTask returned false），
+          # 因此在这里前置校验并给出明确报错。
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
+            throw "版本号 '$version' 不符合 SemVer（示例：0.4.2-alpha.1）；预发布标识只能用字母、数字、连字符和点，不能包含下划线。"
+          }
           Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
           Write-Output "开发分支发布版本：$version"
 
@@ -211,6 +217,12 @@ jobs:
               Where-Object { $_ } | Select-Object -First 1)
           }
           $version = $version -replace '^[vV]', ''
+          # NuGet/SemVer 2.0 的预发布标识只允许字母、数字、连字符和点（不含下划线）；
+          # 非法版本号会让 dotnet restore 静默失败（MSB4181 RestoreTask returned false），
+          # 因此在这里前置校验并给出明确报错。
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
+            throw "版本号 '$version' 不符合 SemVer（示例：0.4.2-alpha.1）；预发布标识只能用字母、数字、连字符和点，不能包含下划线。"
+          }
           Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
 
       # 用 HD2RuntimeIdentifier 而不是 -r：避免全局 RID 流入库项目造成输出路径错位。
@@ -298,6 +310,12 @@ jobs:
               Where-Object { $_ } | Select-Object -First 1)
           }
           $version = $version -replace '^[vV]', ''
+          # NuGet/SemVer 2.0 的预发布标识只允许字母、数字、连字符和点（不含下划线）；
+          # 非法版本号会让 dotnet restore 静默失败（MSB4181 RestoreTask returned false），
+          # 因此在这里前置校验并给出明确报错。
+          if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$') {
+            throw "版本号 '$version' 不符合 SemVer（示例：0.4.2-alpha.1）；预发布标识只能用字母、数字、连字符和点，不能包含下划线。"
+          }
           Add-Content -Path $env:GITHUB_ENV -Value "VERSION=$version"
 
       - name: Create dev pre-release

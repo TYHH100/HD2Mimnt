@@ -62,3 +62,4 @@
 - 建议在 GitHub 仓库设置中对 `master` 启用分支保护（禁止 force push），历史覆盖只允许在初始化时进行一次。
 - `release.yml` 与 `dev-release.yml` 的 `build` job（发布参数、布局校验、打包）是同一套逻辑的两份副本；改动其中一处须同步另一处，避免正式包与 dev 包布局约定漂移。
 - 标签注释默认按提交信息规则清理：以 `#` 开头的行会被整行丢弃。写发布说明时用 `git tag -a --cleanup=verbatim -F <文件>`；用 `-m "标题" -m "正文"` 时不要用 `#` 标题。
+- 发布版本号须符合 SemVer 2.0（`X.Y.Z` 或 `X.Y.Z-预发布标识`），预发布标识只能用字母、数字、连字符和点，**不能含下划线**。例如 `v0.4.2-alpha_Linux-Test` 会让所有 job 在还原阶段以 `MSB4181: The "RestoreTask" task returned false but did not log an error` 静默失败（不规范版本号传给 `-p:Version` 触发，与代码无关），正确写法是 `v0.4.2-alpha.Linux-Test` 或 `v0.4.2-alpha1`。`dev-release.yml` 与 `release.yml` 的 Compute version 步骤已前置校验并直接报错提示。
