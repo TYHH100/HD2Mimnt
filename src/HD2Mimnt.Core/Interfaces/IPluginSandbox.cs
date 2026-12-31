@@ -54,8 +54,20 @@ public sealed class PluginSandboxPolicy
     /// <summary>是否允许访问网络（对应 network 权限或 FullAccess）。</summary>
     public bool AllowNetwork { get; init; }
 
-    /// <summary>是否允许创建子进程（默认禁止）。</summary>
-    public bool AllowChildProcesses { get; init; }
+    /// <summary>允许创建的额外子进程数（不含宿主自身，默认 0 = 禁止）。</summary>
+    public int MaxChildProcesses { get; init; }
+
+    /// <summary>是否授予 Valve 注册表键只读访问（对应 steam.access 权限或 FullAccess）。</summary>
+    public bool AllowSteamAccess { get; init; }
+
+    /// <summary>Steam 客户端安装目录，仅追加到沙箱 PATH，不授予目录 ACL。</summary>
+    public string? SteamDirectory { get; init; }
+
+    /// <summary>额外只读文件白名单（Steam 必需文件与用户手动添加的文件）。</summary>
+    public IReadOnlyList<string> ExtraReadOnlyFiles { get; init; } = Array.Empty<string>();
+
+    /// <summary>额外只读目录白名单（游戏用户配置与用户手动添加的目录）。</summary>
+    public IReadOnlyList<string> ExtraReadOnlyDirectories { get; init; } = Array.Empty<string>();
 
     /// <summary>进程内存上限（字节，0 表示不限制）。</summary>
     public long MaxMemoryBytes { get; init; }

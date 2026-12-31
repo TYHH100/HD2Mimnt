@@ -55,10 +55,15 @@ public partial class PluginManagementView : UserControl
             return;
         }
 
-        var dialogViewModel = await PluginPermissionDialog.ShowManagementAsync(owner, plugin);
+        var readPaths = await viewModel.GetReadPathsAsync(plugin.PluginId);
+        var dialogViewModel = await PluginPermissionDialog.ShowManagementAsync(owner, plugin, readPaths);
         if (dialogViewModel.Result == PluginPermissionDialogResult.AllowAlways)
         {
-            await viewModel.ApplyPermissionsAsync(plugin, dialogViewModel.RequestedPermissions, dialogViewModel.SelectedPermissionMode);
+            await viewModel.ApplyPermissionsAsync(
+                plugin,
+                dialogViewModel.RequestedPermissions,
+                dialogViewModel.SelectedPermissionMode,
+                dialogViewModel.SelectedCustomReadPaths);
         }
     }
 
@@ -106,7 +111,8 @@ public partial class PluginManagementView : UserControl
             {
                 PersistGrants = dialogViewModel.Result == PluginPermissionDialogResult.AllowAlways,
                 GrantedPermissions = dialogViewModel.SelectedPermissions,
-                PermissionMode = dialogViewModel.SelectedPermissionMode
+                PermissionMode = dialogViewModel.SelectedPermissionMode,
+                MaxChildProcesses = dialogViewModel.SelectedMaxChildProcesses
             };
 
             await vm.InstallPluginAsync(path, consent);

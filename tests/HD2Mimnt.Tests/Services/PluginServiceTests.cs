@@ -935,6 +935,94 @@ public class PluginServiceTests
     }
 
     [Fact]
+    public async Task SetMaxChildProcessesAsync_WhenGranted_UpdatesPluginAndStopsHost()
+    {
+        var plugin = new Plugin
+        {
+            Id = "limit.plugin", Name = "Limit", Enabled = true,
+            PermissionMode = "Sandbox", MaxChildProcesses = 1
+        };
+        _mockPluginRepo.Setup(r => r.GetByIdAsync("limit.plugin", It.IsAny<CancellationToken>())).ReturnsAsync(plugin);
+        _mockPermissionRepo.Setup(r => r.GetByPluginIdAsync("limit.plugin", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginPermission>
+            {
+                new() { PluginId = "limit.plugin", Permission = HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses, Granted = true }
+            });
+
+        var result = await _service.SetMaxChildProcessesAsync("limit.plugin", 4);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(4, plugin.MaxChildProcesses);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(
+            It.Is<Plugin>(p => p.Id == "limit.plugin" && p.MaxChildProcesses == 4), It.IsAny<CancellationToken>()), Times.Once);
+        _mockHostManager.Verify(h => h.StopPluginAsync("limit.plugin", It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(33)]
+    public async Task SetMaxChildProcessesAsync_OutOfRange_ReturnsErrorWithoutUpdating(int limit)
+    {
+        var result = await _service.SetMaxChildProcessesAsync("limit.plugin", limit);
+
+        Assert.False(result.Success);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(It.IsAny<Plugin>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task SetMaxChildProcessesAsync_WithoutSubprocessesPermission_ReturnsError()
+    {
+        var plugin = new Plugin { Id = "limit.plugin", Name = "Limit", Enabled = true, PermissionMode = "Sandbox" };
+        _mockPluginRepo.Setup(r => r.GetByIdAsync("limit.plugin", It.IsAny<CancellationToken>())).ReturnsAsync(plugin);
+        _mockPermissionRepo.Setup(r => r.GetByPluginIdAsync("limit.plugin", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginPermission>());
+
+        var result = await _service.SetMaxChildProcessesAsync("limit.plugin", 2);
+
+        Assert.False(result.Success);
+        Assert.Contains("subprocesses", result.Error);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(It.IsAny<Plugin>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task GrantPermissionAsync_Subprocesses_SetsDefaultChildProcessLimit()
+    {
+        var plugin = new Plugin { Id = "sub.plugin", Name = "Sub", Enabled = true, PermissionMode = "Sandbox" };
+        _mockPluginRepo.Setup(r => r.GetByIdAsync("sub.plugin", It.IsAny<CancellationToken>())).ReturnsAsync(plugin);
+        _mockPermissionRepo.Setup(r => r.GetByPluginIdAsync("sub.plugin", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginPermission>());
+
+        var result = await _service.GrantPermissionAsync("sub.plugin", HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(HD2Mimnt.PluginSDK.PluginPermissions.DefaultMaxChildProcesses, plugin.MaxChildProcesses);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(
+            It.Is<Plugin>(p => p.MaxChildProcesses == HD2Mimnt.PluginSDK.PluginPermissions.DefaultMaxChildProcesses),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RevokePermissionAsync_Subprocesses_ResetsChildProcessLimit()
+    {
+        var plugin = new Plugin { Id = "sub.plugin", Name = "Sub", Enabled = true, PermissionMode = "Sandbox", MaxChildProcesses = 3 };
+        var existing = new PluginPermission
+        {
+            PluginId = "sub.plugin", Permission = HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses, Granted = true
+        };
+        _mockPluginRepo.Setup(r => r.GetByIdAsync("sub.plugin", It.IsAny<CancellationToken>())).ReturnsAsync(plugin);
+        _mockPermissionRepo.Setup(r => r.GetByPluginIdAsync("sub.plugin", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginPermission> { existing });
+
+        var result = await _service.RevokePermissionAsync("sub.plugin", HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses);
+
+        Assert.True(result.Success, result.Error);
+        Assert.Equal(0, plugin.MaxChildProcesses);
+        _mockPluginRepo.Verify(r => r.UpdateAsync(
+            It.Is<Plugin>(p => p.MaxChildProcesses == 0), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
     public async Task InstallPluginAsync_SessionConsent_KeepsGrantOutOfDatabase()
     {
         var manifest = new PluginManifest
@@ -1002,6 +1090,88 @@ public class PluginServiceTests
         Assert.Equal("summarize", command.Name);
         Assert.False(command.IsPermissionGranted);
         Assert.Equal("Menu", command.PluginName);
+    }
+
+    [Fact]
+    public void IsSafeCustomReadPath_RejectsSystemAndApplicationDataDirectories()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "hd2mimnt-safe-path-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var appData = Path.Combine(tempDir, "HD2MimntData");
+            var appBase = Path.Combine(tempDir, "App");
+            Directory.CreateDirectory(appData);
+            Directory.CreateDirectory(appBase);
+
+            Assert.True(_service.IsSafeCustomReadPath(Path.Combine(tempDir, "Steam.dll"), appData, appBase));
+            Assert.False(_service.IsSafeCustomReadPath(Path.Combine(appData, "HD2Mimnt.db"), appData, appBase));
+            Assert.False(_service.IsSafeCustomReadPath(Path.Combine(appBase, "HD2Mimnt.dll"), appData, appBase));
+            Assert.False(_service.IsSafeCustomReadPath(Path.GetPathRoot(tempDir)!, appData, appBase));
+            if (OperatingSystem.IsWindows())
+            {
+                Assert.False(_service.IsSafeCustomReadPath(@"C:\Windows\System32\kernel32.dll", appData, appBase));
+                Assert.False(_service.IsSafeCustomReadPath(@"C:\Program Files\SomeApp\a.dll", appData, appBase));
+            }
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task AddReadPathAsync_RequiresSteamAccessAndPersistsThenRemoves()
+    {
+        const string pluginId = "readpath.plugin";
+        var tempDir = Path.Combine(Path.GetTempPath(), "hd2mimnt-readpath-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var dllPath = Path.Combine(tempDir, "steamclient64.dll");
+            await File.WriteAllTextAsync(dllPath, "stub");
+            var saved = new List<PluginReadPath>();
+
+            _mockPluginRepo.Setup(r => r.GetByIdAsync(pluginId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Plugin { Id = pluginId, Name = "ReadPath", PermissionMode = "Sandbox" });
+            _mockPermissionRepo.Setup(r => r.GetByPluginIdAsync(pluginId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<PluginPermission>
+                {
+                    new() { PluginId = pluginId, Permission = HD2Mimnt.PluginSDK.PluginPermissions.SteamAccess, Granted = true }
+                });
+            _mockPluginRepo.Setup(r => r.GetReadPathsAsync(pluginId, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(() => saved.ToList());
+            _mockPluginRepo.Setup(r => r.AddReadPathAsync(It.IsAny<PluginReadPath>(), It.IsAny<CancellationToken>()))
+                .Callback<PluginReadPath, CancellationToken>((p, _) => saved.Add(p))
+                .Returns(Task.CompletedTask);
+            _mockPluginRepo.Setup(r => r.DeleteReadPathAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+                .Callback<string, CancellationToken>((id, _) => saved.RemoveAll(p => p.Id == id))
+                .Returns(Task.CompletedTask);
+
+            _mockPluginRepo.Setup(r => r.GetByIdAsync("other.plugin", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new Plugin { Id = "other.plugin", Name = "NoSteam", PermissionMode = "Sandbox" });
+            _mockPermissionRepo.Setup(r => r.GetByPluginIdAsync("other.plugin", It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new List<PluginPermission>());
+
+            var denied = await _service.AddReadPathAsync("other.plugin", dllPath);
+            Assert.False(denied.Success);
+            Assert.Contains(HD2Mimnt.PluginSDK.PluginPermissions.SteamAccess, denied.Error);
+
+            var added = await _service.AddReadPathAsync(pluginId, dllPath);
+            Assert.True(added.Success, added.Error);
+            var item = Assert.Single(saved);
+            Assert.Equal(Path.GetFullPath(dllPath), item.Path);
+            Assert.False(item.IsDirectory);
+            _mockHostManager.Verify(m => m.StopPluginAsync(pluginId, It.IsAny<CancellationToken>()), Times.Once);
+
+            var removed = await _service.RemoveReadPathAsync(pluginId, item.Id);
+            Assert.True(removed.Success);
+            Assert.Empty(saved);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
     }
 
     public void Dispose()

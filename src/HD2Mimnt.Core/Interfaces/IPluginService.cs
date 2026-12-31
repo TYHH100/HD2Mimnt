@@ -117,24 +117,48 @@ public interface IPluginService
     Task<PluginOperationResult> SetPermissionModeAsync(string pluginId, string permissionMode, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 设置插件允许创建的额外子进程数（1 ~ <see cref="PluginSDK.PluginPermissions.MaxAllowedChildProcesses"/>，不含宿主自身）。
+    /// 要求已授予 <see cref="PluginSDK.PluginPermissions.Subprocesses"/>；调整后会停止运行中的宿主，下次启动按新配额生效。
+    /// </summary>
+    Task<PluginOperationResult> SetMaxChildProcessesAsync(string pluginId, int maxChildProcesses, CancellationToken cancellationToken = default);
+
+    /// <summary>读取用户在权限页为该插件手动添加的额外只读位置。</summary>
+    Task<IReadOnlyList<HD2Mimnt.Core.Entities.PluginReadPath>> GetReadPathsAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// 追加一个只读位置（文件或目录）；要求已授予 <see cref="PluginSDK.PluginPermissions.SteamAccess"/>，
+    /// 且路径必须存在、为绝对路径、不落在系统目录或本应用数据目录内。修改后停止运行中的宿主。
+    /// </summary>
+    Task<PluginOperationResult> AddReadPathAsync(string pluginId, string path, CancellationToken cancellationToken = default);
+
+    /// <summary>移除用户手动添加的只读位置；修改后停止运行中的宿主。</summary>
+    Task<PluginOperationResult> RemoveReadPathAsync(string pluginId, string readPathId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 向单个插件投递宿主事件（导入/删除/部署/分析）。插件未启用、纯网页、未声明该事件时直接跳过并返回成功；
     /// 事件为通知型，失败或超时只记录日志与执行历史，不影响调用方主流程。
     /// </summary>
     Task<PluginOperationResult> ExecutePluginEventAsync(string pluginId, string eventName, string? payloadJson = null, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取插件的执行历史（按开始时间倒序）；<paramref name="limit"/> 小于等于 0 时返回全部记录。
+    /// 获取插件的执行历史（按开始时间倒序分页）；<paramref name="limit"/> 小于等于 0 时从偏移量起返回剩余全部记录。
     /// </summary>
-    Task<List<Entities.PluginExecutionHistory>> GetExecutionHistoryAsync(string pluginId, int limit = 100, CancellationToken cancellationToken = default);
+    Task<List<Entities.PluginExecutionHistory>> GetExecutionHistoryAsync(string pluginId, int limit = 100, int offset = 0, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// 获取插件的审计日志（按开始时间倒序），包含命令、事件、数据、AI、存储、配置、界面、主题、宿主与安全等全部操作；
-    /// <paramref name="limit"/> 小于等于 0 时返回全部记录。
+    /// 获取插件的审计日志（按开始时间倒序分页），包含命令、事件、数据、AI、存储、配置、界面、主题、宿主与安全等全部操作；
+    /// <paramref name="limit"/> 小于等于 0 时从偏移量起返回剩余全部记录。
     /// </summary>
-    Task<List<Entities.PluginAuditEntry>> GetAuditEntriesAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default);
+    Task<List<Entities.PluginAuditEntry>> GetAuditEntriesAsync(string pluginId, int limit = 0, int offset = 0, CancellationToken cancellationToken = default);
 
     /// <summary>校验插件审计日志的哈希链与链头计数，检测是否被删除或篡改。</summary>
     Task<PluginAuditIntegrity> VerifyAuditIntegrityAsync(string pluginId, CancellationToken cancellationToken = default);
+
+    /// <summary>手动清理插件审计记录；keepLatest &lt;= 0 时清空，否则保留最近 keepLatest 条。返回删除条数。</summary>
+    Task<int> ClearAuditEntriesAsync(string pluginId, int keepLatest = 0, CancellationToken cancellationToken = default);
+
+    /// <summary>手动清理插件执行历史；keepLatest &lt;= 0 时清空，否则保留最近 keepLatest 条。返回删除条数。</summary>
+    Task<int> ClearExecutionHistoryAsync(string pluginId, int keepLatest = 0, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// 获取插件宿主当前的 OS 沙箱隔离状态（隔离方式、是否已隔离、降级原因）。
@@ -224,6 +248,9 @@ public sealed class PluginInstallConsent
     /// 为空时一律按 Sandbox 安装，manifest 声明的 FullAccess 不会直接生效。
     /// </summary>
     public string? PermissionMode { get; init; }
+
+    /// <summary>用户在安装对话框中设置的子进程数上限（仅持久化授权时写入）。</summary>
+    public int? MaxChildProcesses { get; init; }
 }
 
 public sealed class PluginManifestPreview

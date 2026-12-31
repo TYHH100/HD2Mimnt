@@ -7,6 +7,7 @@ using HD2Mimnt.Core;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.IPC;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.Application.Services.Plugins.Sandbox;
 using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
@@ -28,6 +29,7 @@ public class PluginHostManager : IPluginHostManager
     private readonly IPluginAuditService? _auditService;
     private readonly PluginAuditContext? _auditContext;
     private readonly IPluginSandbox _sandbox;
+    private readonly IPluginRepository? _pluginRepository;
     private readonly ConcurrentDictionary<string, PluginSandboxStatus> _sandboxStatuses = new(StringComparer.Ordinal);
 
     public PluginHostManager(
@@ -41,7 +43,8 @@ public class PluginHostManager : IPluginHostManager
         IPluginDataBroker? dataBroker = null,
         IPluginAuditService? auditService = null,
         PluginAuditContext? auditContext = null,
-        IPluginSandbox? sandbox = null)
+        IPluginSandbox? sandbox = null,
+        IPluginRepository? pluginRepository = null)
     {
         _storage = storage;
         _logger = logger;
@@ -54,6 +57,7 @@ public class PluginHostManager : IPluginHostManager
         _auditService = auditService;
         _auditContext = auditContext;
         _sandbox = sandbox ?? new PluginSandbox();
+        _pluginRepository = pluginRepository;
     }
 
     private readonly ConcurrentDictionary<string, PluginHostProcess> _runningHosts = new();
@@ -89,17 +93,45 @@ public class PluginHostManager : IPluginHostManager
         var ipcDirectory = Path.Combine(runtimeDataPath, "Ipc");
         var hostExePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HD2Mimnt.PluginHost.exe");
         var isFullAccess = string.Equals(permissionMode, "FullAccess", StringComparison.OrdinalIgnoreCase);
+        var hasSubprocessesPermission = isFullAccess
+                                        || granted.Contains(HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses, StringComparer.OrdinalIgnoreCase);
+        var pluginRecord = _pluginRepository is not null
+            ? await _pluginRepository.GetByIdAsync(pluginId, cancellationToken)
+            : null;
+        // 仅本次授权（AllowOnce）不写库，此时按默认 1 个子进程放行；已保存的上限以数据库为准
+        var maxChildProcesses = hasSubprocessesPermission
+            ? Math.Clamp(
+                pluginRecord is { MaxChildProcesses: > 0 } ? pluginRecord.MaxChildProcesses : HD2Mimnt.PluginSDK.PluginPermissions.DefaultMaxChildProcesses,
+                1,
+                HD2Mimnt.PluginSDK.PluginPermissions.MaxAllowedChildProcesses)
+            : 0;
 
-        // 只读目录：应用目录（宿主与运行时）与插件安装目录；可写目录仅插件私有数据目录
-        var readOnlyDirectories = new[]
+        // 只读目录：应用目录（宿主与运行时）、插件安装目录，以及授权后的 Steam/游戏目录
+        var hasSteamAccess = isFullAccess
+                             || granted.Contains(HD2Mimnt.PluginSDK.PluginPermissions.SteamAccess, StringComparer.OrdinalIgnoreCase);
+        var steamAccess = hasSteamAccess ? SteamAccessResolver.Resolve() : null;
+        var baseReadOnlyDirectories = new[]
         {
             AppDomain.CurrentDomain.BaseDirectory,
             Path.GetDirectoryName(Path.GetFullPath(manifestPath)) ?? AppDomain.CurrentDomain.BaseDirectory,
             Path.GetDirectoryName(Path.GetFullPath(assemblyPath)) ?? AppDomain.CurrentDomain.BaseDirectory
         }
-        .Where(directory => !string.IsNullOrWhiteSpace(directory))
-        .Distinct(StringComparer.OrdinalIgnoreCase)
-        .ToArray();
+        .Where(directory => !string.IsNullOrWhiteSpace(directory));
+        var readOnlyDirectories = baseReadOnlyDirectories.Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var customReadPaths = hasSteamAccess && _pluginRepository is not null
+            ? await _pluginRepository.GetReadPathsAsync(pluginId, cancellationToken)
+            : new List<PluginReadPath>();
+        // 精确白名单：只授予 Steam 必需文件 + Arrowhead 用户配置目录 + 用户手动添加的位置
+        var extraReadOnlyFiles = (steamAccess?.ReadOnlyFiles ?? Array.Empty<string>())
+            .Concat(customReadPaths.Where(p => !p.IsDirectory).Select(p => p.Path))
+            .Where(File.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+        var extraReadOnlyDirectories = (steamAccess?.ReadOnlyDirectories ?? Array.Empty<string>())
+            .Concat(customReadPaths.Where(p => p.IsDirectory).Select(p => p.Path))
+            .Where(Directory.Exists)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         var sandboxPolicy = new PluginSandboxPolicy
         {
@@ -109,8 +141,12 @@ public class PluginHostManager : IPluginHostManager
             ReadOnlyDirectories = readOnlyDirectories,
             ReadWriteDirectories = [pluginDataDirectory, Path.Combine(pluginDataDirectory, "tmp")],
             RuntimeDataPath = runtimeDataPath,
-            AllowNetwork = granted.Contains("network", StringComparer.OrdinalIgnoreCase) || isFullAccess,
-            AllowChildProcesses = false,
+            AllowNetwork = granted.Contains(HD2Mimnt.PluginSDK.PluginPermissions.Network, StringComparer.OrdinalIgnoreCase) || isFullAccess,
+            MaxChildProcesses = maxChildProcesses,
+            AllowSteamAccess = hasSteamAccess,
+            SteamDirectory = steamAccess?.SteamDirectory,
+            ExtraReadOnlyFiles = extraReadOnlyFiles,
+            ExtraReadOnlyDirectories = extraReadOnlyDirectories,
             MaxMemoryBytes = GetPluginMemoryLimitBytes(),
             SandboxEnabled = !isFullAccess
         };
@@ -134,6 +170,16 @@ public class PluginHostManager : IPluginHostManager
             ["HD2MIMNT_IPC_DIR"] = ipcDirectory,
             [PluginHello.TokenEnvironmentVariable] = ipcToken
         };
+        if (steamAccess is not null)
+        {
+            // 宿主最小环境不继承主进程变量：显式透传探测到的 Steam 路径，供采集器直接定位 DLL
+            if (steamAccess.SteamApiDllPath is not null)
+                environment["HD2_STEAM_API_DLL"] = steamAccess.SteamApiDllPath;
+            if (steamAccess.GameDirectory is not null)
+                environment["HD2_GAME_DIR"] = steamAccess.GameDirectory;
+            if (steamAccess.SteamDirectory is not null)
+                environment["SteamPath"] = steamAccess.SteamDirectory;
+        }
         if (OperatingSystem.IsLinux())
         {
             // bwrap 内 /tmp 为私有 tmpfs：HOME 与临时目录指向插件可写数据目录
@@ -322,7 +368,7 @@ public class PluginHostManager : IPluginHostManager
                 // 连上的不是本次启动的宿主：不做降级重试，否则冒充者可以再抢一次
                 launch.Dispose();
                 try { pipeServer.Dispose(); } catch { }
-                try { if (!process.HasExited) process.Kill(); } catch { }
+                PluginSandbox.KillProcessTree(process);
                 process.Dispose();
                 throw new PluginSandboxLaunchException(HandshakeFailureMessage);
             }
@@ -345,7 +391,7 @@ public class PluginHostManager : IPluginHostManager
             try { pipeServer.Dispose(); } catch { }
             if (process is not null)
             {
-                try { if (!process.HasExited) process.Kill(); } catch { }
+                PluginSandbox.KillProcessTree(process);
                 process.Dispose();
             }
 
@@ -363,7 +409,7 @@ public class PluginHostManager : IPluginHostManager
         try { pipeServer.Dispose(); } catch { }
         if (process is not null)
         {
-            try { if (!process.HasExited) process.Kill(); } catch { }
+            PluginSandbox.KillProcessTree(process);
             process.Dispose();
         }
 
@@ -383,6 +429,8 @@ public class PluginHostManager : IPluginHostManager
                 sandboxPolicy.WorkingDirectory,
                 sandboxPolicy.ReadWriteDirectories.FirstOrDefault(),
                 sandboxPolicy.ReadWriteDirectories.Skip(1).FirstOrDefault());
+            // 降级宿主没有 AppContainer 的 Job 约束：单独绑定 KILL_ON_JOB_CLOSE，停止时子进程随宿主一起结束
+            PluginSandbox.AttachKillOnCloseJob(fallbackProcess, degradedLaunch);
         }
         catch
         {
@@ -396,7 +444,7 @@ public class PluginHostManager : IPluginHostManager
         {
             degradedLaunch.Dispose();
             try { fallbackPipe.Dispose(); } catch { }
-            try { if (!fallbackProcess.HasExited) fallbackProcess.Kill(); } catch { }
+            PluginSandbox.KillProcessTree(fallbackProcess);
             fallbackProcess.Dispose();
             throw new PluginSandboxLaunchException(HandshakeFailureMessage);
         }
@@ -473,10 +521,7 @@ public class PluginHostManager : IPluginHostManager
     private static Task CleanupProcessAsync(Process? process, PluginHostPipeServer pipeServer)
     {
         try { pipeServer.Dispose(); } catch { }
-        if (process is { HasExited: false })
-        {
-            try { process.Kill(); } catch { }
-        }
+        PluginSandbox.KillProcessTree(process);
         return Task.CompletedTask;
     }
 
@@ -494,7 +539,7 @@ public class PluginHostManager : IPluginHostManager
                 using var exitCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 exitCts.CancelAfter(TimeSpan.FromSeconds(5));
                 try { await hostProcess.Process.WaitForExitAsync(exitCts.Token); }
-                catch (OperationCanceledException) { try { hostProcess.Process.Kill(); } catch { } }
+                catch (OperationCanceledException) { PluginSandbox.KillProcessTree(hostProcess.Process); }
             }
         }
         catch { /* 进程可能已自行退出 */ }
@@ -602,7 +647,7 @@ public class PluginHostManager : IPluginHostManager
             {
                 hostProcess.SetCrashed();
                 hostProcess.PipeServer.Dispose();
-                hostProcess.Process.Kill();
+                PluginSandbox.KillProcessTree(hostProcess.Process);
             }
             catch
             {
@@ -922,7 +967,7 @@ public class PluginHostManager : IPluginHostManager
         {
             hostProcess.SetCrashed();
             try { hostProcess.PipeServer.Dispose(); } catch { }
-            try { if (!hostProcess.Process.HasExited) hostProcess.Process.Kill(); } catch { }
+            PluginSandbox.KillProcessTree(hostProcess.Process);
             hostProcess.SandboxLaunch?.Dispose();
             hostProcess.ListenerCts.Cancel();
         }

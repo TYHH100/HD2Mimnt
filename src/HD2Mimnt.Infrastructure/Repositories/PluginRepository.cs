@@ -24,7 +24,8 @@ public class PluginRepository : IPluginRepository
         using var command = connection.CreateCommand();
         command.CommandText = @"
             SELECT Id, Name, Version, Author, Description, ManifestPath, AssemblyPath,
-                   AssemblySha256, ManifestSha256, HybridAssemblySha256, InstalledAt, Enabled, PermissionMode
+                   AssemblySha256, ManifestSha256, HybridAssemblySha256, InstalledAt, Enabled, PermissionMode,
+                   MaxChildProcesses
             FROM Plugins
             WHERE Id = @Id";
         command.Parameters.AddWithValue("@Id", pluginId);
@@ -45,7 +46,8 @@ public class PluginRepository : IPluginRepository
         using var command = connection.CreateCommand();
         command.CommandText = @"
             SELECT Id, Name, Version, Author, Description, ManifestPath, AssemblyPath,
-                   AssemblySha256, ManifestSha256, HybridAssemblySha256, InstalledAt, Enabled, PermissionMode
+                   AssemblySha256, ManifestSha256, HybridAssemblySha256, InstalledAt, Enabled, PermissionMode,
+                   MaxChildProcesses
             FROM Plugins
             ORDER BY Name";
 
@@ -66,7 +68,8 @@ public class PluginRepository : IPluginRepository
         using var command = connection.CreateCommand();
         command.CommandText = @"
             SELECT Id, Name, Version, Author, Description, ManifestPath, AssemblyPath,
-                   AssemblySha256, ManifestSha256, HybridAssemblySha256, InstalledAt, Enabled, PermissionMode
+                   AssemblySha256, ManifestSha256, HybridAssemblySha256, InstalledAt, Enabled, PermissionMode,
+                   MaxChildProcesses
             FROM Plugins
             WHERE Enabled = 1
             ORDER BY Name";
@@ -89,10 +92,10 @@ public class PluginRepository : IPluginRepository
         command.CommandText = @"
             INSERT INTO Plugins (Id, Name, Version, Author, Description, ManifestPath,
                                 AssemblyPath, AssemblySha256, ManifestSha256, HybridAssemblySha256,
-                                InstalledAt, Enabled, PermissionMode)
+                                InstalledAt, Enabled, PermissionMode, MaxChildProcesses)
             VALUES (@Id, @Name, @Version, @Author, @Description, @ManifestPath,
                     @AssemblyPath, @AssemblySha256, @ManifestSha256, @HybridAssemblySha256,
-                    @InstalledAt, @Enabled, @PermissionMode)";
+                    @InstalledAt, @Enabled, @PermissionMode, @MaxChildProcesses)";
 
         command.Parameters.AddWithValue("@Id", plugin.Id);
         command.Parameters.AddWithValue("@Name", plugin.Name);
@@ -107,6 +110,7 @@ public class PluginRepository : IPluginRepository
         command.Parameters.AddWithValue("@InstalledAt", plugin.InstalledAt.ToString("O"));
         command.Parameters.AddWithValue("@Enabled", plugin.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("@PermissionMode", plugin.PermissionMode);
+        command.Parameters.AddWithValue("@MaxChildProcesses", plugin.MaxChildProcesses);
 
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -121,7 +125,7 @@ public class PluginRepository : IPluginRepository
             SET Name = @Name, Version = @Version, Author = @Author, Description = @Description,
                 ManifestPath = @ManifestPath, AssemblyPath = @AssemblyPath, AssemblySha256 = @AssemblySha256,
                 ManifestSha256 = @ManifestSha256, HybridAssemblySha256 = @HybridAssemblySha256,
-                Enabled = @Enabled, PermissionMode = @PermissionMode
+                Enabled = @Enabled, PermissionMode = @PermissionMode, MaxChildProcesses = @MaxChildProcesses
             WHERE Id = @Id";
 
         command.Parameters.AddWithValue("@Id", plugin.Id);
@@ -136,6 +140,7 @@ public class PluginRepository : IPluginRepository
         command.Parameters.AddWithValue("@HybridAssemblySha256", (object?)plugin.HybridAssemblySha256 ?? DBNull.Value);
         command.Parameters.AddWithValue("@Enabled", plugin.Enabled ? 1 : 0);
         command.Parameters.AddWithValue("@PermissionMode", plugin.PermissionMode);
+        command.Parameters.AddWithValue("@MaxChildProcesses", plugin.MaxChildProcesses);
 
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
@@ -163,6 +168,62 @@ public class PluginRepository : IPluginRepository
         return Convert.ToInt64(result) > 0;
     }
 
+    public async Task<List<PluginReadPath>> GetReadPathsAsync(string pluginId, CancellationToken cancellationToken = default)
+    {
+        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
+
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            SELECT Id, PluginId, Path, IsDirectory, CreatedAt
+            FROM PluginReadPaths
+            WHERE PluginId = @PluginId
+            ORDER BY CreatedAt";
+        command.Parameters.AddWithValue("@PluginId", pluginId);
+
+        var result = new List<PluginReadPath>();
+        using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            result.Add(new PluginReadPath
+            {
+                Id = reader.GetString(0),
+                PluginId = reader.GetString(1),
+                Path = reader.GetString(2),
+                IsDirectory = reader.GetInt32(3) == 1,
+                CreatedAt = DateTime.Parse(reader.GetString(4))
+            });
+        }
+        return result;
+    }
+
+    public async Task AddReadPathAsync(PluginReadPath readPath, CancellationToken cancellationToken = default)
+    {
+        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
+
+        using var command = connection.CreateCommand();
+        command.CommandText = @"
+            INSERT OR IGNORE INTO PluginReadPaths (Id, PluginId, Path, IsDirectory, CreatedAt)
+            VALUES (@Id, @PluginId, @Path, @IsDirectory, @CreatedAt)";
+        command.Parameters.AddWithValue("@Id", readPath.Id);
+        command.Parameters.AddWithValue("@PluginId", readPath.PluginId);
+        command.Parameters.AddWithValue("@Path", readPath.Path);
+        command.Parameters.AddWithValue("@IsDirectory", readPath.IsDirectory ? 1 : 0);
+        command.Parameters.AddWithValue("@CreatedAt", readPath.CreatedAt.ToString("O"));
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
+    public async Task DeleteReadPathAsync(string id, CancellationToken cancellationToken = default)
+    {
+        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
+
+        using var command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM PluginReadPaths WHERE Id = @Id";
+        command.Parameters.AddWithValue("@Id", id);
+
+        await command.ExecuteNonQueryAsync(cancellationToken);
+    }
+
     private static Plugin MapPlugin(SqliteDataReader reader)
     {
         return new Plugin
@@ -179,7 +240,8 @@ public class PluginRepository : IPluginRepository
             HybridAssemblySha256 = reader.IsDBNull(9) ? null : reader.GetString(9),
             InstalledAt = DateTime.Parse(reader.GetString(10)),
             Enabled = reader.GetInt32(11) == 1,
-            PermissionMode = reader.GetString(12)
+            PermissionMode = reader.GetString(12),
+            MaxChildProcesses = reader.GetInt32(13)
         };
     }
 }

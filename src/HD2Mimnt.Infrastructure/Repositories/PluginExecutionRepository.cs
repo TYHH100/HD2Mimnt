@@ -10,6 +10,15 @@ namespace HD2Mimnt.Infrastructure.Repositories;
 /// </summary>
 public class PluginExecutionRepository : IPluginExecutionRepository
 {
+    /// <summary>单条历史文本字段上限，防止插件返回超长结果撑爆数据库与记录窗口。</summary>
+    public const int MaxTextLength = 4000;
+
+    /// <summary>自动清理时每个插件保留的最新执行记录条数。</summary>
+    public const int AutoRetentionCount = 5000;
+
+    /// <summary>超过保留上限后再累积多少条触发一次自动清理。</summary>
+    private const int AutoTrimInterval = 500;
+
     private readonly HD2MimntDbContext _dbContext;
 
     public PluginExecutionRepository(HD2MimntDbContext dbContext)
@@ -17,22 +26,29 @@ public class PluginExecutionRepository : IPluginExecutionRepository
         _dbContext = dbContext;
     }
 
-    public async Task<List<PluginExecutionHistory>> GetByPluginIdAsync(string pluginId, int limit = 100, CancellationToken cancellationToken = default)
+    public async Task<List<PluginExecutionHistory>> GetByPluginIdAsync(string pluginId, int limit = 100, int offset = 0, CancellationToken cancellationToken = default)
     {
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
 
         using var command = connection.CreateCommand();
-        // limit <= 0 表示不限制条数，返回该插件的全部执行记录（按开始时间倒序）。
-        var limitClause = limit > 0 ? " LIMIT @Limit" : string.Empty;
+        // SQLite 的 OFFSET 必须搭配 LIMIT；limit <= 0 时用 LIMIT -1 表示不限制条数。
+        var limitClause = limit > 0 || offset > 0
+            ? $" LIMIT {(limit > 0 ? "@Limit" : "-1")}{(offset > 0 ? " OFFSET @Offset" : string.Empty)}"
+            : string.Empty;
         command.CommandText = $@"
             SELECT Id, PluginId, Command, StartTime, EndTime, Status, Result, Error
             FROM PluginExecutionHistory
             WHERE PluginId = @PluginId
-            ORDER BY StartTime DESC{limitClause}";
+            ORDER BY StartTime DESC, rowid DESC{limitClause}";
         command.Parameters.AddWithValue("@PluginId", pluginId);
         if (limit > 0)
         {
             command.Parameters.AddWithValue("@Limit", limit);
+        }
+
+        if (offset > 0)
+        {
+            command.Parameters.AddWithValue("@Offset", offset);
         }
 
         var executions = new List<PluginExecutionHistory>();
@@ -56,14 +72,66 @@ public class PluginExecutionRepository : IPluginExecutionRepository
 
         command.Parameters.AddWithValue("@Id", execution.Id);
         command.Parameters.AddWithValue("@PluginId", execution.PluginId);
-        command.Parameters.AddWithValue("@Command", execution.Command);
+        command.Parameters.AddWithValue("@Command", Clamp(execution.Command));
         command.Parameters.AddWithValue("@StartTime", execution.StartTime.ToString("O"));
         command.Parameters.AddWithValue("@EndTime", execution.EndTime?.ToString("O") ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("@Status", execution.Status);
-        command.Parameters.AddWithValue("@Result", execution.Result ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@Error", execution.Error ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("@Result", execution.Result is null ? (object)DBNull.Value : Clamp(execution.Result));
+        command.Parameters.AddWithValue("@Error", execution.Error is null ? (object)DBNull.Value : Clamp(execution.Error));
 
         await command.ExecuteNonQueryAsync(cancellationToken);
+
+        if (await ShouldTrimAsync(connection, execution.PluginId, cancellationToken))
+        {
+            await TrimInternalAsync(connection, execution.PluginId, AutoRetentionCount, cancellationToken);
+        }
+    }
+
+    public async Task<int> TrimAsync(string pluginId, int keepLatest, CancellationToken cancellationToken = default)
+    {
+        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
+        return await TrimInternalAsync(connection, pluginId, keepLatest, cancellationToken);
+    }
+
+    private static async Task<bool> ShouldTrimAsync(SqliteConnection connection, string pluginId, CancellationToken cancellationToken)
+    {
+        using var count = connection.CreateCommand();
+        count.CommandText = "SELECT COUNT(*) FROM PluginExecutionHistory WHERE PluginId = @PluginId";
+        count.Parameters.AddWithValue("@PluginId", pluginId);
+        var total = Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken));
+        return total >= AutoRetentionCount + AutoTrimInterval;
+    }
+
+    private static async Task<int> TrimInternalAsync(SqliteConnection connection, string pluginId, int keepLatest, CancellationToken cancellationToken)
+    {
+        using var count = connection.CreateCommand();
+        count.CommandText = "SELECT COUNT(*) FROM PluginExecutionHistory WHERE PluginId = @PluginId";
+        count.Parameters.AddWithValue("@PluginId", pluginId);
+        var total = Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken));
+        if (total == 0 || (keepLatest > 0 && total <= keepLatest))
+        {
+            return 0;
+        }
+
+        using var remove = connection.CreateCommand();
+        if (keepLatest <= 0)
+        {
+            remove.CommandText = "DELETE FROM PluginExecutionHistory WHERE PluginId = @PluginId";
+            remove.Parameters.AddWithValue("@PluginId", pluginId);
+        }
+        else
+        {
+            remove.CommandText = @"
+                DELETE FROM PluginExecutionHistory
+                WHERE rowid IN (
+                    SELECT rowid FROM PluginExecutionHistory
+                    WHERE PluginId = @PluginId
+                    ORDER BY StartTime DESC, rowid DESC LIMIT -1 OFFSET @Skip)";
+            remove.Parameters.AddWithValue("@PluginId", pluginId);
+            remove.Parameters.AddWithValue("@Skip", keepLatest);
+        }
+
+        return await remove.ExecuteNonQueryAsync(cancellationToken);
     }
 
     public async Task UpdateAsync(PluginExecutionHistory execution, CancellationToken cancellationToken = default)
@@ -78,15 +146,18 @@ public class PluginExecutionRepository : IPluginExecutionRepository
             WHERE Id = @Id";
 
         command.Parameters.AddWithValue("@Id", execution.Id);
-        command.Parameters.AddWithValue("@Command", execution.Command);
+        command.Parameters.AddWithValue("@Command", Clamp(execution.Command));
         command.Parameters.AddWithValue("@StartTime", execution.StartTime.ToString("O"));
         command.Parameters.AddWithValue("@EndTime", execution.EndTime?.ToString("O") ?? (object)DBNull.Value);
         command.Parameters.AddWithValue("@Status", execution.Status);
-        command.Parameters.AddWithValue("@Result", execution.Result ?? (object)DBNull.Value);
-        command.Parameters.AddWithValue("@Error", execution.Error ?? (object)DBNull.Value);
+        command.Parameters.AddWithValue("@Result", execution.Result is null ? (object)DBNull.Value : Clamp(execution.Result));
+        command.Parameters.AddWithValue("@Error", execution.Error is null ? (object)DBNull.Value : Clamp(execution.Error));
 
         await command.ExecuteNonQueryAsync(cancellationToken);
     }
+
+    private static string Clamp(string value)
+        => value.Length <= MaxTextLength ? value : value[..MaxTextLength] + "…[已截断]";
 
     private static PluginExecutionHistory MapExecution(SqliteDataReader reader)
     {

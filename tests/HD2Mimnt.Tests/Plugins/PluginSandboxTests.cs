@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using HD2Mimnt.Application.Services;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
+using HD2Mimnt.PluginSDK;
 using Moq;
 using Xunit;
 
@@ -263,6 +265,113 @@ public class PluginSandboxTests : IDisposable
         Assert.False(status.IsIsolated);
         Assert.Equal(PluginSandboxKind.None, status.Kind);
         Assert.False(string.IsNullOrWhiteSpace(status.Reason));
+    }
+
+    [Theory]
+    [InlineData(-5, 1u)]
+    [InlineData(0, 1u)]
+    [InlineData(1, 2u)]
+    [InlineData(3, 4u)]
+    [InlineData(32, 33u)]
+    [InlineData(999, 33u)]
+    public void AppContainer_ComputeActiveProcessLimit_IncludesHostProcess(int maxChildProcesses, uint expected)
+    {
+        // ActiveProcessLimit 统计 Job 内全部进程，必须给宿主自身留 1 个名额
+        Assert.Equal(expected, WindowsAppContainerSandbox.ComputeActiveProcessLimit(maxChildProcesses));
+    }
+
+    [Fact]
+    public void AttachKillOnCloseJob_WhenLaunchDisposed_TerminatesBoundProcessTree()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        using var process = Process.Start(new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            // cmd 再派生 ping 子进程：Job 关闭时整棵进程树都应被终止
+            Arguments = "/c ping -n 30 127.0.0.1 > nul",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        })!;
+        var launch = new PluginSandboxLaunch
+        {
+            Policy = CreatePolicy(sandboxEnabled: false),
+            Status = PluginSandboxStatus.None("FullAccess 模式未启用 OS 沙箱")
+        };
+
+        PluginSandbox.AttachKillOnCloseJob(process, launch);
+        launch.Dispose();
+
+        Assert.True(process.WaitForExit(5000));
+    }
+
+    [Fact]
+    public async Task StartPluginAsync_WithSubprocessesGrant_AppliesConfiguredChildProcessLimit()
+    {
+        const string pluginId = "com.hd2mimnt.fixtures.subprocesses";
+        var manifestPath = Path.Combine(_directory, "manifest.json");
+        var scriptPath = Path.Combine(_directory, "main.lua");
+        await File.WriteAllTextAsync(manifestPath, """
+            {
+              "id": "com.hd2mimnt.fixtures.subprocesses",
+              "name": "子进程配额测试",
+              "version": "1.0.0",
+              "apiVersion": "1.6.0",
+              "kind": "lua",
+              "script": "main.lua"
+            }
+            """);
+        await File.WriteAllTextAsync(scriptPath, "function on_command(name, args) return hd2.result.ok('ok') end");
+
+        PluginSandboxPolicy? capturedPolicy = null;
+        var sandbox = new Mock<IPluginSandbox>();
+        sandbox.Setup(s => s.Prepare(It.IsAny<PluginSandboxPolicy>(), It.IsAny<string>(), It.IsAny<string?>()))
+            .Callback<PluginSandboxPolicy, string, string?>((policy, _, _) => capturedPolicy = policy)
+            .Returns(() => new PluginSandboxLaunch
+            {
+                Policy = CreatePolicy(),
+                Status = PluginSandboxStatus.AppContainer()
+            });
+        sandbox.Setup(s => s.Start(
+                It.IsAny<PluginSandboxLaunch>(),
+                It.IsAny<string>(),
+                It.IsAny<IReadOnlyList<string>>(),
+                It.IsAny<IReadOnlyDictionary<string, string>>(),
+                It.IsAny<string>()))
+            .Returns(() =>
+            {
+                var psi = OperatingSystem.IsWindows()
+                    ? new ProcessStartInfo("cmd.exe", "/c exit 5") { UseShellExecute = false, CreateNoWindow = true }
+                    : new ProcessStartInfo("/bin/sh", "-c \"exit 5\"") { UseShellExecute = false };
+                return Process.Start(psi)!;
+            });
+
+        var checker = new Mock<IPluginPermissionChecker>();
+        checker.Setup(c => c.GetPermissionModeAsync(pluginId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginPermissions.SandboxMode);
+        checker.Setup(c => c.GetGrantedAsync(pluginId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<string> { PluginPermissions.Subprocesses });
+        var repository = new Mock<IPluginRepository>();
+        repository.Setup(r => r.GetByIdAsync(pluginId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new Plugin { Id = pluginId, Name = "配额测试", MaxChildProcesses = 3 });
+
+        var manager = new PluginHostManager(
+            permissionChecker: checker.Object,
+            sandbox: sandbox.Object,
+            pluginRepository: repository.Object);
+        try
+        {
+            var started = await manager.StartPluginAsync(pluginId, scriptPath, manifestPath);
+
+            Assert.True(started.Success, started.Error);
+            Assert.NotNull(capturedPolicy);
+            Assert.Equal(3, capturedPolicy!.MaxChildProcesses);
+            Assert.True(capturedPolicy.AllowNetwork == false);
+        }
+        finally
+        {
+            await manager.StopPluginAsync(pluginId);
+        }
     }
 }
 

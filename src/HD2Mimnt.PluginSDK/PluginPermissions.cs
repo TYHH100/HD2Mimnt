@@ -62,6 +62,8 @@ public static class PluginPermissions
 
     // 其他
     public const string Network = "network";
+    public const string Subprocesses = "subprocesses";
+    public const string SteamAccess = "steam.access";
     public const string AiUse = "ai.use";
     public const string UiTheme = "ui.theme";
 
@@ -70,6 +72,12 @@ public static class PluginPermissions
 
     /// <summary>完全访问模式：绕过权限列表检查，仅对可信插件使用。</summary>
     public const string FullAccessMode = "FullAccess";
+
+    /// <summary>授予 <see cref="Subprocesses"/> 但未单独配置上限时的默认子进程数。</summary>
+    public const int DefaultMaxChildProcesses = 1;
+
+    /// <summary>用户可为单个插件配置的子进程数上限（不含宿主自身）。</summary>
+    public const int MaxAllowedChildProcesses = 32;
 
     /// <summary>全部权限定义（含预留权限）。</summary>
     public static IReadOnlyList<PluginPermissionDefinition> All { get; } = new[]
@@ -86,7 +94,11 @@ public static class PluginPermissions
         new PluginPermissionDefinition { Id = AiUse, Group = PluginPermissionGroups.General, IsHighRisk = true, RequiresExplicitGrant = true },
         new PluginPermissionDefinition { Id = UiTheme, Group = PluginPermissionGroups.General },
         // OS 沙箱已据此决定是否放行出站网络：不是预留权限，且必须由用户显式授权
-        new PluginPermissionDefinition { Id = Network, Group = PluginPermissionGroups.General, IsHighRisk = true, RequiresExplicitGrant = true }
+        new PluginPermissionDefinition { Id = Network, Group = PluginPermissionGroups.General, IsHighRisk = true, RequiresExplicitGrant = true },
+        // Windows Job Object 据此放宽活跃进程数上限（1 + 用户配置的子进程数）
+        new PluginPermissionDefinition { Id = Subprocesses, Group = PluginPermissionGroups.General, IsHighRisk = true, RequiresExplicitGrant = true },
+        // AppContainer 据此授予 Steam 客户端与游戏目录的只读 ACL 及最小注册表读权限
+        new PluginPermissionDefinition { Id = SteamAccess, Group = PluginPermissionGroups.General, IsHighRisk = true, RequiresExplicitGrant = true }
     };
 
     private static readonly Dictionary<string, PluginPermissionDefinition> ById = CreateIndex();

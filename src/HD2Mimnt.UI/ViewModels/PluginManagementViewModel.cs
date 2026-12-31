@@ -139,10 +139,14 @@ public partial class PluginManagementViewModel : ObservableObject
         if (plugin != null) PermissionEditorRequested?.Invoke(this, plugin);
     }
 
+    public Task<IReadOnlyList<PluginReadPath>> GetReadPathsAsync(string pluginId)
+        => _pluginService.GetReadPathsAsync(pluginId);
+
     public async Task ApplyPermissionsAsync(
         PluginItemViewModel plugin,
         IEnumerable<PermissionItemViewModel> items,
-        string? permissionMode = null)
+        string? permissionMode = null,
+        IReadOnlyList<PluginReadPath>? customReadPaths = null)
     {
         var targetMode = HD2Mimnt.PluginSDK.PluginPermissions.NormalizeMode(permissionMode) ?? plugin.PermissionMode;
         if (!string.Equals(targetMode, plugin.PermissionMode, StringComparison.OrdinalIgnoreCase))
@@ -177,6 +181,55 @@ public partial class PluginManagementViewModel : ObservableObject
                 {
                     StatusMessage = $"权限更新失败：{result.Error ?? result.Message}";
                     return;
+                }
+            }
+
+            // 子进程数量上限随 subprocesses 授权一起保存；撤销权限时服务层自动清零
+            var subprocessItem = items.FirstOrDefault(i =>
+                string.Equals(i.Permission, HD2Mimnt.PluginSDK.PluginPermissions.Subprocesses, StringComparison.OrdinalIgnoreCase));
+            if (subprocessItem is { IsGranted: true })
+            {
+                var limit = subprocessItem.MaxChildProcesses > 0
+                    ? subprocessItem.MaxChildProcesses
+                    : HD2Mimnt.PluginSDK.PluginPermissions.DefaultMaxChildProcesses;
+                var limitResult = await _pluginService.SetMaxChildProcessesAsync(plugin.PluginId, limit);
+                if (!limitResult.Success)
+                {
+                    StatusMessage = $"子进程上限更新失败：{limitResult.Error ?? limitResult.Message}";
+                    return;
+                }
+                plugin.MaxChildProcesses = limit;
+            }
+            else
+            {
+                plugin.MaxChildProcesses = 0;
+            }
+
+            // 自定义只读位置与权限列表同批保存（差量增删），服务层会校验路径与 steam.access 授权
+            if (customReadPaths is not null)
+            {
+                var existing = await _pluginService.GetReadPathsAsync(plugin.PluginId);
+                var desired = customReadPaths.Where(p => !string.IsNullOrWhiteSpace(p.Path)).ToList();
+                foreach (var remove in existing.Where(e => !desired.Any(d =>
+                             string.Equals(d.Path, e.Path, StringComparison.OrdinalIgnoreCase))))
+                {
+                    var removeResult = await _pluginService.RemoveReadPathAsync(plugin.PluginId, remove.Id);
+                    if (!removeResult.Success)
+                    {
+                        StatusMessage = $"移除只读位置失败：{removeResult.Error ?? removeResult.Message}";
+                        return;
+                    }
+                }
+
+                foreach (var add in desired.Where(d => !existing.Any(e =>
+                             string.Equals(e.Path, d.Path, StringComparison.OrdinalIgnoreCase))))
+                {
+                    var addResult = await _pluginService.AddReadPathAsync(plugin.PluginId, add.Path);
+                    if (!addResult.Success)
+                    {
+                        StatusMessage = $"添加只读位置失败：{addResult.Error ?? addResult.Message}";
+                        return;
+                    }
                 }
             }
         }
@@ -383,8 +436,8 @@ public partial class PluginManagementViewModel : ObservableObject
 
         try
         {
-            // limit = 0：读取该插件的全部审计记录
-            var entries = await _pluginService.GetAuditEntriesAsync(plugin.PluginId, 0);
+            // 首屏只取一页，窗口内可按需“加载更多”，避免海量记录一次性加载
+            var entries = await _pluginService.GetAuditEntriesAsync(plugin.PluginId, PluginAuditViewModel.PageSize, 0);
             PluginAuditIntegrity? integrity = null;
             try
             {
@@ -413,8 +466,8 @@ public partial class PluginManagementViewModel : ObservableObject
 
         try
         {
-            // limit = 0：读取该插件的全部执行记录，而不是仅最近 50 条
-            var history = await _pluginService.GetExecutionHistoryAsync(plugin.PluginId, 0);
+            // 首屏只取一页，窗口内可按需“加载更多”，避免海量记录一次性加载
+            var history = await _pluginService.GetExecutionHistoryAsync(plugin.PluginId, PluginExecutionHistoryViewModel.PageSize, 0);
             HistoryPlugin = plugin;
             ExecutionHistory = new ObservableCollection<PluginExecutionHistory>(history);
             IsHistoryOpen = true;
@@ -590,6 +643,9 @@ public partial class PluginItemViewModel : ObservableObject
     private string _permissionMode;
 
     [ObservableProperty]
+    private int _maxChildProcesses;
+
+    [ObservableProperty]
     private DateTime _installedAt;
 
     [ObservableProperty]
@@ -674,6 +730,7 @@ public partial class PluginItemViewModel : ObservableObject
         _description = plugin.Description ?? string.Empty;
         _isEnabled = plugin.Enabled;
         _permissionMode = plugin.PermissionMode;
+        _maxChildProcesses = plugin.MaxChildProcesses;
         _installedAt = plugin.InstalledAt;
         _assemblyPath = plugin.AssemblyPath;
         Bundle = bundle;

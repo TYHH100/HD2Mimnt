@@ -5215,10 +5215,10 @@ Resources read: {3}</value>
     <value>Execution History</value>
   </data>
   <data name="Plugin.Execution.Subtitle" xml:space="preserve">
-    <value>Review every execution of this plugin and its output</value>
+    <value>Review this plugin's execution records and output; old records are trimmed automatically when the retention limit is exceeded.</value>
   </data>
   <data name="Plugin.Execution.Summary" xml:space="preserve">
-    <value>{0} total · {1} succeeded · {2} failed</value>
+    <value>{0} loaded · {1} succeeded · {2} failed</value>
   </data>
   <data name="Plugin.Execution.Empty" xml:space="preserve">
     <value>This plugin has no execution records yet</value>
@@ -5229,6 +5229,12 @@ Resources read: {3}</value>
   <data name="Plugin.Execution.LoadFailed" xml:space="preserve">
     <value>Failed to load execution records: {0}</value>
   </data>
+  <data name="Plugin.Execution.LoadMore" xml:space="preserve"><value>Load more</value></data>
+  <data name="Plugin.Execution.TrimOld" xml:space="preserve"><value>Trim old records</value></data>
+  <data name="Plugin.Execution.Clear" xml:space="preserve"><value>Clear all</value></data>
+  <data name="Plugin.Execution.ClearConfirm" xml:space="preserve"><value>Confirm clear</value></data>
+  <data name="Plugin.Execution.Cleaned" xml:space="preserve"><value>Removed {0} records</value></data>
+  <data name="Plugin.Execution.NothingToClean" xml:space="preserve"><value>No records to remove</value></data>
   <data name="Plugin.Execution.Command" xml:space="preserve">
     <value>Command</value>
   </data>
@@ -5272,10 +5278,10 @@ Resources read: {3}</value>
     <value>Operation Audit</value>
   </data>
   <data name="Plugin.Audit.Subtitle" xml:space="preserve">
-    <value>Every plugin operation and its call chain, including AI, data, storage, config, UI and security events. Sensitive values are redacted automatically.</value>
+    <value>Plugin operations and their call chains, including AI, data, storage, config, UI and security events. Sensitive values are redacted automatically; old records are trimmed when the retention limit is exceeded.</value>
   </data>
   <data name="Plugin.Audit.Summary" xml:space="preserve">
-    <value>{0} records · {1} call chains · {2} sensitive · {3} redacted</value>
+    <value>{0} records loaded · {1} call chains · {2} sensitive · {3} redacted</value>
   </data>
   <data name="Plugin.Audit.Empty" xml:space="preserve">
     <value>No audit records</value>
@@ -5286,6 +5292,12 @@ Resources read: {3}</value>
   <data name="Plugin.Audit.LoadFailed" xml:space="preserve">
     <value>Failed to load audit log: {0}</value>
   </data>
+  <data name="Plugin.Audit.LoadMore" xml:space="preserve"><value>Load more</value></data>
+  <data name="Plugin.Audit.TrimOld" xml:space="preserve"><value>Trim old records</value></data>
+  <data name="Plugin.Audit.Clear" xml:space="preserve"><value>Clear all</value></data>
+  <data name="Plugin.Audit.ClearConfirm" xml:space="preserve"><value>Confirm clear</value></data>
+  <data name="Plugin.Audit.Cleaned" xml:space="preserve"><value>Removed {0} records</value></data>
+  <data name="Plugin.Audit.NothingToClean" xml:space="preserve"><value>No records to remove</value></data>
   <data name="Plugin.Audit.IntegrityOk" xml:space="preserve">
     <value>Integrity check passed ({0} records, hash chain intact)</value>
   </data>
@@ -5345,5 +5357,32 @@ Resources read: {3}</value>
   </data>
   <data name="Plugin.Audit.KindSecurity" xml:space="preserve">
     <value>Security</value>
+  </data>
+  <data name="UI.Subprocesses" xml:space="preserve">
+    <value>Launch child processes</value>
+  </data>
+  <data name="UI.SubprocessesDescription" xml:space="preserve">
+    <value>Allow the plugin to spawn extra child processes (e.g. a bundled collector), with a configurable cap below; the Windows sandbox applies the cap to all active processes in the Job</value>
+  </data>
+  <data name="UI.MaxChildProcesses" xml:space="preserve">
+    <value>Max child processes</value>
+  </data>
+  <data name="UI.MaxChildProcessesHint" xml:space="preserve">
+    <value>Excludes the plugin host itself; Linux sandbox isolates via PID namespace without a numeric cap</value>
+  </data>
+  <data name="UI.SteamAccess" xml:space="preserve">
+    <value>Access Steam and game files</value>
+  </data>
+  <data name="UI.SteamAccessDescription" xml:space="preserve">
+    <value>Read-only access to required Steam files (steam.exe, steamclient64.dll, etc.), steam_api64.dll and the Helldivers 2 user config directory; extra read-only locations can be added below</value>
+  </data>
+  <data name="UI.CustomReadPaths" xml:space="preserve">
+    <value>Custom read-only locations</value>
+  </data>
+  <data name="UI.CustomReadPathsHint" xml:space="preserve">
+    <value>Add extra files or directories only when needed (e.g. Steam dependency DLLs). Read-only; system and app data directories are rejected. Requires the Steam and game access permission.</value>
+  </data>
+  <data name="UI.CustomReadPathWatermark" xml:space="preserve">
+    <value>Enter an absolute file or directory path</value>
   </data>
 </root>

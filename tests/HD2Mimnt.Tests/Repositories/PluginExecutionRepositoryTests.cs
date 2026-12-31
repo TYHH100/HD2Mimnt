@@ -90,4 +90,47 @@ public class PluginExecutionRepositoryTests : IDisposable
         Assert.Equal("cmd4", limited[0].Command);
         Assert.Equal("cmd3", limited[1].Command);
     }
+
+    [Fact]
+    public async Task GetByPluginIdAsync_WithOffset_ReturnsDistinctPages()
+    {
+        await SeedAsync(5);
+
+        var page1 = await _repository.GetByPluginIdAsync(PluginId, 2, 0);
+        var page2 = await _repository.GetByPluginIdAsync(PluginId, 2, 2);
+
+        Assert.Equal(new[] { "cmd4", "cmd3" }, page1.Select(e => e.Command));
+        Assert.Equal(new[] { "cmd2", "cmd1" }, page2.Select(e => e.Command));
+    }
+
+    [Fact]
+    public async Task TrimAsync_KeepLatestAndClearAll_Work()
+    {
+        await SeedAsync(5);
+
+        Assert.Equal(3, await _repository.TrimAsync(PluginId, 2));
+        var remaining = await _repository.GetByPluginIdAsync(PluginId, 0);
+        Assert.Equal(new[] { "cmd4", "cmd3" }, remaining.Select(e => e.Command));
+
+        Assert.Equal(2, await _repository.TrimAsync(PluginId, 0));
+        Assert.Empty(await _repository.GetByPluginIdAsync(PluginId, 0));
+    }
+
+    [Fact]
+    public async Task AddAsync_OverlongResult_IsTruncated()
+    {
+        await _repository.AddAsync(new PluginExecutionHistory
+        {
+            Id = Guid.NewGuid().ToString(),
+            PluginId = PluginId,
+            Command = "long",
+            StartTime = DateTime.UtcNow,
+            Status = "Completed",
+            Result = new string('x', PluginExecutionRepository.MaxTextLength + 100)
+        });
+
+        var record = Assert.Single(await _repository.GetByPluginIdAsync(PluginId, 0));
+        Assert.Contains("已截断", record.Result);
+        Assert.True(record.Result!.Length <= PluginExecutionRepository.MaxTextLength + 10);
+    }
 }

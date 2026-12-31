@@ -158,6 +158,32 @@
                                                      FontSize="12"
                                                      Foreground="{DynamicResource TextSecondaryBrush}"
                                                      TextWrapping="Wrap"/>
+
+                                            <!-- 子进程数量上限（仅 subprocesses 权限显示） -->
+                                            <StackPanel IsVisible="{Binding ShowProcessLimit}" Spacing="4" Margin="0,4,0,0">
+                                                <TextBlock Text="{loc:Loc UI.MaxChildProcesses}"
+                                                         FontSize="12"
+                                                         FontWeight="Medium"
+                                                         Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                <Grid ColumnDefinitions="120,*">
+                                                    <NumericUpDown Grid.Column="0"
+                                                                   Minimum="1"
+                                                                   Maximum="32"
+                                                                   Increment="1"
+                                                                   FormatString="0"
+                                                                   Value="{Binding MaxChildProcesses}"
+                                                                   IsEnabled="{Binding IsGranted}"
+                                                                   Width="120"
+                                                                   HorizontalAlignment="Left"/>
+                                                    <TextBlock Grid.Column="1"
+                                                               Text="{loc:Loc UI.MaxChildProcessesHint}"
+                                                               FontSize="11"
+                                                               Foreground="{DynamicResource TextMutedBrush}"
+                                                               TextWrapping="Wrap"
+                                                               VerticalAlignment="Center"
+                                                               Margin="8,0,0,0"/>
+                                                </Grid>
+                                            </StackPanel>
                                         </StackPanel>
 
                                         <!-- Risk and management state -->
@@ -180,6 +206,49 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+
+                <!-- 自定义只读位置（仅权限管理页，需配合 Steam 访问或子进程权限使用） -->
+                <StackPanel Spacing="8" IsVisible="{Binding ShowCustomReadPaths}">
+                    <TextBlock Text="{loc:Loc UI.CustomReadPaths}"
+                              FontSize="14"
+                              FontWeight="SemiBold"
+                              Foreground="{DynamicResource TextPrimaryBrush}"/>
+                    <TextBlock Text="{loc:Loc UI.CustomReadPathsHint}"
+                              FontSize="12"
+                              Foreground="{DynamicResource TextMutedBrush}"
+                              TextWrapping="Wrap"/>
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBox Grid.Column="0"
+                                 Text="{Binding NewReadPathInput}"
+                                 Watermark="{loc:Loc UI.CustomReadPathWatermark}"
+                                 FontSize="12"/>
+                        <Button Grid.Column="1"
+                                Content="{loc:Loc UI.Add}"
+                                Command="{Binding AddCustomReadPathCommand}"
+                                Margin="8,0,0,0"
+                                Padding="14,6"/>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding CustomReadPaths}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,2,0,0">
+                                    <TextBlock Grid.Column="0"
+                                               Text="{Binding Path}"
+                                               FontSize="12"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               TextTrimming="CharacterEllipsis"
+                                               VerticalAlignment="Center"/>
+                                    <Button Grid.Column="1"
+                                            Content="{loc:Loc UI.Delete}"
+                                            Command="{Binding RemoveCommand}"
+                                            FontSize="11"
+                                            Padding="8,2"
+                                            Margin="8,0,0,0"/>
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

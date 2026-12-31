@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using HD2Mimnt.Core.Interfaces;
+using Microsoft.Win32;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -14,7 +15,7 @@ namespace HD2Mimnt.Application.Services;
 /// Windows AppContainer（LowBox）+ Job Object 沙箱实现：
 /// - 每个插件对应一个确定性的 AppContainer 配置（按插件 id 哈希派生名称），进程令牌只有 AppContainer SID 与可选网络能力；
 /// - 仅向插件目录/应用目录授予只读 ACL，向插件私有数据目录授予修改 ACL，命名管道单独授予 AppContainer SID 读写权限；
-/// - Job Object 设置 KILL_ON_JOB_CLOSE，默认限制活跃进程数为 1（禁止插件创建子进程），可选内存上限；
+/// - Job Object 设置 KILL_ON_JOB_CLOSE，活跃进程数上限为 1 + 策略允许的额外子进程数（默认 1，即禁止子进程），可选内存上限；
 /// - 环境变量使用最小集合，不继承主进程环境（避免凭据变量泄露给插件）。
 /// </summary>
 internal sealed class WindowsAppContainerSandbox
@@ -60,6 +61,23 @@ internal sealed class WindowsAppContainerSandbox
             {
                 Directory.CreateDirectory(directory);
                 GrantDirectory(state.SecurityIdentifier, directory, FileSystemRights.Modify, recursive: true);
+            }
+
+            foreach (var file in policy.ExtraReadOnlyFiles)
+            {
+                GrantFile(state.SecurityIdentifier, file, FileSystemRights.ReadAndExecute);
+            }
+
+            foreach (var directory in policy.ExtraReadOnlyDirectories)
+            {
+                GrantDirectory(state.SecurityIdentifier, directory, FileSystemRights.ReadAndExecute, recursive: true);
+            }
+
+            if (policy.AllowSteamAccess)
+            {
+                // SteamAPI_Init 通过 Valve 注册表键定位 Steam 客户端；AppContainer 默认无权读取
+                GrantRegistryKey(state.SecurityIdentifier, Registry.CurrentUser, @"Software\Valve\Steam");
+                GrantRegistryKey(state.SecurityIdentifier, Registry.LocalMachine, @"Software\WOW6432Node\Valve\Steam");
             }
 
             Directory.CreateDirectory(state.TempDirectory);
@@ -305,15 +323,18 @@ internal sealed class WindowsAppContainerSandbox
     private static bool IsValidHandle(IntPtr handle)
         => handle != IntPtr.Zero && handle != new IntPtr(-1);
 
+    /// <summary>
+    /// 计算 Job Object 的活跃进程数上限：宿主自身占 1 个名额，其余为允许的子进程数。
+    /// ActiveProcessLimit 统计整个 Job 内进程总数，因此必须加 1，否则授权的 1 个子进程仍会被拒绝。
+    /// </summary>
+    internal static uint ComputeActiveProcessLimit(int maxChildProcesses)
+        => (uint)(1 + Math.Clamp(maxChildProcesses, 0, HD2Mimnt.PluginSDK.PluginPermissions.MaxAllowedChildProcesses));
+
     private static bool TryConfigureJob(IntPtr job, PluginSandboxPolicy policy)
     {
         var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
-        var flags = JobObjectLimitKillOnJobClose;
-        if (!policy.AllowChildProcesses)
-        {
-            flags |= JobObjectLimitActiveProcess;
-            info.BasicLimitInformation.ActiveProcessLimit = 1;
-        }
+        var flags = JobObjectLimitKillOnJobClose | JobObjectLimitActiveProcess;
+        info.BasicLimitInformation.ActiveProcessLimit = ComputeActiveProcessLimit(policy.MaxChildProcesses);
         if (policy.MaxMemoryBytes > 0)
         {
             flags |= JobObjectLimitProcessMemory;
@@ -326,6 +347,59 @@ internal sealed class WindowsAppContainerSandbox
             JobObjectExtendedLimitInformation,
             ref info,
             (uint)Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>());
+    }
+
+    /// <summary>
+    /// 为未隔离/降级启动的宿主创建仅带 KILL_ON_JOB_CLOSE 的 Job Object 并绑定进程：
+    /// 句柄关闭（宿主停止或主程序退出）时宿主及全部子进程一并终止。不额外限制子进程数或内存，
+    /// 避免改变 FullAccess / 降级路径原有的运行语义；创建或绑定失败返回 null，由进程树强杀兜底。
+    /// </summary>
+    internal static IDisposable? TryCreateKillOnCloseJob(Process process)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+
+        var job = CreateJobObjectW(IntPtr.Zero, null);
+        if (job == IntPtr.Zero) return null;
+
+        var info = new JOBOBJECT_EXTENDED_LIMIT_INFORMATION();
+        info.BasicLimitInformation.LimitFlags = JobObjectLimitKillOnJobClose;
+        var configured = SetInformationJobObject(
+            job,
+            JobObjectExtendedLimitInformation,
+            ref info,
+            (uint)Marshal.SizeOf<JOBOBJECT_EXTENDED_LIMIT_INFORMATION>());
+
+        bool assigned;
+        try
+        {
+            assigned = configured && AssignProcessToJobObject(job, process.Handle);
+        }
+        catch
+        {
+            assigned = false;
+        }
+
+        if (!assigned)
+        {
+            CloseHandle(job);
+            return null;
+        }
+
+        return new JobHandle(job);
+    }
+
+    /// <summary>持有 Job 句柄，释放时关闭；KILL_ON_JOB_CLOSE 保证关闭即终止 Job 内全部进程。</summary>
+    private sealed class JobHandle : IDisposable
+    {
+        private IntPtr _handle;
+
+        public JobHandle(IntPtr handle) => _handle = handle;
+
+        public void Dispose()
+        {
+            var handle = Interlocked.Exchange(ref _handle, IntPtr.Zero);
+            if (handle != IntPtr.Zero) CloseHandle(handle);
+        }
     }
 
     private static string BuildEnvironmentBlock(IReadOnlyDictionary<string, string> environment, AppContainerState state)
@@ -354,6 +428,13 @@ internal sealed class WindowsAppContainerSandbox
         foreach (var (key, value) in environment)
         {
             values[key] = value;
+        }
+
+        // 授权 Steam 访问时把 Steam 客户端目录加入 PATH，便于 steam_api64.dll 加载 steamclient64.dll
+        var steamDirectory = state.Policy.SteamDirectory;
+        if (!string.IsNullOrWhiteSpace(steamDirectory) && Directory.Exists(steamDirectory))
+        {
+            values["PATH"] += ";" + steamDirectory;
         }
 
         var builder = new StringBuilder();
@@ -489,6 +570,37 @@ internal sealed class WindowsAppContainerSandbox
             PropagationFlags.None,
             AccessControlType.Allow));
         info.SetAccessControl(security);
+    }
+
+    private static void GrantFile(SecurityIdentifier sid, string? path, FileSystemRights rights)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) return;
+
+        var info = new FileInfo(path);
+        var security = info.GetAccessControl();
+        security.AddAccessRule(new FileSystemAccessRule(sid, rights, AccessControlType.Allow));
+        info.SetAccessControl(security);
+    }
+
+    private static void GrantRegistryKey(SecurityIdentifier sid, RegistryKey baseKey, string subKey)
+    {
+        try
+        {
+            using var key = baseKey.OpenSubKey(subKey, writable: true);
+            if (key is null) return;
+            var security = key.GetAccessControl();
+            security.AddAccessRule(new RegistryAccessRule(
+                sid,
+                RegistryRights.ReadKey,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow));
+            key.SetAccessControl(security);
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or System.Security.SecurityException or ArgumentException)
+        {
+            // HKLM 项可能需要管理员权限；HKCU 可写时已足够定位 Steam 客户端
+        }
     }
 
     private sealed class AppContainerState : IDisposable

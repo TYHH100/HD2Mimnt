@@ -10,12 +10,20 @@ using HD2Mimnt.UI.Localization;
 namespace HD2Mimnt.UI.ViewModels;
 
 /// <summary>
-/// 插件操作审计窗口的视图模型：一次性加载该插件的全部审计记录与完整性校验结果，
-/// 按追踪标识把顶层操作与内部子调用组装成调用链，并支持手动刷新。
+/// 插件操作审计窗口的视图模型：按页加载审计记录并按需追加，避免海量记录一次性占满内存；
+/// 按追踪标识把顶层操作与内部子调用组装成调用链，同时展示完整性校验结果。
 /// </summary>
 public partial class PluginAuditViewModel : ObservableObject
 {
+    /// <summary>单页条数；首屏与每次“加载更多”仅处理这一数量。</summary>
+    public const int PageSize = 100;
+
+    /// <summary>手动“清理旧记录”保留的最新条数。</summary>
+    public const int ManualKeepLatest = 100;
+
     private readonly IPluginService _pluginService;
+    private readonly List<PluginAuditEntry> _loadedEntries = new();
+    private PluginAuditIntegrity? _integrity;
 
     [ObservableProperty]
     private string _pluginId = string.Empty;
@@ -28,6 +36,12 @@ public partial class PluginAuditViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isLoading;
+
+    [ObservableProperty]
+    private bool _hasMore;
+
+    [ObservableProperty]
+    private bool _isConfirmingClear;
 
     [ObservableProperty]
     private string _statusMessage = string.Empty;
@@ -52,12 +66,18 @@ public partial class PluginAuditViewModel : ObservableObject
     public string SummaryText => UiLocalization.Current.Format(
         "Plugin.Audit.Summary", TotalEntries, TraceCount, SensitiveCount, RedactedCount);
 
+    public string ClearButtonText => IsConfirmingClear
+        ? UiLocalization.Current["Plugin.Audit.ClearConfirm"]
+        : UiLocalization.Current["Plugin.Audit.Clear"];
+
+    partial void OnIsConfirmingClearChanged(bool value) => OnPropertyChanged(nameof(ClearButtonText));
+
     public PluginAuditViewModel(IPluginService pluginService)
     {
         _pluginService = pluginService;
     }
 
-    /// <summary>使用调用方已经取到的记录初始化，避免打开窗口时重复查询。</summary>
+    /// <summary>使用调用方已经取到的首屏记录初始化，避免打开窗口时重复查询。</summary>
     public void Initialize(
         string pluginId,
         string pluginName,
@@ -67,7 +87,11 @@ public partial class PluginAuditViewModel : ObservableObject
         PluginId = pluginId;
         PluginName = pluginName;
         StatusMessage = string.Empty;
-        Apply(entries, integrity);
+        _loadedEntries.Clear();
+        _loadedEntries.AddRange(entries);
+        _integrity = integrity;
+        Apply(_loadedEntries, integrity);
+        UpdateHasMore();
     }
 
     public async Task LoadAsync(string pluginId, string pluginName)
@@ -82,11 +106,11 @@ public partial class PluginAuditViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(PluginId)) return;
 
+        IsConfirmingClear = false;
         IsLoading = true;
         try
         {
-            // limit = 0：返回该插件的全部审计记录
-            var entries = await _pluginService.GetAuditEntriesAsync(PluginId, 0);
+            var entries = await _pluginService.GetAuditEntriesAsync(PluginId, PageSize, 0);
 
             PluginAuditIntegrity? integrity = null;
             try
@@ -98,7 +122,11 @@ public partial class PluginAuditViewModel : ObservableObject
                 // 完整性校验失败不阻断记录展示，由列表数据自行说明
             }
 
-            Apply(entries, integrity);
+            _loadedEntries.Clear();
+            _loadedEntries.AddRange(entries);
+            _integrity = integrity;
+            Apply(_loadedEntries, integrity);
+            UpdateHasMore();
             StatusMessage = string.Empty;
         }
         catch (Exception ex)
@@ -109,6 +137,97 @@ public partial class PluginAuditViewModel : ObservableObject
         {
             IsLoading = false;
         }
+    }
+
+    [RelayCommand]
+    private async Task LoadMoreAsync()
+    {
+        if (!HasMore || IsLoading || string.IsNullOrWhiteSpace(PluginId)) return;
+
+        IsLoading = true;
+        try
+        {
+            var next = await _pluginService.GetAuditEntriesAsync(PluginId, PageSize, _loadedEntries.Count);
+            if (next.Count > 0)
+            {
+                _loadedEntries.AddRange(next);
+                Apply(_loadedEntries, _integrity);
+            }
+
+            UpdateHasMore();
+            StatusMessage = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = UiLocalization.Current.Format("Plugin.Audit.LoadFailed", ex.Message);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task TrimOldAsync()
+    {
+        if (IsLoading || string.IsNullOrWhiteSpace(PluginId)) return;
+
+        IsLoading = true;
+        try
+        {
+            var removed = await _pluginService.ClearAuditEntriesAsync(PluginId, ManualKeepLatest);
+            await RefreshAsync();
+            StatusMessage = removed > 0
+                ? UiLocalization.Current.Format("Plugin.Audit.Cleaned", removed)
+                : UiLocalization.Current["Plugin.Audit.NothingToClean"];
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = UiLocalization.Current.Format("Plugin.Audit.LoadFailed", ex.Message);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ClearAsync()
+    {
+        if (IsLoading || string.IsNullOrWhiteSpace(PluginId)) return;
+
+        if (!IsConfirmingClear)
+        {
+            IsConfirmingClear = true;
+            return;
+        }
+
+        IsConfirmingClear = false;
+        IsLoading = true;
+        try
+        {
+            var removed = await _pluginService.ClearAuditEntriesAsync(PluginId, 0);
+            await RefreshAsync();
+            StatusMessage = removed > 0
+                ? UiLocalization.Current.Format("Plugin.Audit.Cleaned", removed)
+                : UiLocalization.Current["Plugin.Audit.NothingToClean"];
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = UiLocalization.Current.Format("Plugin.Audit.LoadFailed", ex.Message);
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void UpdateHasMore()
+    {
+        // 完整性校验通过时以链头总数精确判断；校验不可用时保守地按满页判断
+        HasMore = _integrity is { Valid: true }
+            ? _loadedEntries.Count < _integrity.EntryCount
+            : _loadedEntries.Count >= PageSize;
     }
 
     private void Apply(IEnumerable<PluginAuditEntry>? entries, PluginAuditIntegrity? integrity)
@@ -217,6 +336,9 @@ public sealed partial class PluginAuditEntryViewModel : ObservableObject
     [ObservableProperty]
     private bool _isDetailExpanded;
 
+    private string? _detailText;
+    private bool _detailFormatted;
+
     public PluginAuditEntryViewModel(PluginAuditEntry entry, bool isChild)
     {
         Entry = entry;
@@ -230,8 +352,16 @@ public sealed partial class PluginAuditEntryViewModel : ObservableObject
         IsBadStatus = !IsSuccess;
         StartTimeText = ToDisplayTime(entry.StartedAt).ToString("yyyy-MM-dd HH:mm:ss.fff");
         DurationText = FormatDuration(entry.DurationMs);
-        DetailText = FormatDetail(entry.DetailJson);
-        HasDetail = !string.IsNullOrWhiteSpace(DetailText);
+    }
+
+    /// <summary>仅当用户展开详情时才格式化 JSON，避免大量记录一次性加载时产生密集解析开销。</summary>
+    partial void OnIsDetailExpandedChanged(bool value)
+    {
+        if (!value || _detailFormatted) return;
+
+        _detailText = FormatDetail(Entry.DetailJson);
+        _detailFormatted = true;
+        OnPropertyChanged(nameof(DetailText));
     }
 
     public PluginAuditEntry Entry { get; }
@@ -269,9 +399,9 @@ public sealed partial class PluginAuditEntryViewModel : ObservableObject
 
     public string DurationText { get; }
 
-    public string? DetailText { get; }
+    public string? DetailText => _detailText;
 
-    public bool HasDetail { get; }
+    public bool HasDetail => !string.IsNullOrWhiteSpace(Entry.DetailJson);
 
     private static string FormatKind(string kind) => kind.ToLowerInvariant() switch
     {

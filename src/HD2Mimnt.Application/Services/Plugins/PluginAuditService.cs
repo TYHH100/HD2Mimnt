@@ -78,8 +78,11 @@ public sealed class PluginAuditService : IPluginAuditService
         }
     }
 
-    public Task<List<PluginAuditEntry>> GetEntriesAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default)
-        => _repository.GetByPluginIdAsync(pluginId, limit, cancellationToken);
+    public Task<List<PluginAuditEntry>> GetEntriesAsync(string pluginId, int limit = 0, int offset = 0, CancellationToken cancellationToken = default)
+        => _repository.GetByPluginIdAsync(pluginId, limit, offset, cancellationToken);
+
+    public Task<int> TrimAsync(string pluginId, int keepLatest, CancellationToken cancellationToken = default)
+        => _repository.TrimAsync(pluginId, keepLatest, cancellationToken);
 
     public Task<PluginAuditIntegrity> VerifyIntegrityAsync(string pluginId, CancellationToken cancellationToken = default)
         => _repository.VerifyChainAsync(pluginId, cancellationToken);

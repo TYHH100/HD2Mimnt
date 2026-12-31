@@ -374,4 +374,166 @@ public class PluginPermissionDialogViewModelTests
         Assert.Equal("FullAccess", viewModel.SelectedPermissionMode);
         Assert.Equal("Sandbox", plugin.PermissionMode);
     }
+
+    [Fact]
+    public void Initialize_Subprocesses_IsHighRiskAndDefaultsToUncheckedWithLimitControl()
+    {
+        var viewModel = new PluginPermissionDialogViewModel();
+
+        viewModel.Initialize("Test", "1.0", "Author", "Desc", "Sandbox", new[] { PluginPermissions.Subprocesses });
+
+        var item = Assert.Single(viewModel.RequestedPermissions);
+        Assert.Equal("启动子进程", item.DisplayName);
+        Assert.Equal("Code", item.Icon);
+        Assert.True(item.IsHighRisk);
+        Assert.True(PluginPermissions.RequiresExplicitGrant(item.Permission));
+        Assert.False(item.IsGranted);
+        Assert.True(item.HasProcessLimit);
+        Assert.True(item.ShowProcessLimit);
+        Assert.Equal(PluginPermissions.DefaultMaxChildProcesses, item.MaxChildProcesses);
+        Assert.Equal(0, viewModel.SelectedMaxChildProcesses);
+    }
+
+    [Fact]
+    public void InitializeManagement_Subprocesses_UsesConfiguredLimitAndReturnsSelectedValue()
+    {
+        var plugin = new PluginItemViewModel(
+            new HD2Mimnt.Core.Entities.Plugin
+            {
+                Id = "p", Name = "P", Version = "1.0.0", PermissionMode = "Sandbox", MaxChildProcesses = 4
+            },
+            new List<HD2Mimnt.Core.Entities.PluginPermission>
+            {
+                new() { PluginId = "p", Permission = PluginPermissions.Subprocesses, Granted = true }
+            });
+        var viewModel = new PluginPermissionDialogViewModel();
+
+        viewModel.InitializeManagement(plugin);
+
+        var item = viewModel.RequestedPermissions.Single(p => p.Permission == PluginPermissions.Subprocesses);
+        Assert.Equal(4, item.MaxChildProcesses);
+        Assert.Equal(4, viewModel.SelectedMaxChildProcesses);
+
+        item.MaxChildProcesses = 2;
+        Assert.Equal(2, viewModel.SelectedMaxChildProcesses);
+
+        item.IsGranted = false;
+        Assert.Equal(0, viewModel.SelectedMaxChildProcesses);
+
+        viewModel.PermissionModeIndex = 1;
+        Assert.False(item.ShowProcessLimit);
+    }
+
+    [Fact]
+    public void InitializeManagement_OldPluginWithoutSubprocesses_CanStillEnableIt()
+    {
+        var plugin = new PluginItemViewModel(
+            new HD2Mimnt.Core.Entities.Plugin
+            {
+                Id = "old", Name = "旧插件", Version = "1.0.0", PermissionMode = "Sandbox"
+            },
+            new List<HD2Mimnt.Core.Entities.PluginPermission>
+            {
+                new() { PluginId = "old", Permission = PluginPermissions.StorageRead, Granted = true }
+            });
+        var viewModel = new PluginPermissionDialogViewModel();
+
+        viewModel.InitializeManagement(plugin);
+
+        var item = viewModel.RequestedPermissions.Single(p => p.Permission == PluginPermissions.Subprocesses);
+        Assert.False(item.IsGranted);
+        Assert.True(item.CanEdit);
+        Assert.True(item.HasProcessLimit);
+        Assert.Equal(PluginPermissions.DefaultMaxChildProcesses, item.MaxChildProcesses);
+        // 未开启的高风险权限不触发警示
+        Assert.False(viewModel.ShowWarning);
+
+        item.IsGranted = true;
+        Assert.Equal(PluginPermissions.DefaultMaxChildProcesses, viewModel.SelectedMaxChildProcesses);
+    }
+
+    [Fact]
+    public void Initialize_SteamAccess_IsHighRiskAndDefaultsToUnchecked()
+    {
+        var viewModel = new PluginPermissionDialogViewModel();
+
+        viewModel.Initialize("Test", "1.0", "Author", "Desc", "Sandbox", new[] { PluginPermissions.SteamAccess });
+
+        var item = Assert.Single(viewModel.RequestedPermissions);
+        Assert.Equal("访问 Steam 与游戏目录", item.DisplayName);
+        Assert.Equal("Folder", item.Icon);
+        Assert.True(item.IsHighRisk);
+        Assert.True(PluginPermissions.RequiresExplicitGrant(item.Permission));
+        Assert.False(item.IsGranted);
+        Assert.False(viewModel.ShowWarning);
+    }
+
+    [Fact]
+    public void InitializeManagement_OldPluginWithoutSteamAccess_CanStillEnableIt()
+    {
+        var plugin = new PluginItemViewModel(
+            new HD2Mimnt.Core.Entities.Plugin
+            {
+                Id = "old", Name = "旧插件", Version = "1.0.0", PermissionMode = "Sandbox"
+            },
+            new List<HD2Mimnt.Core.Entities.PluginPermission>());
+        var viewModel = new PluginPermissionDialogViewModel();
+
+        viewModel.InitializeManagement(plugin);
+
+        var item = viewModel.RequestedPermissions.Single(p => p.Permission == PluginPermissions.SteamAccess);
+        Assert.False(item.IsGranted);
+        Assert.True(item.CanEdit);
+        Assert.True(viewModel.ShowCustomReadPaths);
+    }
+
+    [Fact]
+    public void InitializeManagement_CustomReadPaths_CanAddAndRemove()
+    {
+        var tempDir = Path.Combine(Path.GetTempPath(), "hd2mimnt-readpath-test-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var existing = new HD2Mimnt.Core.Entities.PluginReadPath
+            {
+                Id = "existing", PluginId = "p", Path = tempDir, IsDirectory = true
+            };
+            var plugin = new PluginItemViewModel(
+                new HD2Mimnt.Core.Entities.Plugin
+                {
+                    Id = "p", Name = "P", Version = "1.0.0", PermissionMode = "Sandbox"
+                },
+                new List<HD2Mimnt.Core.Entities.PluginPermission>
+                {
+                    new() { PluginId = "p", Permission = PluginPermissions.SteamAccess, Granted = true }
+                });
+            var viewModel = new PluginPermissionDialogViewModel();
+
+            viewModel.InitializeManagement(plugin, new[] { existing });
+
+            Assert.Single(viewModel.SelectedCustomReadPaths);
+            Assert.Equal(tempDir, viewModel.SelectedCustomReadPaths[0].Path);
+
+            var dllPath = Path.Combine(tempDir, "extra.dll");
+            File.WriteAllText(dllPath, "stub");
+            viewModel.NewReadPathInput = dllPath;
+            viewModel.AddCustomReadPathCommand.Execute(null);
+            Assert.Equal(2, viewModel.SelectedCustomReadPaths.Count);
+            Assert.Equal(string.Empty, viewModel.NewReadPathInput);
+
+            // 重复添加不产生副本
+            viewModel.NewReadPathInput = dllPath;
+            viewModel.AddCustomReadPathCommand.Execute(null);
+            Assert.Equal(2, viewModel.SelectedCustomReadPaths.Count);
+
+            viewModel.CustomReadPaths.First(p => string.Equals(p.Path, existing.Path, StringComparison.OrdinalIgnoreCase))
+                .RemoveCommand.Execute(null);
+            Assert.Single(viewModel.SelectedCustomReadPaths);
+            Assert.Equal(dllPath, viewModel.SelectedCustomReadPaths[0].Path);
+        }
+        finally
+        {
+            Directory.Delete(tempDir, recursive: true);
+        }
+    }
 }

@@ -114,6 +114,8 @@ public class PluginAuditViewModelTests
         Assert.True(aiEntry.IsSuccess);
         Assert.False(aiEntry.IsBadStatus);
         Assert.True(aiEntry.HasDetail);
+        Assert.Null(aiEntry.DetailText);
+        aiEntry.IsDetailExpanded = true;
         Assert.Contains("\n", aiEntry.DetailText);
         Assert.Contains("tokensUsed", aiEntry.DetailText);
         Assert.Equal("AI", aiEntry.KindText);
@@ -155,10 +157,10 @@ public class PluginAuditViewModelTests
     }
 
     [Fact]
-    public async Task RefreshAsync_LoadsAllEntriesAndIntegrity()
+    public async Task RefreshAsync_LoadsFirstPageAndIntegrity()
     {
         var service = new Mock<IPluginService>();
-        service.Setup(s => s.GetAuditEntriesAsync(PluginId, 0, It.IsAny<CancellationToken>()))
+        service.Setup(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateEntries());
         service.Setup(s => s.VerifyAuditIntegrityAsync(PluginId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(PluginAuditIntegrity.Ok(4));
@@ -170,8 +172,9 @@ public class PluginAuditViewModelTests
         Assert.Equal(4, viewModel.TotalEntries);
         Assert.Equal(2, viewModel.TraceCount);
         Assert.True(viewModel.IsIntegrityOk);
+        Assert.False(viewModel.HasMore);
         Assert.Empty(viewModel.StatusMessage);
-        service.Verify(s => s.GetAuditEntriesAsync(PluginId, 0, It.IsAny<CancellationToken>()), Times.Once);
+        service.Verify(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, 0, It.IsAny<CancellationToken>()), Times.Once);
         service.Verify(s => s.VerifyAuditIntegrityAsync(PluginId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -179,7 +182,7 @@ public class PluginAuditViewModelTests
     public async Task RefreshAsync_Failure_SetsStatusMessage()
     {
         var service = new Mock<IPluginService>();
-        service.Setup(s => s.GetAuditEntriesAsync(PluginId, 0, It.IsAny<CancellationToken>()))
+        service.Setup(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("db locked"));
 
         var viewModel = new PluginAuditViewModel(service.Object);
@@ -187,5 +190,62 @@ public class PluginAuditViewModelTests
 
         Assert.Contains("db locked", viewModel.StatusMessage);
         Assert.True(viewModel.IsEmpty);
+    }
+
+    [Fact]
+    public async Task LoadMoreAsync_AppendsNextPageAndUpdatesHasMore()
+    {
+        var service = new Mock<IPluginService>();
+        var firstPage = CreateEntries();
+        service.Setup(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(firstPage);
+        service.Setup(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, firstPage.Count, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginAuditEntry>
+            {
+                new()
+                {
+                    Id = "trace-next", TraceId = "trace-next", PluginId = PluginId,
+                    Kind = PluginAuditKinds.Command, Action = "next", Summary = "下一页",
+                    Status = PluginAuditStatuses.Success,
+                    StartedAt = new DateTime(2026, 1, 1, 8, 2, 0, DateTimeKind.Utc)
+                }
+            });
+        service.Setup(s => s.VerifyAuditIntegrityAsync(PluginId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginAuditIntegrity.Ok(5));
+
+        var viewModel = new PluginAuditViewModel(service.Object);
+        await viewModel.LoadAsync(PluginId, "Demo Plugin");
+        Assert.True(viewModel.HasMore);
+
+        await viewModel.LoadMoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(5, viewModel.TotalEntries);
+        Assert.Equal(3, viewModel.TraceCount);
+        Assert.False(viewModel.HasMore);
+        service.Verify(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, firstPage.Count, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task ClearAsync_RequiresSecondClickBeforeClearing()
+    {
+        var service = new Mock<IPluginService>();
+        service.Setup(s => s.GetAuditEntriesAsync(PluginId, PluginAuditViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CreateEntries());
+        service.Setup(s => s.VerifyAuditIntegrityAsync(PluginId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(PluginAuditIntegrity.Ok(4));
+        service.Setup(s => s.ClearAuditEntriesAsync(PluginId, 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(4);
+
+        var viewModel = new PluginAuditViewModel(service.Object);
+        await viewModel.LoadAsync(PluginId, "Demo Plugin");
+
+        await viewModel.ClearCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsConfirmingClear);
+        Assert.Contains("确认清空", viewModel.ClearButtonText);
+        service.Verify(s => s.ClearAuditEntriesAsync(PluginId, 0, It.IsAny<CancellationToken>()), Times.Never);
+
+        await viewModel.ClearCommand.ExecuteAsync(null);
+        Assert.False(viewModel.IsConfirmingClear);
+        service.Verify(s => s.ClearAuditEntriesAsync(PluginId, 0, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

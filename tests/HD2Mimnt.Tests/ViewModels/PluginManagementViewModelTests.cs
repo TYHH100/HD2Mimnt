@@ -243,7 +243,7 @@ public class PluginManagementViewModelTests
         _mockPluginService.Setup(s => s.GetAllPluginsAsync(default)).ReturnsAsync(new List<Plugin> { plugin });
         _mockPluginService.Setup(s => s.GetPluginPermissionsAsync(It.IsAny<string>(), default))
             .ReturnsAsync(new List<PluginPermission>());
-        _mockPluginService.Setup(s => s.GetExecutionHistoryAsync(plugin.Id, 0, default))
+        _mockPluginService.Setup(s => s.GetExecutionHistoryAsync(plugin.Id, PluginExecutionHistoryViewModel.PageSize, 0, default))
             .ReturnsAsync(history);
         PluginExecutionHistoryViewModel? requested = null;
         _viewModel.ExecutionHistoryRequested += (_, vm) => requested = vm;
@@ -277,7 +277,7 @@ public class PluginManagementViewModelTests
         _mockPluginService.Setup(s => s.GetAllPluginsAsync(default)).ReturnsAsync(new List<Plugin> { plugin });
         _mockPluginService.Setup(s => s.GetPluginPermissionsAsync(It.IsAny<string>(), default))
             .ReturnsAsync(new List<PluginPermission>());
-        _mockPluginService.Setup(s => s.GetAuditEntriesAsync(plugin.Id, 0, default))
+        _mockPluginService.Setup(s => s.GetAuditEntriesAsync(plugin.Id, PluginAuditViewModel.PageSize, 0, default))
             .ReturnsAsync(entries);
         _mockPluginService.Setup(s => s.VerifyAuditIntegrityAsync(plugin.Id, default))
             .ReturnsAsync(PluginAuditIntegrity.Ok(1));

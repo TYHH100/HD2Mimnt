@@ -21,6 +21,8 @@ public class Plugin
     public DateTime InstalledAt { get; set; }
     public bool Enabled { get; set; } = true;
     public string PermissionMode { get; set; } = "Sandbox"; // 'Sandbox' | 'FullAccess'
+    /// <summary>允许的额外子进程数（不含宿主自身）；0 表示禁止创建子进程。</summary>
+    public int MaxChildProcesses { get; set; }
 }
 
 /// <summary>

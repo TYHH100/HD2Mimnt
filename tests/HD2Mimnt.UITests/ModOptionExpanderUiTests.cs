@@ -425,6 +425,73 @@ public sealed partial class FluentAvaloniaUiTests
     }
 
     [AvaloniaFact]
+    public async Task ModOptionsDialog_CardLayout_CloseMustNotDisposeLibraryThumbnail()
+    {
+        // 回归：卡片网格按 256 宽解码，与模组库缩略图解码宽度相同。若弹窗复用库页卡片正在显示的同一个
+        // Bitmap 实例并在关闭时释放，下一次虚拟化布局会在 Image.MeasureOverride 抛 ObjectDisposedException，
+        // 还会打断 VirtualizingStackPanel 的测量状态，随后报“Can only add items to the beginning or end of realized elements.”。
+        await using var scope = await UiScope.CreateAsync(seedMods: true);
+        var settings = scope.Services.GetRequiredService<SettingsService>();
+        await settings.SetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, true);
+        ProfileViewModel? profile = null;
+        try
+        {
+            var repository = scope.Services.GetRequiredService<IModRepository>();
+            var mod = (await repository.GetAllAsync()).First();
+            // 缩略图与选项预览图指向同一文件：保留作者清单 IconPath 的模组就是这种结构。
+            var previewPath = Path.Combine(mod.Path, "root-preview.png");
+            using (var image = new System.Drawing.Bitmap(512, 512))
+            {
+                using var graphics = System.Drawing.Graphics.FromImage(image);
+                graphics.Clear(System.Drawing.Color.SteelBlue);
+                image.Save(previewPath, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            mod.ThumbnailPath = previewPath;
+            mod.Manifest = new ModManifest
+            {
+                Name = mod.Name,
+                ManifestVersion = ManifestVersion.V1,
+                IconPath = "root-preview.png",
+                Options = new List<ModOption> { new() { Name = "本体", Image = "root-preview.png" } }
+            };
+            await repository.UpdateAsync(mod);
+
+            var main = scope.Services.GetRequiredService<MainWindowViewModel>();
+            await main.InitializeAsync();
+            var library = main.LibraryViewModel;
+            for (var attempt = 0; attempt < 200 && library.FilteredMods.All(item => item.Id != mod.Id); attempt++)
+                await Task.Delay(10);
+            var libraryItem = library.FilteredMods.Single(item => item.Id == mod.Id);
+            await libraryItem.LoadIconAsync();
+            var libraryIcon = libraryItem.Icon;
+            Assert.NotNull(libraryIcon);
+
+            profile = main.ProfileViewModel;
+            profile.OpenModOptionsCommand.Execute(profile.ProfileMods.Single(item => item.ModId == mod.Id));
+            var dialog = profile.ModOptionsDialog!;
+            await dialog.LoadImagesAsync();
+            var optionImage = Assert.Single(dialog.OptionCards).Image;
+            Assert.NotNull(optionImage);
+            // 弹窗自持位图必须与库页缩略图隔离，不能是同一实例。
+            Assert.NotSame(libraryIcon, optionImage);
+
+            profile.CloseModOptionsCommand.Execute(null);
+            Assert.All(dialog.OptionCards, card => Assert.Null(card.Image));
+
+            // 关闭弹窗后库页卡片仍持有可用位图：访问已释放 Bitmap 的原生实现会抛 ObjectDisposedException。
+            Assert.Same(libraryIcon, libraryItem.Icon);
+            using var stream = new MemoryStream();
+            libraryIcon!.Save(stream);
+            Assert.True(stream.Length > 0);
+        }
+        finally
+        {
+            profile?.CloseModOptions();
+            await settings.SetSettingAsync(SettingKeys.ProfilesModOptionsCardLayout, false);
+        }
+    }
+
+    [AvaloniaFact]
     public async Task ModOptionsGroups_FirstLevelOpensSecondLevelAndSavesBackToFirstLevel()
     {
         await using var scope = await UiScope.CreateAsync(seedMods: true);

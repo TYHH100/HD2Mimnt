@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.PluginSDK;
 using System.Collections.ObjectModel;
@@ -33,6 +34,18 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
 
     [ObservableProperty]
     private ObservableCollection<PermissionItemViewModel> _requestedPermissions = new();
+
+    [ObservableProperty]
+    private ObservableCollection<CustomReadPathItemViewModel> _customReadPaths = new();
+
+    [ObservableProperty]
+    private string _newReadPathInput = string.Empty;
+
+    /// <summary>仅管理模式下显示自定义只读位置编辑区。</summary>
+    public bool ShowCustomReadPaths => IsManagementMode && !IsFullAccess;
+
+    /// <summary>当前对话框中的自定义只读位置快照，保存时与数据库差量同步。</summary>
+    public IReadOnlyList<PluginReadPath> SelectedCustomReadPaths => CustomReadPaths.Select(p => p.Model).ToList();
 
     [ObservableProperty]
     private bool _isFullAccess;
@@ -73,6 +86,12 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
     public IReadOnlyList<string> SelectedPermissions =>
         RequestedPermissions.Where(p => p.IsGranted).Select(p => p.Permission).ToList();
 
+    /// <summary>用户在对话框中设置的子进程数上限；未勾选或未请求 subprocesses 时为 0。</summary>
+    public int SelectedMaxChildProcesses =>
+        RequestedPermissions.FirstOrDefault(p => p.HasProcessLimit) is { IsGranted: true } item
+            ? Math.Clamp(item.MaxChildProcesses, 1, PluginPermissions.MaxAllowedChildProcesses)
+            : 0;
+
     public PluginPermissionDialogViewModel()
     {
     }
@@ -99,13 +118,13 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
             var editable = !IsFullAccess;
             var selected = editable && !IsSensitivePermission(permission);
 
-            RequestedPermissions.Add(CreateItem(permission, selected, editable));
+            RequestedPermissions.Add(CreateItem(permission, selected, editable, PluginPermissions.DefaultMaxChildProcesses));
         }
 
         UpdateWarning();
     }
 
-    public void InitializeManagement(PluginItemViewModel plugin)
+    public void InitializeManagement(PluginItemViewModel plugin, IEnumerable<PluginReadPath>? customReadPaths = null)
     {
         PluginName = plugin.Name;
         PluginVersion = plugin.Version;
@@ -121,8 +140,38 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
 
         foreach (var permission in plugin.Permissions)
         {
-            RequestedPermissions.Add(CreateItem(permission.Permission, permission.Granted, !IsFullAccess));
+            var limit = permission.Permission == PluginPermissions.Subprocesses && plugin.MaxChildProcesses > 0
+                ? plugin.MaxChildProcesses
+                : PluginPermissions.DefaultMaxChildProcesses;
+            RequestedPermissions.Add(CreateItem(permission.Permission, permission.Granted, !IsFullAccess, limit));
         }
+
+        // 已安装插件的清单可能早于这些权限引入；允许在权限页直接追加开启，无需重新安装
+        if (!RequestedPermissions.Any(p => string.Equals(p.Permission, PluginPermissions.Subprocesses, StringComparison.OrdinalIgnoreCase)))
+        {
+            RequestedPermissions.Add(CreateItem(
+                PluginPermissions.Subprocesses,
+                isGranted: false,
+                canEdit: !IsFullAccess,
+                plugin.MaxChildProcesses > 0 ? plugin.MaxChildProcesses : PluginPermissions.DefaultMaxChildProcesses));
+        }
+
+        if (!RequestedPermissions.Any(p => string.Equals(p.Permission, PluginPermissions.SteamAccess, StringComparison.OrdinalIgnoreCase)))
+        {
+            RequestedPermissions.Add(CreateItem(
+                PluginPermissions.SteamAccess,
+                isGranted: false,
+                canEdit: !IsFullAccess,
+                PluginPermissions.DefaultMaxChildProcesses));
+        }
+
+        CustomReadPaths.Clear();
+        if (customReadPaths is not null)
+        {
+            foreach (var readPath in customReadPaths) CustomReadPaths.Add(new CustomReadPathItemViewModel(readPath, RemoveCustomReadPath));
+        }
+        NewReadPathInput = string.Empty;
+        OnPropertyChanged(nameof(ShowCustomReadPaths));
 
         UpdateWarning();
     }
@@ -138,7 +187,7 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
         _lastModeWasFullAccess = IsFullAccess;
     }
 
-    private static PermissionItemViewModel CreateItem(string permission, bool isGranted, bool canEdit) => new()
+    private static PermissionItemViewModel CreateItem(string permission, bool isGranted, bool canEdit, int maxChildProcesses) => new()
     {
         Permission = permission,
         DisplayName = GetPermissionDisplayName(permission),
@@ -146,7 +195,12 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
         Icon = GetPermissionIcon(permission),
         IsHighRisk = IsHighRiskPermission(permission),
         IsGranted = isGranted,
-        CanEdit = canEdit
+        CanEdit = canEdit,
+        HasProcessLimit = string.Equals(permission, PluginPermissions.Subprocesses, StringComparison.OrdinalIgnoreCase),
+        MaxChildProcesses = Math.Clamp(
+            maxChildProcesses > 0 ? maxChildProcesses : PluginPermissions.DefaultMaxChildProcesses,
+            1,
+            PluginPermissions.MaxAllowedChildProcesses)
     };
 
     partial void OnPermissionModeChanged(string value)
@@ -181,11 +235,13 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectedPermissionMode));
         OnPropertyChanged(nameof(PermissionModeDisplay));
         OnPropertyChanged(nameof(PermissionModeIndex));
+        OnPropertyChanged(nameof(ShowCustomReadPaths));
     }
 
     private void UpdateWarning()
     {
-        var hasHighRisk = RequestedPermissions.Any(p => p.IsHighRisk);
+        // 仅已授予的高风险权限触发警示，避免权限页常驻一条未启用的子进程警示
+        var hasHighRisk = RequestedPermissions.Any(p => p.IsHighRisk && p.IsGranted);
         ShowWarning = IsFullAccess || hasHighRisk || (!IsManagementMode && _requestedFullAccess);
         if (IsFullAccess)
         {
@@ -244,6 +300,24 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
         CloseWindow(window);
     }
 
+    /// <summary>把输入的绝对路径加入待保存的自定义只读位置列表；保存时由服务层校验与落库。</summary>
+    [RelayCommand]
+    private void AddCustomReadPath()
+    {
+        var path = NewReadPathInput.Trim();
+        if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path)) return;
+        var full = Path.GetFullPath(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+        if (CustomReadPaths.Any(p => string.Equals(p.Path, full, StringComparison.OrdinalIgnoreCase))) return;
+        CustomReadPaths.Add(new CustomReadPathItemViewModel(new PluginReadPath
+        {
+            Path = full,
+            IsDirectory = Directory.Exists(full)
+        }, RemoveCustomReadPath));
+        NewReadPathInput = string.Empty;
+    }
+
+    private void RemoveCustomReadPath(CustomReadPathItemViewModel item) => CustomReadPaths.Remove(item);
+
     private void CloseWindow(object? window)
     {
         if (window is Avalonia.Controls.Window w)
@@ -274,6 +348,8 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
             PluginPermissions.StorageWrite => "写入插件存储",
             PluginPermissions.ConfigWrite => "写入配置",
             PluginPermissions.Network => "访问外部网络",
+            PluginPermissions.Subprocesses => "启动子进程",
+            PluginPermissions.SteamAccess => "访问 Steam 与游戏目录",
             PluginPermissions.AiUse or "UseAI" => "使用 AI（代理）",
             PluginPermissions.UiTheme => "更换界面主题",
             _ => permission
@@ -302,6 +378,8 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
             PluginPermissions.StorageWrite => "写入插件专用存储",
             PluginPermissions.ConfigWrite => "修改插件配置",
             PluginPermissions.Network => "允许插件进程连接外部网络（OS 沙箱据此放行出站连接；沙箱不可用时无法限制联网）",
+            PluginPermissions.Subprocesses => "允许插件创建额外子进程（例如随包采集器），可在下方限定最多数量；Windows 沙箱按该上限约束整个 Job 的活跃进程数",
+            PluginPermissions.SteamAccess => "只只读放行 Steam 必需文件（steam.exe、steamclient64.dll 等）、steam_api64.dll 与《绝地潜兵 2》用户配置目录；可在下方手动追加自定义只读位置",
             PluginPermissions.AiUse or "UseAI" => "通过主程序代理调用 AI。插件只能提交提示词并获得文本结果，无法读取 API Key；若试图获取或外传密钥，插件会被立即终止并停用。",
             PluginPermissions.UiTheme => "用设计令牌覆盖配色、圆角与字号。插件不能写入样式代码，也不影响任何功能逻辑，可随时一键恢复默认主题。",
             _ => "自定义权限"
@@ -319,7 +397,8 @@ public partial class PluginPermissionDialogViewModel : ObservableObject
             PluginPermissions.DeploymentRead => "Deploy",
             PluginPermissions.EventsReceive => "Bell",
             "AccessNetwork" or PluginPermissions.Network => "Globe",
-            "ExecuteProcesses" => "Code",
+            "ExecuteProcesses" or PluginPermissions.Subprocesses => "Code",
+            PluginPermissions.SteamAccess => "Folder",
             "ReadDatabase" => "Database",
             "WriteConfiguration" or PluginPermissions.ConfigWrite => "Wrench",
             "FileSystemAccess" or PluginPermissions.StorageRead or PluginPermissions.StorageWrite => "Folder",
@@ -383,6 +462,41 @@ public partial class PermissionItemViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _canEdit;
+
+    /// <summary>该权限是否带有可调的子进程数量上限。</summary>
+    [ObservableProperty]
+    private bool _hasProcessLimit;
+
+    [ObservableProperty]
+    private int _maxChildProcesses = PluginPermissions.DefaultMaxChildProcesses;
+
+    public int MinChildProcesses => 1;
+    public int MaxAllowedChildProcesses => PluginPermissions.MaxAllowedChildProcesses;
+    /// <summary>完全访问模式无沙箱配额，不显示数量调节。</summary>
+    public bool ShowProcessLimit => HasProcessLimit && CanEdit;
+
+    partial void OnHasProcessLimitChanged(bool value) => OnPropertyChanged(nameof(ShowProcessLimit));
+    partial void OnCanEditChanged(bool value) => OnPropertyChanged(nameof(ShowProcessLimit));
+
+    partial void OnMaxChildProcessesChanged(int value)
+    {
+        var clamped = Math.Clamp(value, MinChildProcesses, MaxAllowedChildProcesses);
+        if (clamped != value) MaxChildProcesses = clamped;
+    }
+}
+
+/// <summary>权限对话框中的自定义只读位置条目。</summary>
+public sealed class CustomReadPathItemViewModel
+{
+    public CustomReadPathItemViewModel(PluginReadPath model, Action<CustomReadPathItemViewModel> remove)
+    {
+        Model = model;
+        RemoveCommand = new RelayCommand(() => remove(this));
+    }
+
+    public PluginReadPath Model { get; }
+    public string Path => Model.Path;
+    public IRelayCommand RemoveCommand { get; }
 }
 
 /// <summary>

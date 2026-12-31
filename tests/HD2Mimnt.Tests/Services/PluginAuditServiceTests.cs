@@ -112,7 +112,7 @@ public class PluginAuditServiceTests
     public async Task GetEntriesAndVerify_DelegateToRepository()
     {
         var entries = new List<PluginAuditEntry> { new() { PluginId = "demo.plugin", Kind = "command", Action = "greet" } };
-        _repository.Setup(r => r.GetByPluginIdAsync("demo.plugin", 0, default)).ReturnsAsync(entries);
+        _repository.Setup(r => r.GetByPluginIdAsync("demo.plugin", 0, 0, default)).ReturnsAsync(entries);
         _repository.Setup(r => r.VerifyChainAsync("demo.plugin", default)).ReturnsAsync(PluginAuditIntegrity.Ok(1));
 
         var loaded = await _service.GetEntriesAsync("demo.plugin", 0);

@@ -102,18 +102,19 @@ public class PluginExecutionHistoryViewModelTests
     }
 
     [Fact]
-    public async Task RefreshAsync_LoadsAllRecordsForPlugin()
+    public async Task RefreshAsync_LoadsFirstPageForPlugin()
     {
         var viewModel = new PluginExecutionHistoryViewModel(_pluginService.Object);
         _pluginService
-            .Setup(s => s.GetExecutionHistoryAsync("plugin1", 0, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetExecutionHistoryAsync("plugin1", PluginExecutionHistoryViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new List<PluginExecutionHistory> { CreateRecord(), CreateRecord(command: "scan") });
 
         await viewModel.LoadAsync("plugin1", "AI 摘要示例");
 
         Assert.Equal(2, viewModel.TotalCount);
         Assert.Equal("AI 摘要示例", viewModel.PluginName);
-        _pluginService.Verify(s => s.GetExecutionHistoryAsync("plugin1", 0, It.IsAny<CancellationToken>()), Times.Once);
+        Assert.False(viewModel.HasMore);
+        _pluginService.Verify(s => s.GetExecutionHistoryAsync("plugin1", PluginExecutionHistoryViewModel.PageSize, 0, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -122,12 +123,59 @@ public class PluginExecutionHistoryViewModelTests
         var viewModel = new PluginExecutionHistoryViewModel(_pluginService.Object);
         viewModel.Initialize("plugin1", "AI 摘要示例", Array.Empty<PluginExecutionHistory>());
         _pluginService
-            .Setup(s => s.GetExecutionHistoryAsync("plugin1", 0, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetExecutionHistoryAsync("plugin1", PluginExecutionHistoryViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
             .ThrowsAsync(new InvalidOperationException("数据库不可用"));
 
         await viewModel.RefreshCommand.ExecuteAsync(null);
 
         Assert.Contains("数据库不可用", viewModel.StatusMessage);
         Assert.True(viewModel.IsEmpty);
+    }
+
+    [Fact]
+    public async Task LoadMoreAsync_AppendsNextPageAndUpdatesHasMore()
+    {
+        var firstPage = Enumerable.Range(0, PluginExecutionHistoryViewModel.PageSize)
+            .Select(i => CreateRecord(command: $"cmd{i}"))
+            .ToList();
+        _pluginService
+            .Setup(s => s.GetExecutionHistoryAsync("plugin1", PluginExecutionHistoryViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(firstPage);
+        _pluginService
+            .Setup(s => s.GetExecutionHistoryAsync("plugin1", PluginExecutionHistoryViewModel.PageSize, firstPage.Count, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginExecutionHistory> { CreateRecord(command: "older") });
+
+        var viewModel = new PluginExecutionHistoryViewModel(_pluginService.Object);
+        await viewModel.LoadAsync("plugin1", "AI 摘要示例");
+        Assert.True(viewModel.HasMore);
+
+        await viewModel.LoadMoreCommand.ExecuteAsync(null);
+
+        Assert.Equal(PluginExecutionHistoryViewModel.PageSize + 1, viewModel.TotalCount);
+        Assert.Equal("older", viewModel.Records[^1].Command);
+        Assert.False(viewModel.HasMore);
+    }
+
+    [Fact]
+    public async Task ClearAsync_RequiresSecondClickBeforeClearing()
+    {
+        _pluginService
+            .Setup(s => s.GetExecutionHistoryAsync("plugin1", PluginExecutionHistoryViewModel.PageSize, 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<PluginExecutionHistory> { CreateRecord(), CreateRecord(command: "scan") });
+        _pluginService
+            .Setup(s => s.ClearExecutionHistoryAsync("plugin1", 0, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(2);
+
+        var viewModel = new PluginExecutionHistoryViewModel(_pluginService.Object);
+        await viewModel.LoadAsync("plugin1", "AI 摘要示例");
+
+        await viewModel.ClearCommand.ExecuteAsync(null);
+        Assert.True(viewModel.IsConfirmingClear);
+        Assert.Contains("确认清空", viewModel.ClearButtonText);
+        _pluginService.Verify(s => s.ClearExecutionHistoryAsync("plugin1", 0, It.IsAny<CancellationToken>()), Times.Never);
+
+        await viewModel.ClearCommand.ExecuteAsync(null);
+        Assert.False(viewModel.IsConfirmingClear);
+        _pluginService.Verify(s => s.ClearExecutionHistoryAsync("plugin1", 0, It.IsAny<CancellationToken>()), Times.Once);
     }
 }

@@ -542,7 +542,8 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
                 AssemblySha256 TEXT,
                 InstalledAt TEXT NOT NULL,
                 Enabled INTEGER NOT NULL DEFAULT 1,
-                PermissionMode TEXT NOT NULL DEFAULT 'Sandbox'
+                PermissionMode TEXT NOT NULL DEFAULT 'Sandbox',
+                MaxChildProcesses INTEGER NOT NULL DEFAULT 0
             );
 
             CREATE INDEX IF NOT EXISTS idx_plugins_name ON Plugins(Name);
@@ -558,6 +559,18 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             );
 
             CREATE INDEX IF NOT EXISTS idx_pluginpermissions_pluginid ON PluginPermissions(PluginId);
+
+            -- 用户在权限页手动追加的只读位置（文件/目录白名单）
+            CREATE TABLE IF NOT EXISTS PluginReadPaths (
+                Id TEXT PRIMARY KEY,
+                PluginId TEXT NOT NULL,
+                Path TEXT NOT NULL,
+                IsDirectory INTEGER NOT NULL DEFAULT 0,
+                CreatedAt TEXT NOT NULL,
+                FOREIGN KEY (PluginId) REFERENCES Plugins(Id) ON DELETE CASCADE
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_pluginreadpaths_pluginid ON PluginReadPaths(PluginId);
 
             CREATE TABLE IF NOT EXISTS PluginExecutionHistory (
                 Id TEXT PRIMARY KEY,
@@ -597,11 +610,12 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             CREATE INDEX IF NOT EXISTS idx_pluginaudit_traceid ON PluginAuditLog(TraceId);
             CREATE INDEX IF NOT EXISTS idx_pluginaudit_startedat ON PluginAuditLog(StartedAt DESC);
 
-            -- 每个插件的审计链头（记录数与最新哈希），用于发现尾部记录被删除或截断。
+            -- 每个插件的审计链头（记录数、最新哈希与裁剪后的链起点），用于发现尾部记录被删除或截断。
             CREATE TABLE IF NOT EXISTS PluginAuditChainHeads (
                 PluginId TEXT PRIMARY KEY,
                 EntryCount INTEGER NOT NULL,
-                HeadHash TEXT NOT NULL
+                HeadHash TEXT NOT NULL,
+                BaseHash TEXT NOT NULL DEFAULT 'GENESIS'
             );
 
             CREATE TABLE IF NOT EXISTS ExternalTools (
@@ -959,7 +973,8 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             ("ModContentEntries", "StreamSize", "INTEGER NOT NULL DEFAULT 0"),
             ("ModContentEntries", "GpuSize", "INTEGER NOT NULL DEFAULT 0"),
             ("ModContentEntries", "UnitVersion", "INTEGER"),
-            ("ModContentEntries", "DataOffset", "INTEGER NOT NULL DEFAULT 0")
+            ("ModContentEntries", "DataOffset", "INTEGER NOT NULL DEFAULT 0"),
+            ("Plugins", "MaxChildProcesses", "INTEGER NOT NULL DEFAULT 0")
         })
         {
             using var check = connection.CreateCommand();
@@ -1079,6 +1094,20 @@ public class HD2MimntDbContext : IDisposable, IAppDatabase
             {
                 using var alterCommand = connection.CreateCommand();
                 alterCommand.CommandText = "ALTER TABLE ProfileMods ADD COLUMN OptionsJson TEXT NOT NULL DEFAULT '';";
+                await alterCommand.ExecuteNonQueryAsync(cancellationToken);
+            }
+        }
+
+        // 轻量列迁移：老库的审计链头没有 BaseHash 列，补列后默认从创世哈希起算。
+        using (var checkCommand = connection.CreateCommand())
+        {
+            checkCommand.CommandText =
+                "SELECT COUNT(*) FROM pragma_table_info('PluginAuditChainHeads') WHERE name = 'BaseHash';";
+            var hasBaseHash = Convert.ToInt64(await checkCommand.ExecuteScalarAsync(cancellationToken)) > 0;
+            if (!hasBaseHash)
+            {
+                using var alterCommand = connection.CreateCommand();
+                alterCommand.CommandText = "ALTER TABLE PluginAuditChainHeads ADD COLUMN BaseHash TEXT NOT NULL DEFAULT 'GENESIS';";
                 await alterCommand.ExecuteNonQueryAsync(cancellationToken);
             }
         }

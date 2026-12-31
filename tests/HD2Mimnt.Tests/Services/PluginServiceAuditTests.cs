@@ -274,8 +274,21 @@ public class PluginServiceAuditTests : IDisposable
             return Task.CompletedTask;
         }
 
-        public Task<List<PluginAuditEntry>> GetEntriesAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default)
-            => Task.FromResult(Entries.Where(e => e.PluginId == pluginId).ToList());
+        public Task<List<PluginAuditEntry>> GetEntriesAsync(string pluginId, int limit = 0, int offset = 0, CancellationToken cancellationToken = default)
+        {
+            var query = Entries.Where(e => e.PluginId == pluginId).Skip(offset);
+            if (limit > 0) query = query.Take(limit);
+            return Task.FromResult(query.ToList());
+        }
+
+        public Task<int> TrimAsync(string pluginId, int keepLatest, CancellationToken cancellationToken = default)
+        {
+            var list = Entries.Where(e => e.PluginId == pluginId).ToList();
+            var removeCount = keepLatest <= 0 ? list.Count : Math.Max(0, list.Count - keepLatest);
+            var removeIds = (keepLatest <= 0 ? list : list.Take(removeCount)).Select(e => e.Id).ToHashSet();
+            Entries.RemoveAll(e => removeIds.Contains(e.Id));
+            return Task.FromResult(removeCount);
+        }
 
         public Task<PluginAuditIntegrity> VerifyIntegrityAsync(string pluginId, CancellationToken cancellationToken = default)
             => Task.FromResult(PluginAuditIntegrity.Ok(Entries.Count(e => e.PluginId == pluginId)));

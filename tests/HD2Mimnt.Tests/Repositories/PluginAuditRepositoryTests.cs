@@ -183,4 +183,59 @@ public class PluginAuditRepositoryTests : IDisposable
         Assert.True(integrity.Valid);
         Assert.Equal(5, integrity.EntryCount);
     }
+
+    [Fact]
+    public async Task GetByPluginIdAsync_WithOffset_ReturnsDistinctPages()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            await _repository.AddAsync(NewEntry(i));
+        }
+
+        var page1 = await _repository.GetByPluginIdAsync(PluginId, 2, 0);
+        var page2 = await _repository.GetByPluginIdAsync(PluginId, 2, 2);
+
+        Assert.Equal(new[] { "cmd4", "cmd3" }, page1.Select(e => e.Action));
+        Assert.Equal(new[] { "cmd2", "cmd1" }, page2.Select(e => e.Action));
+    }
+
+    [Fact]
+    public async Task TrimAsync_KeepLatest_KeepsHashChainValid()
+    {
+        for (var i = 0; i < 5; i++)
+        {
+            await _repository.AddAsync(NewEntry(i));
+        }
+
+        var removed = await _repository.TrimAsync(PluginId, 2);
+
+        Assert.Equal(3, removed);
+        var chain = await _repository.GetChainAsync(PluginId);
+        Assert.Equal(new[] { "cmd3", "cmd4" }, chain.Select(e => e.Action));
+        Assert.NotEqual(PluginAuditEntry.GenesisHash, chain[0].PrevHash);
+        var integrity = await _repository.VerifyChainAsync(PluginId);
+        Assert.True(integrity.Valid);
+        Assert.Equal(2, integrity.EntryCount);
+
+        await _repository.AddAsync(NewEntry(5));
+        Assert.True((await _repository.VerifyChainAsync(PluginId)).Valid);
+    }
+
+    [Fact]
+    public async Task TrimAsync_ClearAll_RemovesRecordsAndChainHead()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await _repository.AddAsync(NewEntry(i));
+        }
+
+        Assert.Equal(3, await _repository.TrimAsync(PluginId, 0));
+        Assert.Empty(await _repository.GetChainAsync(PluginId));
+        var integrity = await _repository.VerifyChainAsync(PluginId);
+        Assert.True(integrity.Valid);
+        Assert.Equal(0, integrity.EntryCount);
+
+        await _repository.AddAsync(NewEntry(3));
+        Assert.True((await _repository.VerifyChainAsync(PluginId)).Valid);
+    }
 }

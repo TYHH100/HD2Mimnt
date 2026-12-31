@@ -215,6 +215,7 @@ PlatformCaches.PlatformId
 PlatformCaches.PlatformModId
 PlatformCredentials.PlatformId
 PlatformCredentials.ProtectedApiKey
+PluginAuditChainHeads.BaseHash
 PluginAuditChainHeads.EntryCount
 PluginAuditChainHeads.HeadHash
 PluginAuditChainHeads.PluginId
@@ -246,6 +247,11 @@ PluginPermissions.GrantedAt
 PluginPermissions.Id
 PluginPermissions.Permission
 PluginPermissions.PluginId
+PluginReadPaths.CreatedAt
+PluginReadPaths.Id
+PluginReadPaths.IsDirectory
+PluginReadPaths.Path
+PluginReadPaths.PluginId
 Plugins.AssemblyPath
 Plugins.AssemblySha256
 Plugins.Author
@@ -256,6 +262,7 @@ Plugins.Id
 Plugins.InstalledAt
 Plugins.ManifestPath
 Plugins.ManifestSha256
+Plugins.MaxChildProcesses
 Plugins.Name
 Plugins.PermissionMode
 Plugins.Version

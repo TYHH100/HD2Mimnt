@@ -93,6 +93,48 @@ public class PluginInstallIsolationTests : IDisposable
     }
 
     [Fact]
+    public async Task Install_LeftoverDirectoryWithoutRecord_CleansStaleCopyAndInstalls()
+    {
+        var manifestPath = await WriteDotNetPluginAsync(Path.Combine(_root, "download"));
+        var target = Path.Combine(_installedRoot, "sample.plugin");
+        Directory.CreateDirectory(target);
+        await File.WriteAllTextAsync(Path.Combine(target, "stale.txt"), "stale");
+        _repository.Setup(r => r.AddAsync(It.IsAny<Plugin>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        var result = await _service.InstallPluginAsync(manifestPath);
+
+        Assert.True(result.Success, result.Error);
+        Assert.False(File.Exists(Path.Combine(target, "stale.txt")));
+        Assert.True(File.Exists(Path.Combine(target, "Sample.dll")));
+    }
+
+    [Fact]
+    public async Task Uninstall_DirectoryLocked_KeepsRecordsAndReportsError()
+    {
+        if (!OperatingSystem.IsWindows()) return; // 仅 Windows 强制独占共享锁阻止删除
+
+        var manifestPath = await WriteDotNetPluginAsync(Path.Combine(_root, "download"));
+        Plugin? installed = null;
+        _repository.Setup(r => r.AddAsync(It.IsAny<Plugin>(), It.IsAny<CancellationToken>()))
+            .Callback<Plugin, CancellationToken>((plugin, _) => installed = plugin)
+            .Returns(Task.CompletedTask);
+        Assert.True((await _service.InstallPluginAsync(manifestPath)).Success);
+        _repository.Setup(r => r.GetByIdAsync(installed!.Id, It.IsAny<CancellationToken>())).ReturnsAsync(installed);
+
+        var target = Path.Combine(_installedRoot, installed.Id);
+        await using var lockStream = new FileStream(Path.Combine(target, "Sample.dll"),
+            FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        var result = await _service.UninstallPluginAsync(installed.Id);
+
+        Assert.False(result.Success);
+        Assert.True(Directory.Exists(target));
+        _repository.Verify(r => r.DeleteAsync(installed.Id, It.IsAny<CancellationToken>()), Times.Never);
+        _permissions.Verify(p => p.DeleteByPluginIdAsync(installed.Id, It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task Uninstall_ManagedPlugin_DeletesOnlyItsInstallDirectory()
     {
         var source = Path.Combine(_root, "download");

@@ -43,6 +43,7 @@ public sealed class DatabaseSchemaTests : IDisposable
         ("Plugins", "AssemblySha256"),
         ("Plugins", "ManifestSha256"),
         ("Plugins", "HybridAssemblySha256"),
+        ("Plugins", "MaxChildProcesses"),
         ("Profiles", "IsLuaGroupCollapsed"),
         ("Profiles", "LuaSeparatorColor"),
         ("Profiles", "IsLibraryLayout"),
@@ -303,6 +304,29 @@ public sealed class DatabaseSchemaTests : IDisposable
         });
         await Task.WhenAll(initialize, delete);
         Assert.Empty(errors);
+    }
+
+    /// <summary>插件子进程配额必须能落库并在读取/更新后保持一致。</summary>
+    [Fact]
+    public async Task PluginRepository_RoundTripsMaxChildProcesses()
+    {
+        using var context = new HD2MimntDbContext(_dbPath);
+        await context.InitializeDatabaseAsync();
+        var repository = new PluginRepository(context);
+        var plugin = new Plugin
+        {
+            Id = "com.hd2mimnt.fixtures.limit", Name = "Limit", Version = "1.0.0",
+            ManifestPath = "manifest.json", AssemblyPath = "plugin.dll",
+            InstalledAt = DateTime.UtcNow, PermissionMode = "Sandbox", MaxChildProcesses = 2
+        };
+
+        await repository.AddAsync(plugin);
+        Assert.Equal(2, (await repository.GetByIdAsync(plugin.Id))!.MaxChildProcesses);
+
+        plugin.MaxChildProcesses = 3;
+        await repository.UpdateAsync(plugin);
+        Assert.Equal(3, (await repository.GetByIdAsync(plugin.Id))!.MaxChildProcesses);
+        Assert.Equal(3, (await repository.GetAllAsync()).Single(p => p.Id == plugin.Id).MaxChildProcesses);
     }
 
     private static long ReadSchemaVersion(string dbPath)

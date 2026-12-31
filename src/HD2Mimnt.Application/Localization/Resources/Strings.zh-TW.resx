@@ -5176,10 +5176,10 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
     <value>運行記錄</value>
   </data>
   <data name="Plugin.Execution.Subtitle" xml:space="preserve">
-    <value>查看該插件的全部執行記錄與返回結果</value>
+    <value>查看該插件的執行記錄與返回結果；超過保留上限時自動清理舊記錄。</value>
   </data>
   <data name="Plugin.Execution.Summary" xml:space="preserve">
-    <value>共 {0} 條 · 成功 {1} · 失敗 {2}</value>
+    <value>已載入 {0} 條 · 成功 {1} · 失敗 {2}</value>
   </data>
   <data name="Plugin.Execution.Empty" xml:space="preserve">
     <value>該插件還沒有執行記錄</value>
@@ -5190,6 +5190,12 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="Plugin.Execution.LoadFailed" xml:space="preserve">
     <value>讀取運行記錄失敗：{0}</value>
   </data>
+  <data name="Plugin.Execution.LoadMore" xml:space="preserve"><value>載入更多</value></data>
+  <data name="Plugin.Execution.TrimOld" xml:space="preserve"><value>清理舊記錄</value></data>
+  <data name="Plugin.Execution.Clear" xml:space="preserve"><value>清空記錄</value></data>
+  <data name="Plugin.Execution.ClearConfirm" xml:space="preserve"><value>確認清空</value></data>
+  <data name="Plugin.Execution.Cleaned" xml:space="preserve"><value>已清理 {0} 筆記錄</value></data>
+  <data name="Plugin.Execution.NothingToClean" xml:space="preserve"><value>沒有需要清理的記錄</value></data>
   <data name="Plugin.Execution.Command" xml:space="preserve">
     <value>命令</value>
   </data>
@@ -5233,10 +5239,10 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
     <value>操作審計</value>
   </data>
   <data name="Plugin.Audit.Subtitle" xml:space="preserve">
-    <value>顯示插件的全部操作及其呼叫鏈，涵蓋 AI、資料、儲存、設定、介面與安全事件；敏感資訊自動遮罩。</value>
+    <value>顯示插件的操作及其呼叫鏈，涵蓋 AI、資料、儲存、設定、介面與安全事件；敏感資訊自動遮罩，超過保留上限時自動清理舊記錄。</value>
   </data>
   <data name="Plugin.Audit.Summary" xml:space="preserve">
-    <value>共 {0} 筆記錄 · {1} 條呼叫鏈 · {2} 筆敏感操作 · {3} 筆已遮罩</value>
+    <value>已載入 {0} 筆記錄 · {1} 條呼叫鏈 · {2} 筆敏感操作 · {3} 筆已遮罩</value>
   </data>
   <data name="Plugin.Audit.Empty" xml:space="preserve">
     <value>暫無審計記錄</value>
@@ -5247,6 +5253,12 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="Plugin.Audit.LoadFailed" xml:space="preserve">
     <value>讀取審計日誌失敗：{0}</value>
   </data>
+  <data name="Plugin.Audit.LoadMore" xml:space="preserve"><value>載入更多</value></data>
+  <data name="Plugin.Audit.TrimOld" xml:space="preserve"><value>清理舊記錄</value></data>
+  <data name="Plugin.Audit.Clear" xml:space="preserve"><value>清空記錄</value></data>
+  <data name="Plugin.Audit.ClearConfirm" xml:space="preserve"><value>確認清空</value></data>
+  <data name="Plugin.Audit.Cleaned" xml:space="preserve"><value>已清理 {0} 筆記錄</value></data>
+  <data name="Plugin.Audit.NothingToClean" xml:space="preserve"><value>沒有需要清理的記錄</value></data>
   <data name="Plugin.Audit.IntegrityOk" xml:space="preserve">
     <value>完整性校驗通過（{0} 筆記錄，雜湊鏈完整）</value>
   </data>
@@ -5306,5 +5318,32 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   </data>
   <data name="Plugin.Audit.KindSecurity" xml:space="preserve">
     <value>安全</value>
+  </data>
+  <data name="UI.Subprocesses" xml:space="preserve">
+    <value>啟動子行程</value>
+  </data>
+  <data name="UI.SubprocessesDescription" xml:space="preserve">
+    <value>允許外掛建立額外子行程（例如隨附採集器），可在下方限定最多數量；Windows 沙箱依該上限約束整個 Job 的活躍行程數</value>
+  </data>
+  <data name="UI.MaxChildProcesses" xml:space="preserve">
+    <value>最多子行程數</value>
+  </data>
+  <data name="UI.MaxChildProcessesHint" xml:space="preserve">
+    <value>不含外掛宿主本身；Linux 沙箱以 PID 命名空間隔離，不依此數值限額</value>
+  </data>
+  <data name="UI.SteamAccess" xml:space="preserve">
+    <value>存取 Steam 與遊戲目錄</value>
+  </data>
+  <data name="UI.SteamAccessDescription" xml:space="preserve">
+    <value>僅唯讀放行 Steam 必要檔案（steam.exe、steamclient64.dll 等）、steam_api64.dll 與《絕地潛兵 2》使用者設定目錄；可於下方手動新增自訂唯讀位置</value>
+  </data>
+  <data name="UI.CustomReadPaths" xml:space="preserve">
+    <value>自訂唯讀位置</value>
+  </data>
+  <data name="UI.CustomReadPathsHint" xml:space="preserve">
+    <value>僅在需要額外檔案或目錄時新增（例如 Steam 相依 DLL）；唯讀且系統目錄與應用程式資料目錄無效，需先授予「存取 Steam 與遊戲目錄」權限</value>
+  </data>
+  <data name="UI.CustomReadPathWatermark" xml:space="preserve">
+    <value>輸入檔案或目錄的絕對路徑</value>
   </data>
 </root>

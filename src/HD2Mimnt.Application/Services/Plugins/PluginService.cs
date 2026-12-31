@@ -1,8 +1,10 @@
+using HD2Mimnt.Core;
 using HD2Mimnt.Core.Entities;
 using HD2Mimnt.Core.Interfaces;
 using HD2Mimnt.Core.IO;
 using HD2Mimnt.Core.IPC;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Text.Json;
 
 namespace HD2Mimnt.Application.Services;
@@ -99,7 +101,22 @@ public class PluginService : IPluginService
                 }
 
                 installedDirectory = Path.Combine(_installedPluginsPath, manifest.Id);
-                if (Directory.Exists(installedDirectory) || File.Exists(installedDirectory))
+                if (Directory.Exists(installedDirectory))
+                {
+                    // 数据库无此插件记录（上面已校验）：目录只可能是上次卸载中断留下的托管副本，
+                    // 先清理残留（含仍在目录内运行的子进程）再安装，避免用户手工删除目录才能重装
+                    try
+                    {
+                        await DeletePluginDirectoryAsync(installedDirectory, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        return PluginOperationResult.ErrorResult(
+                            $"插件安装目录已存在且无法清理，请关闭占用该目录的进程后重试：{ex.Message}",
+                            installedDirectory);
+                    }
+                }
+                if (File.Exists(installedDirectory))
                 {
                     return PluginOperationResult.ErrorResult("插件安装目录已存在，请先卸载旧插件。", installedDirectory);
                 }
@@ -175,7 +192,10 @@ public class PluginService : IPluginService
                     HybridAssemblySha256 = await ComputeHybridAssemblySha256Async(manifest, installedDirectory, cancellationToken),
                     InstalledAt = DateTime.UtcNow,
                     Enabled = true,
-                    PermissionMode = effectiveMode
+                    PermissionMode = effectiveMode,
+                    MaxChildProcesses = consent is { PersistGrants: true, MaxChildProcesses: > 0 }
+                        ? Math.Clamp(consent.MaxChildProcesses.Value, 1, PluginSDK.PluginPermissions.MaxAllowedChildProcesses)
+                        : 0
                 };
 
                 await _pluginRepository.AddAsync(plugin, cancellationToken);
@@ -432,6 +452,29 @@ public class PluginService : IPluginService
 
             await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
 
+            // 先删安装目录、后删数据库记录：目录被残留进程占用而删不掉时保留记录并返回失败，
+            // 用户可以重试卸载；反过来先删记录会留下无主的安装目录，导致无法重新安装
+            if (_installedPluginsPath is not null && PluginSDK.PluginId.IsValid(pluginId))
+            {
+                var installedDirectory = Path.Combine(_installedPluginsPath, pluginId);
+                var managedManifest = Path.Combine(installedDirectory, Path.GetFileName(plugin.ManifestPath));
+                if (IsSameOrInside(installedDirectory, plugin.ManifestPath)
+                    && plugin.ManifestPath.Equals(managedManifest, StringComparison.OrdinalIgnoreCase)
+                    && Directory.Exists(installedDirectory))
+                {
+                    try
+                    {
+                        await DeletePluginDirectoryAsync(installedDirectory, cancellationToken);
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        return PluginOperationResult.ErrorResult(
+                            $"插件安装目录被占用，无法删除：{ex.Message}。请关闭占用该目录的进程后重试卸载。",
+                            "Uninstallation failed");
+                    }
+                }
+            }
+
             await _pluginPermissionRepository.DeleteByPluginIdAsync(pluginId, cancellationToken);
 
             await _pluginRepository.DeleteAsync(pluginId, cancellationToken);
@@ -442,23 +485,76 @@ public class PluginService : IPluginService
 
             _grantSession.Forget(pluginId);
 
-            if (_installedPluginsPath is not null && PluginSDK.PluginId.IsValid(pluginId))
-            {
-                var installedDirectory = Path.Combine(_installedPluginsPath, pluginId);
-                var managedManifest = Path.Combine(installedDirectory, Path.GetFileName(plugin.ManifestPath));
-                if (IsSameOrInside(installedDirectory, plugin.ManifestPath)
-                    && plugin.ManifestPath.Equals(managedManifest, StringComparison.OrdinalIgnoreCase)
-                    && Directory.Exists(installedDirectory))
-                {
-                    Directory.Delete(installedDirectory, recursive: true);
-                }
-            }
-
             return PluginOperationResult.SuccessResult("Plugin uninstalled successfully");
         }
         catch (Exception ex)
         {
             return PluginOperationResult.ErrorResult(ex.Message, "Uninstallation failed");
+        }
+    }
+
+    private const int PluginDirectoryDeleteAttempts = 5;
+
+    /// <summary>
+    /// 删除插件安装目录。残留子进程退出与文件句柄释放需要短暂时间，失败时清理仍在目录内运行的进程并退避重试；
+    /// 全部失败则抛出，由调用方决定保留安装记录或报告安装目录无法清理。
+    /// </summary>
+    private static async Task DeletePluginDirectoryAsync(string directory, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= PluginDirectoryDeleteAttempts) throw;
+                // 前两次先给宿主/子进程退出的时间，仍失败再定向清理映像路径位于该目录内的残留进程
+                if (attempt == 2) KillProcessesInDirectory(directory);
+                await Task.Delay(TimeSpan.FromMilliseconds(200 * attempt), cancellationToken);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 终止映像路径位于插件安装目录内的残留进程（插件派生的额外进程）；只处理能读到映像路径且确实属于该目录的进程。
+    /// </summary>
+    private static void KillProcessesInDirectory(string directory)
+    {
+        string root;
+        try
+        {
+            root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory));
+        }
+        catch
+        {
+            return;
+        }
+
+        var currentPid = Environment.ProcessId;
+        foreach (var process in Process.GetProcesses())
+        {
+            using (process)
+            {
+                if (process.Id == currentPid) continue;
+                try
+                {
+                    var imagePath = process.MainModule?.FileName;
+                    if (string.IsNullOrEmpty(imagePath)) continue;
+                    if (!PathGuard.IsInsideRoot(root, imagePath)) continue;
+                    process.Kill(entireProcessTree: true);
+                }
+                catch
+                {
+                    // 进程已退出、无权限或系统进程：跳过
+                }
+            }
         }
     }
 
@@ -789,6 +885,212 @@ public class PluginService : IPluginService
         }
     }
 
+    public async Task<PluginOperationResult> SetMaxChildProcessesAsync(
+        string pluginId,
+        int maxChildProcesses,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            if (maxChildProcesses < 1 || maxChildProcesses > PluginSDK.PluginPermissions.MaxAllowedChildProcesses)
+            {
+                return PluginOperationResult.ErrorResult(
+                    $"子进程数量上限须在 1 ~ {PluginSDK.PluginPermissions.MaxAllowedChildProcesses} 之间", pluginId);
+            }
+
+            var plugin = await _pluginRepository.GetByIdAsync(pluginId, cancellationToken);
+            if (plugin == null)
+            {
+                return PluginOperationResult.ErrorResult("Plugin not found", pluginId);
+            }
+
+            if (!await CheckPermissionAsync(pluginId, PluginSDK.PluginPermissions.Subprocesses, cancellationToken))
+            {
+                await RecordSimpleAuditAsync(
+                    pluginId,
+                    PluginAuditKinds.Security,
+                    "permission.child_process_limit",
+                    $"子进程配额调整失败：未授予 {PluginSDK.PluginPermissions.Subprocesses} 权限",
+                    new Dictionary<string, object?> { ["requestedLimit"] = maxChildProcesses, ["success"] = false },
+                    PluginAuditStatuses.Failed,
+                    sensitive: true);
+                return PluginOperationResult.ErrorResult(
+                    $"调整子进程上限前需先授予 {PluginSDK.PluginPermissions.Subprocesses} 权限", pluginId);
+            }
+
+            var previousLimit = plugin.MaxChildProcesses;
+            if (previousLimit == maxChildProcesses)
+            {
+                return PluginOperationResult.SuccessResult("Child process limit unchanged");
+            }
+
+            plugin.MaxChildProcesses = maxChildProcesses;
+            await _pluginRepository.UpdateAsync(plugin, cancellationToken);
+            await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
+
+            await RecordSimpleAuditAsync(
+                pluginId,
+                PluginAuditKinds.Security,
+                "permission.child_process_limit",
+                $"子进程配额调整：{previousLimit} → {maxChildProcesses}",
+                new Dictionary<string, object?>
+                {
+                    ["previousLimit"] = previousLimit,
+                    ["newLimit"] = maxChildProcesses,
+                    ["success"] = true
+                },
+                PluginAuditStatuses.Success,
+                sensitive: true);
+
+            return PluginOperationResult.SuccessResult($"Child process limit set to {maxChildProcesses}");
+        }
+        catch (Exception ex)
+        {
+            await RecordSimpleAuditAsync(
+                pluginId,
+                PluginAuditKinds.Security,
+                "permission.child_process_limit",
+                $"子进程配额调整失败：{ex.Message}",
+                new Dictionary<string, object?> { ["requestedLimit"] = maxChildProcesses, ["error"] = ex.Message, ["success"] = false },
+                PluginAuditStatuses.Failed,
+                sensitive: true);
+            return PluginOperationResult.ErrorResult(ex.Message, "Set child process limit failed");
+        }
+    }
+
+    public async Task<IReadOnlyList<PluginReadPath>> GetReadPathsAsync(string pluginId, CancellationToken cancellationToken = default)
+        => await _pluginRepository.GetReadPathsAsync(pluginId, cancellationToken);
+
+    public async Task<PluginOperationResult> AddReadPathAsync(string pluginId, string path, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var plugin = await _pluginRepository.GetByIdAsync(pluginId, cancellationToken);
+            if (plugin is null) return PluginOperationResult.ErrorResult("Plugin not found", pluginId);
+
+            if (!await CheckPermissionAsync(pluginId, PluginSDK.PluginPermissions.SteamAccess, cancellationToken))
+            {
+                return PluginOperationResult.ErrorResult(
+                    $"添加只读位置前需先授予 {PluginSDK.PluginPermissions.SteamAccess} 权限", pluginId);
+            }
+
+            if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
+                return PluginOperationResult.ErrorResult("请填写有效的绝对路径", pluginId);
+
+            var full = Path.GetFullPath(path.Trim().TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            var isDirectory = Directory.Exists(full);
+            if (!isDirectory && !File.Exists(full))
+                return PluginOperationResult.ErrorResult("路径不存在", pluginId);
+
+            var appDataPath = Environment.GetEnvironmentVariable("HD2MIMNT_RUNTIME_DATA_PATH")
+                              ?? RuntimeDataPaths.GetDefaultApplicationDataPath();
+            if (!IsSafeCustomReadPath(full, appDataPath, AppDomain.CurrentDomain.BaseDirectory))
+                return PluginOperationResult.ErrorResult("该位置不允许加入插件只读白名单（系统目录或应用数据目录）", pluginId);
+
+            var existing = await _pluginRepository.GetReadPathsAsync(pluginId, cancellationToken);
+            if (existing.Any(p => string.Equals(p.Path, full, StringComparison.OrdinalIgnoreCase)))
+                return PluginOperationResult.SuccessResult("Read path already exists");
+
+            await _pluginRepository.AddReadPathAsync(new PluginReadPath
+            {
+                PluginId = pluginId,
+                Path = full,
+                IsDirectory = isDirectory
+            }, cancellationToken);
+
+            await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
+
+            await RecordSimpleAuditAsync(
+                pluginId,
+                PluginAuditKinds.Security,
+                "permission.read_path_add",
+                $"追加插件 {plugin.Name} 只读位置：{full}",
+                new Dictionary<string, object?> { ["path"] = full, ["isDirectory"] = isDirectory, ["success"] = true },
+                PluginAuditStatuses.Success,
+                sensitive: true);
+
+            return PluginOperationResult.SuccessResult("Read path added");
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return PluginOperationResult.ErrorResult($"路径无效：{ex.Message}", pluginId);
+        }
+        catch (Exception ex)
+        {
+            return PluginOperationResult.ErrorResult(ex.Message, "Add read path failed");
+        }
+    }
+
+    public async Task<PluginOperationResult> RemoveReadPathAsync(string pluginId, string readPathId, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var existing = await _pluginRepository.GetReadPathsAsync(pluginId, cancellationToken);
+            var target = existing.FirstOrDefault(p => string.Equals(p.Id, readPathId, StringComparison.Ordinal));
+            if (target is null) return PluginOperationResult.SuccessResult("Read path not found");
+
+            await _pluginRepository.DeleteReadPathAsync(target.Id, cancellationToken);
+            await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
+
+            await RecordSimpleAuditAsync(
+                pluginId,
+                PluginAuditKinds.Security,
+                "permission.read_path_remove",
+                $"移除插件只读位置：{target.Path}",
+                new Dictionary<string, object?> { ["path"] = target.Path, ["success"] = true },
+                PluginAuditStatuses.Success,
+                sensitive: true);
+
+            return PluginOperationResult.SuccessResult("Read path removed");
+        }
+        catch (Exception ex)
+        {
+            return PluginOperationResult.ErrorResult(ex.Message, "Remove read path failed");
+        }
+    }
+
+    /// <summary>阻止把系统目录、应用安装目录或应用数据目录（含数据库与凭据）加入插件只读白名单。</summary>
+    internal bool IsSafeCustomReadPath(string fullPath, string? appDataPath, string? appBaseDirectory)
+    {
+        if (string.IsNullOrWhiteSpace(fullPath)) return false;
+        var root = Path.GetPathRoot(fullPath);
+        if (string.IsNullOrWhiteSpace(root)) return false;
+        var trimmed = fullPath.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        if (string.Equals(trimmed, root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            return false;
+
+        var forbidden = new List<string>();
+        var systemRoot = Environment.GetEnvironmentVariable("SystemRoot");
+        if (!string.IsNullOrWhiteSpace(systemRoot)) forbidden.Add(systemRoot);
+        if (OperatingSystem.IsWindows())
+        {
+            forbidden.Add(@"C:\Program Files");
+            forbidden.Add(@"C:\Program Files (x86)");
+            forbidden.Add(@"C:\ProgramData");
+        }
+        if (!string.IsNullOrWhiteSpace(appDataPath)) forbidden.Add(appDataPath);
+        if (!string.IsNullOrWhiteSpace(appBaseDirectory)) forbidden.Add(appBaseDirectory);
+        if (!string.IsNullOrWhiteSpace(_installedPluginsPath)) forbidden.Add(_installedPluginsPath);
+
+        return forbidden.All(dir => !IsUnderDirectory(fullPath, dir));
+    }
+
+    private static bool IsUnderDirectory(string path, string parent)
+    {
+        try
+        {
+            var relative = Path.GetRelativePath(parent, path);
+            return relative != ".."
+                   && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                   && !Path.IsPathRooted(relative);
+        }
+        catch (ArgumentException)
+        {
+            return false;
+        }
+    }
+
     public async Task<PluginOperationResult> GrantPermissionAsync(string pluginId, string permission, CancellationToken cancellationToken = default)
     {
         try
@@ -797,6 +1099,14 @@ public class PluginService : IPluginService
             if (plugin == null)
             {
                 return PluginOperationResult.ErrorResult("Plugin not found", pluginId);
+            }
+
+            // 子进程权限授予时补上默认配额（上限仍可在权限页调节）
+            if (string.Equals(permission, PluginSDK.PluginPermissions.Subprocesses, StringComparison.OrdinalIgnoreCase)
+                && plugin.MaxChildProcesses <= 0)
+            {
+                plugin.MaxChildProcesses = PluginSDK.PluginPermissions.DefaultMaxChildProcesses;
+                await _pluginRepository.UpdateAsync(plugin, cancellationToken);
             }
 
             var permissions = await _pluginPermissionRepository.GetByPluginIdAsync(pluginId, cancellationToken);
@@ -869,6 +1179,14 @@ public class PluginService : IPluginService
             existingPermission.Granted = false;
             existingPermission.GrantedAt = null;
             await _pluginPermissionRepository.UpdateAsync(existingPermission, cancellationToken);
+
+            // 撤销子进程权限时同步清零配额，避免再次授权时沿用旧上限
+            if (string.Equals(permission, PluginSDK.PluginPermissions.Subprocesses, StringComparison.OrdinalIgnoreCase)
+                && plugin.MaxChildProcesses > 0)
+            {
+                plugin.MaxChildProcesses = 0;
+                await _pluginRepository.UpdateAsync(plugin, cancellationToken);
+            }
 
             // 长驻宿主持有启动时的权限快照：撤销后停宿主，下次命令以新快照重启
             await _pluginHostManager.StopPluginAsync(pluginId, cancellationToken);
@@ -1337,23 +1655,31 @@ public class PluginService : IPluginService
         }
     }
 
-    public async Task<List<PluginExecutionHistory>> GetExecutionHistoryAsync(string pluginId, int limit = 100, CancellationToken cancellationToken = default)
+    public async Task<List<PluginExecutionHistory>> GetExecutionHistoryAsync(string pluginId, int limit = 100, int offset = 0, CancellationToken cancellationToken = default)
     {
-        return await _pluginExecutionRepository.GetByPluginIdAsync(pluginId, limit, cancellationToken);
+        return await _pluginExecutionRepository.GetByPluginIdAsync(pluginId, limit, offset, cancellationToken);
     }
 
     public PluginSandboxStatus GetSandboxStatus(string pluginId)
         => _pluginHostManager.GetSandboxStatus(pluginId);
 
-    public Task<List<PluginAuditEntry>> GetAuditEntriesAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default)
+    public Task<List<PluginAuditEntry>> GetAuditEntriesAsync(string pluginId, int limit = 0, int offset = 0, CancellationToken cancellationToken = default)
         => _auditService is null
             ? Task.FromResult(new List<PluginAuditEntry>())
-            : _auditService.GetEntriesAsync(pluginId, limit, cancellationToken);
+            : _auditService.GetEntriesAsync(pluginId, limit, offset, cancellationToken);
 
     public Task<PluginAuditIntegrity> VerifyAuditIntegrityAsync(string pluginId, CancellationToken cancellationToken = default)
         => _auditService is null
             ? Task.FromResult(PluginAuditIntegrity.Ok(0))
             : _auditService.VerifyIntegrityAsync(pluginId, cancellationToken);
+
+    public Task<int> ClearAuditEntriesAsync(string pluginId, int keepLatest = 0, CancellationToken cancellationToken = default)
+        => _auditService is null
+            ? Task.FromResult(0)
+            : _auditService.TrimAsync(pluginId, keepLatest, cancellationToken);
+
+    public Task<int> ClearExecutionHistoryAsync(string pluginId, int keepLatest = 0, CancellationToken cancellationToken = default)
+        => _pluginExecutionRepository.TrimAsync(pluginId, keepLatest, cancellationToken);
 
     public Task RecordUiOperationAsync(
         string pluginId,

@@ -76,18 +76,17 @@ public sealed class PluginAuditRedactor
         }
 
         var original = text;
-        var result = _secretGuard.Redact(text);
+        // 先按上限截断再脱敏，避免对超长文本重复执行多遍正则与熵计算
+        var result = maxLength > 0 && text.Length > maxLength
+            ? text[..maxLength] + "…[已截断]"
+            : text;
 
+        result = _secretGuard.Redact(result);
         result = SensitiveAssignmentPattern.Replace(result, m => $"{m.Groups[1].Value}{m.Groups[2].Value}{Mask}");
         result = UserHomePathPattern.Replace(result, $"$1{Mask}");
         result = UnixHomePathPattern.Replace(result, $"$1{Mask}");
         result = EmailPattern.Replace(result, Mask);
         result = RedactHighEntropyTokens(result);
-
-        if (maxLength > 0 && result.Length > maxLength)
-        {
-            result = result[..maxLength] + "…[已截断]";
-        }
 
         changed = !string.Equals(original, result, StringComparison.Ordinal);
         return result;
@@ -100,6 +99,13 @@ public sealed class PluginAuditRedactor
         if (string.IsNullOrWhiteSpace(json))
         {
             return json;
+        }
+
+        // 超长详情不做整棵 JSON 树解析与克隆，直接按文本脱敏并截断，
+        // 避免插件输出庞大内容时占用大量 CPU/内存甚至拖垮管理器。
+        if (json.Length > MaxDetailJsonLength)
+        {
+            return RedactText(json, out changed, MaxDetailJsonLength);
         }
 
         JsonNode? node;

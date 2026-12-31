@@ -11,6 +11,12 @@ namespace HD2Mimnt.Infrastructure.Repositories;
 /// </summary>
 public class PluginAuditRepository : IPluginAuditRepository
 {
+    /// <summary>自动清理时每个插件保留的最新审计条数。</summary>
+    public const int AutoRetentionCount = 2000;
+
+    /// <summary>超过保留上限后再累积多少条触发一次自动清理。</summary>
+    private const int AutoTrimInterval = 200;
+
     private readonly HD2MimntDbContext _dbContext;
     private readonly SemaphoreSlim _writeGate = new(1, 1);
 
@@ -81,6 +87,12 @@ public class PluginAuditRepository : IPluginAuditRepository
                 await head.ExecuteNonQueryAsync(cancellationToken);
             }
 
+            // 达到保留上限后按批次裁剪，避免审计表无限增长拖垮管理器
+            if (entryCount + 1 >= AutoRetentionCount + AutoTrimInterval)
+            {
+                await TrimInternalAsync(connection, transaction, entry.PluginId, AutoRetentionCount, cancellationToken);
+            }
+
             transaction.Commit();
         }
         finally
@@ -89,11 +101,14 @@ public class PluginAuditRepository : IPluginAuditRepository
         }
     }
 
-    public async Task<List<PluginAuditEntry>> GetByPluginIdAsync(string pluginId, int limit = 0, CancellationToken cancellationToken = default)
+    public async Task<List<PluginAuditEntry>> GetByPluginIdAsync(string pluginId, int limit = 0, int offset = 0, CancellationToken cancellationToken = default)
     {
         using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
         using var command = connection.CreateCommand();
-        var limitClause = limit > 0 ? " LIMIT @Limit" : string.Empty;
+        // SQLite 的 OFFSET 必须搭配 LIMIT；limit <= 0 时用 LIMIT -1 表示不限制条数
+        var limitClause = limit > 0 || offset > 0
+            ? $" LIMIT {(limit > 0 ? "@Limit" : "-1")}{(offset > 0 ? " OFFSET @Offset" : string.Empty)}"
+            : string.Empty;
         command.CommandText = $@"
             SELECT Id, PluginId, TraceId, ParentId, Kind, Action, Summary, DetailJson, Status,
                    IsSensitive, IsRedacted, StartedAt, DurationMs, PrevHash, Hash
@@ -104,6 +119,11 @@ public class PluginAuditRepository : IPluginAuditRepository
         if (limit > 0)
         {
             command.Parameters.AddWithValue("@Limit", limit);
+        }
+
+        if (offset > 0)
+        {
+            command.Parameters.AddWithValue("@Offset", offset);
         }
 
         var entries = new List<PluginAuditEntry>();
@@ -138,50 +158,189 @@ public class PluginAuditRepository : IPluginAuditRepository
         return entries;
     }
 
+    public async Task<int> TrimAsync(string pluginId, int keepLatest, CancellationToken cancellationToken = default)
+    {
+        await _writeGate.WaitAsync(cancellationToken);
+        try
+        {
+            using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
+            using var transaction = connection.BeginTransaction();
+            var removed = await TrimInternalAsync(connection, transaction, pluginId, keepLatest, cancellationToken);
+            transaction.Commit();
+            return removed;
+        }
+        finally
+        {
+            _writeGate.Release();
+        }
+    }
+
+    /// <summary>
+    /// 在给定事务内裁剪旧记录并同步链头：保留段的第一条 PrevHash 成为新的链起点 BaseHash，
+    /// 因此裁剪后剩余记录仍具备完整哈希链，后续外部删改依然能被完整性校验发现。
+    /// </summary>
+    private static async Task<int> TrimInternalAsync(
+        SqliteConnection connection,
+        SqliteTransaction transaction,
+        string pluginId,
+        int keepLatest,
+        CancellationToken cancellationToken)
+    {
+        using var count = connection.CreateCommand();
+        count.Transaction = transaction;
+        count.CommandText = "SELECT COUNT(*) FROM PluginAuditLog WHERE PluginId = @PluginId";
+        count.Parameters.AddWithValue("@PluginId", pluginId);
+        var total = Convert.ToInt64(await count.ExecuteScalarAsync(cancellationToken));
+        if (total == 0 || (keepLatest > 0 && total <= keepLatest))
+        {
+            return 0;
+        }
+
+        if (keepLatest <= 0)
+        {
+            using var clear = connection.CreateCommand();
+            clear.Transaction = transaction;
+            clear.CommandText = "DELETE FROM PluginAuditLog WHERE PluginId = @PluginId";
+            clear.Parameters.AddWithValue("@PluginId", pluginId);
+            await clear.ExecuteNonQueryAsync(cancellationToken);
+
+            using var clearHead = connection.CreateCommand();
+            clearHead.Transaction = transaction;
+            clearHead.CommandText = "DELETE FROM PluginAuditChainHeads WHERE PluginId = @PluginId";
+            clearHead.Parameters.AddWithValue("@PluginId", pluginId);
+            await clearHead.ExecuteNonQueryAsync(cancellationToken);
+            return (int)total;
+        }
+
+        var deleteCount = total - keepLatest;
+        string? baseHash;
+        using (var boundary = connection.CreateCommand())
+        {
+            boundary.Transaction = transaction;
+            boundary.CommandText = @"
+                SELECT PrevHash FROM PluginAuditLog
+                WHERE PluginId = @PluginId
+                ORDER BY rowid ASC LIMIT 1 OFFSET @Skip";
+            boundary.Parameters.AddWithValue("@PluginId", pluginId);
+            boundary.Parameters.AddWithValue("@Skip", deleteCount);
+            baseHash = await boundary.ExecuteScalarAsync(cancellationToken) as string;
+        }
+
+        string? headHash;
+        using (var tail = connection.CreateCommand())
+        {
+            tail.Transaction = transaction;
+            tail.CommandText = @"
+                SELECT Hash FROM PluginAuditLog
+                WHERE PluginId = @PluginId
+                ORDER BY rowid DESC LIMIT 1";
+            tail.Parameters.AddWithValue("@PluginId", pluginId);
+            headHash = await tail.ExecuteScalarAsync(cancellationToken) as string;
+        }
+
+        if (baseHash is null || headHash is null)
+        {
+            return 0;
+        }
+
+        using var remove = connection.CreateCommand();
+        remove.Transaction = transaction;
+        remove.CommandText = @"
+            DELETE FROM PluginAuditLog
+            WHERE rowid IN (
+                SELECT rowid FROM PluginAuditLog
+                WHERE PluginId = @PluginId
+                ORDER BY rowid ASC LIMIT @DeleteCount)";
+        remove.Parameters.AddWithValue("@PluginId", pluginId);
+        remove.Parameters.AddWithValue("@DeleteCount", deleteCount);
+        await remove.ExecuteNonQueryAsync(cancellationToken);
+
+        using var head = connection.CreateCommand();
+        head.Transaction = transaction;
+        head.CommandText = @"
+            INSERT INTO PluginAuditChainHeads (PluginId, EntryCount, HeadHash, BaseHash)
+            VALUES (@PluginId, @EntryCount, @HeadHash, @BaseHash)
+            ON CONFLICT(PluginId) DO UPDATE SET
+                EntryCount = excluded.EntryCount,
+                HeadHash = excluded.HeadHash,
+                BaseHash = excluded.BaseHash";
+        head.Parameters.AddWithValue("@PluginId", pluginId);
+        head.Parameters.AddWithValue("@EntryCount", keepLatest);
+        head.Parameters.AddWithValue("@HeadHash", headHash);
+        head.Parameters.AddWithValue("@BaseHash", baseHash);
+        await head.ExecuteNonQueryAsync(cancellationToken);
+
+        return (int)deleteCount;
+    }
+
     public async Task<PluginAuditIntegrity> VerifyChainAsync(string pluginId, CancellationToken cancellationToken = default)
     {
-        var chain = await GetChainAsync(pluginId, cancellationToken);
-        if (chain.Count == 0)
+        // 流式逐行校验：不把整条链（含详情文本）一次性装入内存，避免海量审计记录拖垮管理器
+        var expectedPrev = PluginAuditEntry.GenesisHash;
+        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
+        using (var baseHead = connection.CreateCommand())
+        {
+            baseHead.CommandText = "SELECT BaseHash FROM PluginAuditChainHeads WHERE PluginId = @PluginId";
+            baseHead.Parameters.AddWithValue("@PluginId", pluginId);
+            using var baseReader = await baseHead.ExecuteReaderAsync(cancellationToken);
+            if (await baseReader.ReadAsync(cancellationToken))
+            {
+                expectedPrev = baseReader.GetString(0);
+            }
+        }
+
+        var count = 0;
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = @"
+                SELECT Id, PluginId, TraceId, ParentId, Kind, Action, Summary, DetailJson, Status,
+                       IsSensitive, IsRedacted, StartedAt, DurationMs, PrevHash, Hash
+                FROM PluginAuditLog
+                WHERE PluginId = @PluginId
+                ORDER BY rowid ASC";
+            command.Parameters.AddWithValue("@PluginId", pluginId);
+            using var reader = await command.ExecuteReaderAsync(cancellationToken);
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                var entry = Map(reader);
+                count++;
+                if (!string.Equals(entry.PrevHash, expectedPrev, StringComparison.Ordinal))
+                {
+                    return PluginAuditIntegrity.Broken(count, count, "审计记录链断裂：前序哈希不匹配");
+                }
+
+                var recomputed = entry.ComputeHash();
+                if (!string.Equals(entry.Hash, recomputed, StringComparison.Ordinal))
+                {
+                    return PluginAuditIntegrity.Broken(count, count, "审计记录内容与哈希不一致");
+                }
+
+                expectedPrev = entry.Hash;
+            }
+        }
+
+        if (count == 0)
         {
             return PluginAuditIntegrity.Ok(0);
         }
 
-        var expectedPrev = PluginAuditEntry.GenesisHash;
-        for (var i = 0; i < chain.Count; i++)
-        {
-            var entry = chain[i];
-            if (!string.Equals(entry.PrevHash, expectedPrev, StringComparison.Ordinal))
-            {
-                return PluginAuditIntegrity.Broken(chain.Count, i + 1, "审计记录链断裂：前序哈希不匹配");
-            }
-
-            var recomputed = entry.ComputeHash();
-            if (!string.Equals(entry.Hash, recomputed, StringComparison.Ordinal))
-            {
-                return PluginAuditIntegrity.Broken(chain.Count, i + 1, "审计记录内容与哈希不一致");
-            }
-
-            expectedPrev = entry.Hash;
-        }
-
-        using var connection = await _dbContext.OpenConnectionAsync(cancellationToken);
         using var head = connection.CreateCommand();
         head.CommandText = "SELECT EntryCount, HeadHash FROM PluginAuditChainHeads WHERE PluginId = @PluginId";
         head.Parameters.AddWithValue("@PluginId", pluginId);
-        using var reader = await head.ExecuteReaderAsync(cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken))
+        using var headReader = await head.ExecuteReaderAsync(cancellationToken);
+        if (!await headReader.ReadAsync(cancellationToken))
         {
-            return PluginAuditIntegrity.Broken(chain.Count, null, "缺少审计链头记录，可能存在尾部删除");
+            return PluginAuditIntegrity.Broken(count, null, "缺少审计链头记录，可能存在尾部删除");
         }
 
-        var recordedCount = reader.GetInt64(0);
-        var recordedHead = reader.GetString(1);
-        if (recordedCount != chain.Count || !string.Equals(recordedHead, expectedPrev, StringComparison.Ordinal))
+        var recordedCount = headReader.GetInt64(0);
+        var recordedHead = headReader.GetString(1);
+        if (recordedCount != count || !string.Equals(recordedHead, expectedPrev, StringComparison.Ordinal))
         {
-            return PluginAuditIntegrity.Broken(chain.Count, null, "审计记录数量或链头与登记不一致，可能存在删改");
+            return PluginAuditIntegrity.Broken(count, null, "审计记录数量或链头与登记不一致，可能存在删改");
         }
 
-        return PluginAuditIntegrity.Ok(chain.Count);
+        return PluginAuditIntegrity.Ok(count);
     }
 
     private static async Task InsertAsync(

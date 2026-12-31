@@ -84,7 +84,8 @@ internal static class PersistenceRegistration
             permissionChecker: sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginPermissionChecker>(),
             dataBroker: sp.GetRequiredService<IPluginDataBroker>(),
             auditService: sp.GetRequiredService<IPluginAuditService>(),
-            auditContext: sp.GetRequiredService<PluginAuditContext>()));
+            auditContext: sp.GetRequiredService<PluginAuditContext>(),
+            pluginRepository: sp.GetRequiredService<HD2Mimnt.Core.Interfaces.IPluginRepository>()));
         services.AddSingleton<OptionTranslationService>();
     }
 }

@@ -48,11 +48,25 @@ public sealed class PluginSandboxLaunch : IDisposable
         init => _cleanup = value;
     }
 
+    private Action? _attachedCleanup;
+
+    /// <summary>追加释放时执行的清理动作（如宿主进程的 Job 句柄），与构造时的 Cleanup 一同执行。</summary>
+    public void AttachCleanup(Action cleanup)
+    {
+        if (_disposed)
+        {
+            try { cleanup(); } catch { }
+            return;
+        }
+        _attachedCleanup += cleanup;
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
         _disposed = true;
         try { _cleanup?.Invoke(); } catch { /* 清理失败不影响主流程 */ }
+        try { _attachedCleanup?.Invoke(); } catch { /* 清理失败不影响主流程 */ }
     }
 }
 
@@ -118,7 +132,46 @@ public sealed class PluginSandbox : IPluginSandbox
             return _linux.Start(launch, executablePath, arguments, environment, workingDirectory);
         }
 
-        return StartPlain(executablePath, arguments, environment, workingDirectory);
+        var plainProcess = StartPlain(executablePath, arguments, environment, workingDirectory);
+        AttachKillOnCloseJob(plainProcess, launch);
+        return plainProcess;
+    }
+
+    /// <summary>
+    /// 未隔离/降级启动的宿主进程绑定到仅设置 KILL_ON_JOB_CLOSE 的 Job Object：
+    /// 宿主停止（关闭 Job 句柄）或主程序退出时，插件派生的子进程一并终止，不会残留占用插件目录。
+    /// 绑定失败不影响宿主启动，停止时仍由 <see cref="KillProcessTree"/> 兜底。
+    /// </summary>
+    public static void AttachKillOnCloseJob(Process process, PluginSandboxLaunch launch)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        try
+        {
+            var job = WindowsAppContainerSandbox.TryCreateKillOnCloseJob(process);
+            if (job is not null) launch.AttachCleanup(job.Dispose);
+        }
+        catch
+        {
+            // 绑定失败不影响宿主启动，停止时由进程树强杀兜底
+        }
+    }
+
+    /// <summary>
+    /// 终止进程及其全部后代进程。Windows 未隔离/降级路径没有 Job 约束，单杀宿主会留下插件派生的子进程；
+    /// 统一走整树强杀，整树失败时退回单进程强杀。
+    /// </summary>
+    public static void KillProcessTree(Process? process)
+    {
+        if (process is null) return;
+        try
+        {
+            if (process.HasExited) return;
+            process.Kill(entireProcessTree: true);
+        }
+        catch
+        {
+            try { if (!process.HasExited) process.Kill(); } catch { /* 进程可能已退出或无权限 */ }
+        }
     }
 
     /// <summary>

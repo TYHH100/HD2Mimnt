@@ -554,7 +554,7 @@ var result = await context.AI.CompleteAsync(
 
 **宿主上报的约束**：宿主经 `PluginAuditMessage` 上报时只能使用 `storage` / `config` 两个类别，其它类别一律记为 `host`（动作加 `report.` 前缀），插件不能伪造 `command` / `security` / `ai` 记录；每个宿主每分钟最多接受 300 条上报，超出部分丢弃并在下一分钟合并成一条 `host` / `audit.suppressed`。授权、撤销、启用、停用、卸载同样写入审计（`security` / `permission.grant`、`permission.revoke`；`host` / `plugin.enable`、`plugin.disable`、`plugin.uninstall`）。
 
-**调用链**：一次顶层操作（命令、事件、界面操作、主题、权限模式、宿主启动）生成一个 `TraceId` 作为根节点，其内部子调用（AI、数据、存储、配置、安全拦截等）共享同一 `TraceId` 且 `ParentId` 指向根节点。`PluginService` 在调用宿主前通过 `PluginAuditContext.BeginTrace` 登记追踪标识，`PluginHostManager` 处理宿主消息时读取同一标识，从而把跨进程的调用串成调用链。界面在「设置 → 插件」的插件卡片点击「审计」查看全部记录、调用链、敏感/脱敏标记、详情 JSON 与完整性校验结果。
+**调用链**：一次顶层操作（命令、事件、界面操作、主题、权限模式、宿主启动）生成一个 `TraceId` 作为根节点，其内部子调用（AI、数据、存储、配置、安全拦截等）共享同一 `TraceId` 且 `ParentId` 指向根节点。`PluginService` 在调用宿主前通过 `PluginAuditContext.BeginTrace` 登记追踪标识，`PluginHostManager` 处理宿主消息时读取同一标识，从而把跨进程的调用串成调用链。界面在「设置 → 插件」的插件卡片点击「审计」分页查看记录、调用链、敏感/脱敏标记、详情 JSON 与完整性校验结果，并可按需“加载更多”或手动清理。
 
 **自动脱敏**：所有审计条目在落库前统一经过 `PluginAuditRedactor`：
 
@@ -567,10 +567,18 @@ var result = await context.AI.CompleteAsync(
 
 **插件无法删改审计日志**：
 
-- 审计仓库 `IPluginAuditRepository` 只暴露追加与查询，没有更新或删除方法；写入入口 `PluginAuditService` 只在主程序侧注册，插件进程不持有它；
-- 每条记录按固定字段计算 SHA-256，并以 `PrevHash` 串成按插件维度的哈希链；`PluginAuditChainHeads` 记录每个插件的记录数与链头哈希，用于发现尾部删除或截断。`VerifyAuditIntegrityAsync` 会重算整条链并比对链头，界面会展示校验结果；
+- 审计仓库 `IPluginAuditRepository` 不提供更新或单条删除方法，唯一的清理入口 `TrimAsync` 与写入入口 `PluginAuditService` 都只在主程序侧注册，插件进程不持有它；
+- 每条记录按固定字段计算 SHA-256，并以 `PrevHash` 串成按插件维度的哈希链；`PluginAuditChainHeads` 记录每个插件的记录数、链头哈希与链起点 `BaseHash`，用于发现尾部删除或截断。`VerifyAuditIntegrityAsync` 流式重算剩余链并比对链头，界面会展示校验结果；
 - 宿主与主程序之间只有单向的 `PluginAuditMessage` 追加通道（宿主 → 主程序），没有修改或删除审计记录的消息；AI 通道也不暴露审计表或审计接口；
 - 已知边界：插件与主程序以同一 Windows 用户身份运行时，恶意插件绕过 SDK 直接改写 SQLite 数据库在技术上仍有可能。哈希链没有密钥，只能发现**未重算哈希**的删改（链头登记被删后再次写入会追加一条 `security` / `audit.chain` 记录留痕）；能整库重写并重算哈希的攻击者不在防护范围内，彻底阻断需要 OS 级沙箱隔离（见 6.2）。
+
+**容量控制、易错点与正确做法**：
+
+- **自动清理**：审计写入每超过 `PluginAuditRepository.AutoRetentionCount`（2000）再累积 200 条时自动裁剪到 2000 条；执行历史在 `AddAsync` 中超过 `PluginExecutionRepository.AutoRetentionCount`（5000）再累积 500 条时裁剪到 5000 条。
+- **手动清理**：审计与执行历史弹窗均提供「清理旧记录」（保留最近 100 条）与「清空记录」（需二次点击确认）；服务层 `ClearAuditEntriesAsync` / `ClearExecutionHistoryAsync` 的 `keepLatest <= 0` 表示清空全部。
+- **审计链裁剪不可只删行**：裁剪后必须把保留段第一条记录的 `PrevHash` 写入 `PluginAuditChainHeads.BaseHash`，并同步 `EntryCount` 与 `HeadHash`，`VerifyChainAsync` 以 `BaseHash` 为起点校验剩余链，否则正常清理会被误报为篡改；老库须补 `BaseHash` 列（默认 `GENESIS`）并同步 `tests/HD2Mimnt.Tests/Infrastructure/schema-snapshot.txt`。
+- **大批量记录不可一次性加载**：审计与历史查询一律按 `PageSize = 100` 首屏拉取、按需“加载更多”，详情 JSON 仅在展开时格式化；完整性校验用流式逐行扫描，不把整链（含详情文本）装入内存。单条详情先截断再脱敏，超长 JSON 不做整树解析；执行记录的 `Command` / `Result` / `Error` 入库前限长 4000 字符。
+- **SQLite 分页语法**：`OFFSET` 必须配合 `LIMIT`，无上限时用 `LIMIT -1 OFFSET @Offset`；执行历史按 `StartTime DESC, rowid DESC` 排序以保证同时间记录的分页稳定。参考：[SQLite SELECT - LIMIT / OFFSET](https://www.sqlite.org/lang_select.html#limitoffset)。
 
 ## 6.2 OS 级沙箱（跨平台）
 
@@ -578,12 +586,14 @@ var result = await context.AI.CompleteAsync(
 
 | 平台 | 机制 | 隔离内容 |
 | --- | --- | --- |
-| Windows 10 1809+ | AppContainer（LowBox）+ Job Object | 每个插件按 id 哈希派生确定性的 AppContainer SID；仅应用目录与插件安装目录授予只读 ACL，插件私有数据目录可写；命名管道单独授予 AppContainer SID 读写权限；`AllowNetwork`（`network` 权限）决定是否附加 `internetClient` 能力；Job Object 设置 `KILL_ON_JOB_CLOSE`、禁止子进程（活跃进程数 1），可按策略限制内存；环境变量使用最小集合（`TEMP` / `LOCALAPPDATA` 指向插件私有目录），不继承主进程环境 |
+| Windows 10 1809+ | AppContainer（LowBox）+ Job Object | 每个插件按 id 哈希派生确定性的 AppContainer SID；仅应用目录与插件安装目录授予只读 ACL，插件私有数据目录可写；命名管道单独授予 AppContainer SID 读写权限；`AllowNetwork`（`network` 权限）决定是否附加 `internetClient` 能力；Job Object 设置 `KILL_ON_JOB_CLOSE`、活跃进程数上限 `1 + MaxChildProcesses`（默认 1 即禁止子进程），可按策略限制内存；环境变量使用最小集合（`TEMP` / `LOCALAPPDATA` 指向插件私有目录），不继承主进程环境 |
 | Linux | bubblewrap（`bwrap`） | `--unshare-user/pid/ipc/uts/cgroup`，未授权网络时追加 `--unshare-net`；系统目录与应用/插件目录只读挂载，插件私有数据目录与 IPC 目录可写；私有 `/tmp`，`--clearenv` 后仅注入最小环境；IPC 改用 Unix domain socket（`<ipcDirectory>/<pipeName>.sock`，宿主经 `HD2MIMNT_IPC_DIR` 连接） |
 | 其它平台 | 无 | 返回未隔离与原因，按普通进程启动 |
 
 - **降级策略**：隔离准备失败（如缺少 `bwrap`）、启动抛错，或隔离宿主在连接管道前退出（例如部分 Windows 版本或安全策略禁止未打包 AppContainer 进程）时，会清理隔离资源后按普通进程重试一次，状态记为未隔离并附带原因（含退出码），不阻断插件使用。Job Object 创建或绑定失败同样按隔离启动失败处理。降级属于安全事件：宿主启动成功后会额外写入一条 `security` / `sandbox.degraded` 审计记录。设置环境变量 `HD2MIMNT_PLUGIN_REQUIRE_SANDBOX=1` 可切换为**严格模式**：沙箱不可用或启动失败时拒绝启动插件，不再降级。
 - **资源与环境**：隔离宿主的进程内存上限默认 4096 MB（`HD2MIMNT_PLUGIN_MAX_MEMORY_MB` 以 MB 覆盖，0 表示不限制；Windows 经 Job Object，bubblewrap 经 `--rlimit-as`）。降级启动的宿主不继承主进程环境变量，只注入与 AppContainer 相同的最小集合。
+- **子进程配额（`subprocesses` 权限）**：需要随包采集器等额外进程的插件（如大厅浏览器）必须在 manifest 声明 `subprocesses`，并由用户在安装或“设置 → 插件 → 权限”中显式授予；权限页的「最多子进程数」可在 1 ~ 32 间调节，保存在 `Plugins.MaxChildProcesses`（不含宿主自身；仅本次允许按默认 1 放行）。Windows Job Object 的 `ActiveProcessLimit` 统计整个 Job 的活跃进程，因此按 `1 + MaxChildProcesses` 设置；撤销权限会清零配额并停止宿主，下次启动生效。Linux bubblewrap 以 `--unshare-pid` + `--die-with-parent` 隔离并回收子进程，不按该数值限额；`RLIMIT_NPROC` 是 per-UID 限制，不适合作为进程树配额。**未隔离（FullAccess）与降级启动的宿主**也绑定仅带 `KILL_ON_JOB_CLOSE` 的 Job Object（不额外限制子进程数），停用/卸载停止宿主时整树终止宿主与子进程（`PluginSandbox.KillProcessTree`），避免伴随进程残留占用安装目录；卸载先删安装目录再删数据库记录，删除失败时清理目录内残留进程并退避重试，仍失败保留记录返回错误；安装遇到无记录的残留目录会先清理再安装。参考：[JOBOBJECT_BASIC_LIMIT_INFORMATION](https://learn.microsoft.com/windows/win32/api/winnt/ns-winnt-jobobject_basic_limit_information)、[bwrap(1)](https://man.archlinux.org/man/bwrap.1.en)、[setrlimit(2)](https://www.kernel.org/doc/man-pages/online/pages/man2/setrlimit.2.html)、[Job Objects](https://learn.microsoft.com/windows/win32/procthread/job-objects)。
+- **Steam 只读白名单与自定义只读位置（`steam.access` 权限）**：需要加载游戏目录 `steam_api64.dll` 并与 Steam 客户端交互的伴随进程（如大厅浏览器采集器），仅开 `subprocesses` 仍会在 AppContainer 下报「未找到 steam_api64.dll」——因为 AppContainer 默认无权读取游戏目录、Steam 客户端目录与 Valve 注册表键。用户需在权限页显式授予 `steam.access`（高风险、需显式授权），此时主进程的 `SteamAccessResolver` 探测出**最小只读白名单**并交给沙箱：仅放行 `steam.exe`、`steamclient64.dll`、`steamclient.dll`、`steam_api64.dll` 四个具体文件与 `%APPDATA%\Arrowhead\Helldivers2` 用户配置目录，**不会递归放开整个 Steam 安装目录**；Steam 根目录只追加到沙箱 `PATH` 便于加载依赖，Valve 注册表键仅授予 `ReadKey`。环境变量 `HD2_STEAM_API_DLL` / `HD2_GAME_DIR` / `SteamPath` 显式透传给最小环境宿主。权限页另提供「自定义只读位置」手动添加/移除文件与目录（落库 `PluginReadPaths`，按插件持久化，写入 `permission.read_path_add/remove` 安全审计）；路径须为存在的绝对路径，系统目录、应用安装目录、应用数据目录与插件安装目录被拒绝。撤销 `steam.access` 后自定义位置不再参与沙箱策略。参考：[AppContainer Isolation](https://learn.microsoft.com/en-us/windows/win32/secauthz/appcontainer-isolation)、[FileSecurity.SetAccessControl](https://learn.microsoft.com/en-us/dotnet/api/system.security.accesscontrol.filesecurity.setaccesscontrol)。
 - **宿主握手**：管道与 Unix socket 的服务端只接受首个连接，主程序为每次启动生成随机令牌，经 `HD2MIMNT_IPC_TOKEN` 交给宿主；宿主连上后的第一帧必须是携带该令牌的 `PluginHello`，令牌不符或首帧不是握手直接按启动失败处理，不降级重试。没有这一步时，能访问该管道/Socket 的其它进程可以抢连并冒充宿主。
 - **Win32 启动参数易错点**：`CreateProcessW` 启动 AppContainer 时，`STARTF_USESTDHANDLES` 要求 `hStdInput`/`hStdOutput`/`hStdError` 全部有效，`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`（`0x00020002`）只接收**去重后**的可继承句柄；`hStdInput` 留 NULL 且白名单重复写入同一句柄会稳定返回 `ERROR_INVALID_PARAMETER (87)`（`参数错误`）。主程序是 GUI 进程，须显式打开可继承的 `NUL` 作为 stdin，并用 `BuildInheritedHandles` 去重，不能假定 `GetStdHandle` 有效。另：显式传 UTF-16 环境块必须带 `CREATE_UNICODE_ENVIRONMENT`，且包含 `SystemRoot`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` 等最小集合，否则可能报 87 或 `ERROR_ENVVAR_NOT_FOUND (203)`。参考：[Launch an AppContainer](https://learn.microsoft.com/windows/win32/secauthz/implementing-an-appcontainer)、[CreateProcessW](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)、[UpdateProcThreadAttribute](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)。
 - **状态可见**：`IPluginHostManager.GetSandboxStatus` / `IPluginService.GetSandboxStatus` 返回隔离方式、是否隔离与降级原因；插件管理页卡片显示“OS 沙箱：已隔离（AppContainer / bubblewrap）”或“OS 沙箱：未隔离（原因）”；宿主启动审计（`host`）的摘要与详情包含 `sandbox`、`sandboxIsolated`、`sandboxReason`。

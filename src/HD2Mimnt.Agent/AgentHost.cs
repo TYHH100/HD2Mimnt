@@ -198,7 +198,8 @@ internal static class AgentHost
             permissionChecker: sp.GetRequiredService<IPluginPermissionChecker>(),
             dataBroker: sp.GetRequiredService<IPluginDataBroker>(),
             auditService: sp.GetRequiredService<IPluginAuditService>(),
-            auditContext: sp.GetRequiredService<PluginAuditContext>()));
+            auditContext: sp.GetRequiredService<PluginAuditContext>(),
+            pluginRepository: sp.GetRequiredService<IPluginRepository>()));
 
         // 下载基础设施：专用下载客户端不共享平台 API 认证头
         services.AddKeyedSingleton<HttpClient>("downloads", (_, _) =>

@@ -180,6 +180,12 @@ internal sealed class LinuxBubblewrapSandbox
             }
         }
 
+        foreach (var path in policy.ExtraReadOnlyFiles.Concat(policy.ExtraReadOnlyDirectories))
+        {
+            if (string.IsNullOrWhiteSpace(path)) continue;
+            if (File.Exists(path) || Directory.Exists(path)) AddReadOnlyBind(result, path);
+        }
+
         foreach (var directory in policy.ReadWriteDirectories)
         {
             if (string.IsNullOrWhiteSpace(directory)) continue;
