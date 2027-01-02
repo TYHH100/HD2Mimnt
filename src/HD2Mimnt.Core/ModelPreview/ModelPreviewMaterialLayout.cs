@@ -144,7 +144,8 @@ public sealed record ModelPreviewMaterialTextureSet(
             ModelPreviewTextureRole.Normal,
             ModelPreviewTextureRole.NormalOcclusionRoughness,
             ModelPreviewTextureRole.NormalRoughnessOpacity,
-            ModelPreviewTextureRole.MetallicRoughnessOcclusion
+            ModelPreviewTextureRole.MetallicRoughnessOcclusion,
+            ModelPreviewTextureRole.MatCap
         })
         {
             foreach (var textureId in Get(role))
@@ -174,7 +175,12 @@ public enum ModelPreviewTextureRole
     NormalRoughnessOpacity,
     Mask,
     Emissive,
-    Iridescence
+    Iridescence,
+
+    /// <summary>球面高光/环境映射（MatCap）：不属于游戏官方语义，是合并通道着色器前置的
+    /// 自定义语义（实测 0x53747939、0x52ACFB58 为球面图：中心高光、边缘衰减，部分带色调）。
+    /// 只能按视图空间法线采样为高光/边缘光，不能当颜色贴图或数据贴图使用。</summary>
+    MatCap
 }
 
 public sealed record ModelPreviewMaterialSection(

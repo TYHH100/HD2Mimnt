@@ -22,9 +22,10 @@ public sealed class ModelPreviewPackTests
             new Dictionary<ModelPreviewTextureRole, IReadOnlyList<ulong>>
             {
                 [ModelPreviewTextureRole.BaseColor] = [0x10, 0x20],
-                [ModelPreviewTextureRole.Emissive] = [0x30]
+                [ModelPreviewTextureRole.Emissive] = [0x30],
+                [ModelPreviewTextureRole.MatCap] = [0x40]
             },
-            [0x10, 0x20, 0x30],
+            [0x10, 0x20, 0x30, 0x40],
             0x10,
             [new ModelPreviewMaterialInput(7, 0x10, ModelPreviewTextureRole.BaseColor)],
             ColorAlphaIsMetallic: true);
@@ -167,7 +168,8 @@ public sealed class ModelPreviewPackTests
         var textures = restored.MaterialTextures;
         Assert.Equal([0x10ul, 0x20ul], textures.Get(ModelPreviewTextureRole.BaseColor));
         Assert.Equal([0x30ul], textures.Get(ModelPreviewTextureRole.Emissive));
-        Assert.Equal([0x10ul, 0x20ul, 0x30ul], textures.AllTextureIds);
+        Assert.Equal([0x40ul], textures.Get(ModelPreviewTextureRole.MatCap));
+        Assert.Equal([0x10ul, 0x20ul, 0x30ul, 0x40ul], textures.AllTextureIds);
         Assert.Equal(0x10ul, textures.ColorTextureId);
         Assert.True(textures.ColorAlphaIsMetallic);
         var input = Assert.Single(textures.Inputs!);

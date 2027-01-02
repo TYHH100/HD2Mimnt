@@ -327,6 +327,138 @@ public sealed class ModelPreviewMaterialRenderClassTests : IDisposable
         Assert.Equal(expected, Assert.Single(textures.Inputs!).Role);
     }
 
+    [Theory]
+    [InlineData(0x53747939u)] // 球面 MatCap 高光
+    [InlineData(0x52ACFB58u)] // 球面 MatCap / 边缘光
+    public void Reader_MatCapSemantics_MapToMatCapRoleAndStayOutOfColor(uint semantic)
+    {
+        // 合并通道着色器前置的自定义语义：贴图是球面 MatCap（中心高光、边缘衰减），
+        // 只能用于高光采样，不能占据颜色槽，也不能留在 Unknown 里被颜色回退选中。
+        var textures = ReadMaterialTextures(0, (0xE67AC0C7, 0x71), (semantic, 0x72));
+
+        Assert.Equal([0x72UL], textures.Get(ModelPreviewTextureRole.MatCap));
+        Assert.Equal(0x71UL, textures.ColorTextureId);
+        Assert.Equal([0x71UL], textures.Get(ModelPreviewTextureRole.BaseColor));
+        Assert.Equal(ModelPreviewTextureRole.MatCap, textures.Inputs!.Single(input => input.SemanticId == semantic).Role);
+    }
+
+    [Fact]
+    public async Task Reader_CustomColorSemantics_DoNotTakeOverOfficialAlbedo()
+    {
+        // 撤销“合并通道数据图 → 自定义颜色贴图替换”的旧策略后：官方 Albedo 语义
+        // （0xE67AC0C7）上的贴图（即使整体偏暗、单通道有变化）仍是颜色来源，不能被
+        // 未登记自定义语义（0x8172B593 等）顶替；MatCap 语义也不进入颜色或数据槽。
+        const ulong albedoId = 0x8151;
+        const ulong customId = 0x8152;
+        const ulong matcapId = 0x8153;
+        const ulong materialId = 0x3333;
+        var reader = new PatchResourceInspectionService();
+        var path = CompatibilityFixture.WritePatch(_root, resources:
+        [
+            UnitWithMaterialSlot(1, materialId),
+            new CompatibilityFixture.Resource(materialId, PatchResourceTypeIds.Material, Material(0,
+                (0xE67AC0C7, albedoId), (0x8172B593, customId),
+                (0x53747939, matcapId), (0x52ACFB58, matcapId))),
+            DdsRgba8Texture(albedoId, PackedDataMapPixel),
+            DdsRgba8Texture(customId, VaryingColorPixel),
+            DdsRgba8Texture(matcapId, VaryingColorPixel)
+        ]);
+
+        var result = await reader.PreviewModelAsync(new DirectoryInfo(_root), [new FileInfo(path)]);
+        Assert.Null(result.Error);
+        var mesh = Assert.Single(result.Meshes);
+        Assert.Equal(albedoId, mesh.ColorTextureId);
+        Assert.Equal(albedoId, mesh.MaterialTextures.ColorTextureId);
+        Assert.Contains(matcapId, mesh.MaterialTextures.Get(ModelPreviewTextureRole.MatCap));
+        Assert.DoesNotContain(matcapId, mesh.MaterialTextures.Get(ModelPreviewTextureRole.BaseColor));
+        Assert.DoesNotContain(matcapId, mesh.MaterialTextures.Get(ModelPreviewTextureRole.Unknown));
+        // 未登记自定义颜色语义保持 Unknown 角色，原始输入表不被改写。
+        Assert.Contains(mesh.MaterialTextures.Inputs!,
+            input => input.SemanticId == 0x8172B593 && input.TextureId == customId &&
+                     input.Role == ModelPreviewTextureRole.Unknown);
+    }
+
+    [Fact]
+    public void Reader_SharedTextureOnMraAndOtherSemantics_DropsMetallicRoughnessBinding()
+    {
+        // 同一张贴图被多个语义共用时（Mra 与法线、自定义语义等指向同一张图），它不可能是
+        // 合法的 Mra 数据图，按 Mra 采样只会得到任意金属度/粗糙度（整模金属银灰）。
+        const ulong sharedId = 0x91;
+        const ulong dedicatedMraId = 0x92;
+        const ulong narId = 0x93;
+        const ulong colorId = 0x94;
+
+        var shared = ReadMaterialTextures(0,
+            (0x756F6FA6, sharedId), (0xE719DA57, sharedId), (0xC567338D, sharedId),
+            (0x4C567810, narId), (0xE67AC0C7, colorId));
+
+        Assert.Empty(shared.Get(ModelPreviewTextureRole.MetallicRoughnessOcclusion));
+        Assert.Equal([narId], shared.Get(ModelPreviewTextureRole.NormalOcclusionRoughness));
+        Assert.Equal(colorId, shared.ColorTextureId);
+        // Mra 绑定降级为 Unknown，原始贴图仍保留在输入表作为证据。
+        Assert.Equal(ModelPreviewTextureRole.Unknown, shared.Inputs!.Single(input => input.SemanticId == 0x756F6FA6).Role);
+        Assert.Contains(shared.Inputs!, input => input.SemanticId == 0x756F6FA6 && input.TextureId == sharedId);
+
+        // 专用 Mra（未被其他语义共用）必须保持原角色，不能误伤正常材质。
+        var dedicated = ReadMaterialTextures(0,
+            (0x756F6FA6, dedicatedMraId), (0x4C567810, narId));
+        Assert.Equal([dedicatedMraId], dedicated.Get(ModelPreviewTextureRole.MetallicRoughnessOcclusion));
+    }
+
+    [Fact]
+    public async Task Reader_SharedMraTexture_DoesNotBindMetallicRoughnessTextureOnMesh()
+    {
+        const ulong sharedId = 0x9201;
+        const ulong colorId = 0x9202;
+        const ulong materialId = 0x3333;
+        var reader = new PatchResourceInspectionService();
+        var path = CompatibilityFixture.WritePatch(_root, resources:
+        [
+            UnitWithMaterialSlot(1, materialId),
+            new CompatibilityFixture.Resource(materialId, PatchResourceTypeIds.Material, Material(0,
+                (0x756F6FA6, sharedId), (0xE719DA57, sharedId), (0xC567338D, sharedId),
+                (0xE67AC0C7, colorId))),
+            TextureResource(sharedId),
+            TextureResource(colorId)
+        ]);
+
+        var result = await reader.PreviewModelAsync(new DirectoryInfo(_root), [new FileInfo(path)]);
+        Assert.Null(result.Error);
+        var mesh = Assert.Single(result.Meshes);
+        Assert.Equal(colorId, mesh.ColorTextureId);
+        Assert.Empty(mesh.MaterialTextures.Get(ModelPreviewTextureRole.MetallicRoughnessOcclusion));
+    }
+
+    private static (byte R, byte G, byte B, byte A) PackedDataMapPixel(int index) =>
+        ((byte)(25 + index % 16), (byte)5, (byte)8, (byte)255);
+
+    private static (byte R, byte G, byte B, byte A) VaryingColorPixel(int index) =>
+        ((byte)(120 + index * 5 % 100), (byte)(90 + index * 3 % 80), (byte)(70 + index * 7 % 90), (byte)255);
+
+    /// <summary>写出 RGBA8 DDS 贴图资源：主数据在 0xC0 放 DDS 头，像素走 gpu_resources。</summary>
+    private static CompatibilityFixture.Resource DdsRgba8Texture(
+        ulong textureId, Func<int, (byte R, byte G, byte B, byte A)> pixel, int size = 16)
+    {
+        const int headerOffset = 0xC0;
+        const int headerSize = 148;
+        var main = new byte[headerOffset + headerSize];
+        "DDS "u8.CopyTo(main.AsSpan(headerOffset));
+        CompatibilityFixture.Put32(main, headerOffset + 12, (uint)size); // height
+        CompatibilityFixture.Put32(main, headerOffset + 16, (uint)size); // width
+        CompatibilityFixture.Put32(main, headerOffset + 28, 1);    // mip count
+        CompatibilityFixture.Put32(main, headerOffset + 128, 28);  // DXGI_FORMAT_R8G8B8A8_UNORM
+        var gpu = new byte[size * size * 4];
+        for (var i = 0; i < size * size; i++)
+        {
+            var (r, g, b, a) = pixel(i);
+            gpu[i * 4] = r;
+            gpu[i * 4 + 1] = g;
+            gpu[i * 4 + 2] = b;
+            gpu[i * 4 + 3] = a;
+        }
+        return new CompatibilityFixture.Resource(textureId, PatchResourceTypeIds.Texture, main, gpu);
+    }
+
     private static ModelPreviewMaterialTextureSet ReadMaterialTextures(
         ulong parentMaterialId, params (uint Semantic, ulong TextureId)[] inputs)
     {

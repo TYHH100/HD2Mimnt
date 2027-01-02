@@ -4193,6 +4193,7 @@ TOC 有效：{2} · 資料範圍有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModelPreview.Controls" xml:space="preserve"><value>左鍵拖曳旋轉 · 右鍵或中鍵拖曳平移 · 滾輪縮放 · 按兩下重設</value></data>
   <data name="ModelPreview.Limits" xml:space="preserve"><value>按目前模組選項組合預覽；缺少貼圖顯示灰模。遊戲專用材質效果不等同於遊戲內畫面。</value></data>
   <data name="ModelPreview.MissingTextures" xml:space="preserve"><value>{0} 張貼圖無法使用（顯示灰模）</value></data>
+  <data name="ModelPreview.MatCapApproximation" xml:space="preserve"><value>{0} 個網格使用著色器族近似（分帶明暗 + 球面高光）</value></data>
   <data name="AudioPreview.Title" xml:space="preserve"><value>音訊預覽</value></data>
   <data name="AudioPreview.Loading" xml:space="preserve"><value>正在讀取音訊項目…</value></data>
   <data name="AudioPreview.Empty" xml:space="preserve"><value>目前選項沒有可預覽的音訊。</value></data>

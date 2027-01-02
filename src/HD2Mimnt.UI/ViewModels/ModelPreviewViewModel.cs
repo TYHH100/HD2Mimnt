@@ -93,10 +93,27 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     public bool HasError => Error.Length > 0;
     public bool HasBodyShapes => _result is not null && ModelPreviewBodyShapeSelection.GetSwitchableSlots(_result.Meshes).Count > 0;
     public Task Completion => _operation;
-    public string Summary => _result is null ? UiLocalization.Current[IsBusy ? "ModelPreview.Loading" : "ModelPreview.Empty"]
-        : UiLocalization.Current.Format("ModelPreview.Summary", Scene?.Meshes.Count ?? 0,
-            Scene?.Meshes.Sum(mesh => mesh.TriangleCount) ?? 0, _textures.Count, _result.SkippedStreams)
-            + (_missingTextureCount > 0 ? " · " + UiLocalization.Current.Format("ModelPreview.MissingTextures", _missingTextureCount) : string.Empty);
+    public string Summary
+    {
+        get
+        {
+            if (_result is null)
+                return UiLocalization.Current[IsBusy ? "ModelPreview.Loading" : "ModelPreview.Empty"];
+            var meshes = Scene?.Meshes;
+            var summary = UiLocalization.Current.Format("ModelPreview.Summary",
+                meshes?.Count ?? 0, meshes?.Sum(mesh => mesh.TriangleCount) ?? 0,
+                _textures.Count, _result.SkippedStreams);
+            if (_missingTextureCount > 0)
+                summary += " · " + UiLocalization.Current.Format("ModelPreview.MissingTextures", _missingTextureCount);
+            // 带独立球面 MatCap 的材质走平涂明暗 + 球面高光近似，在摘要中说明，
+            // 避免用户把它当成执行了游戏着色器的精确结果。
+            var matcapCount = meshes?.Count(static mesh =>
+                mesh.MaterialTextures.Get(ModelPreviewTextureRole.MatCap).Count > 0) ?? 0;
+            if (matcapCount > 0)
+                summary += " · " + UiLocalization.Current.Format("ModelPreview.MatCapApproximation", matcapCount);
+            return summary;
+        }
+    }
 
     partial void OnErrorChanged(string value) => OnPropertyChanged(nameof(HasError));
     partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(Summary));
@@ -333,7 +350,8 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         var dataTextureIds = visibleMeshes
             .SelectMany(static mesh => mesh.MaterialTextures.Get(ModelPreviewTextureRole.NormalOcclusionRoughness)
                 .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.NormalRoughnessOpacity))
-                .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.MetallicRoughnessOcclusion)))
+                .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.MetallicRoughnessOcclusion))
+                .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.MatCap)))
             .Distinct()
             .ToArray();
         return (colorAndEmissiveIds, colorAndEmissiveIds.Concat(dataTextureIds).Distinct().ToArray());

@@ -1521,6 +1521,33 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader, IDispo
             }
         }
 
+        // Mra 必须是专用的数据图（R 金属度、G 粗糙度、B 遮蔽）。同一张贴图若还被其他语义
+        // 引用（例如同时作为法线或自定义语义输入），它就不是合法的 Mra 布局，按 Mra 采样
+        // 只会得到错误的金属度与粗糙度（实测整模发银灰）。共用贴图的 Mra 绑定一律剔除，
+        // 退回默认无金属/默认粗糙度；专用 Mra 不受影响。
+        if (texturesByRole.TryGetValue(ModelPreviewTextureRole.MetallicRoughnessOcclusion, out var mraIds))
+        {
+            var sharedMraIds = mraIds
+                .Where(mraId => inputs.Any(input =>
+                    input.TextureId == mraId &&
+                    input.Role != ModelPreviewTextureRole.MetallicRoughnessOcclusion))
+                .ToHashSet();
+            if (sharedMraIds.Count > 0)
+            {
+                var remainingMra = mraIds.Where(id => !sharedMraIds.Contains(id)).ToList();
+                if (remainingMra.Count > 0)
+                    texturesByRole[ModelPreviewTextureRole.MetallicRoughnessOcclusion] = remainingMra;
+                else
+                    texturesByRole.Remove(ModelPreviewTextureRole.MetallicRoughnessOcclusion);
+                for (var index = 0; index < inputs.Count; index++)
+                {
+                    if (inputs[index].Role == ModelPreviewTextureRole.MetallicRoughnessOcclusion &&
+                        sharedMraIds.Contains(inputs[index].TextureId))
+                        inputs[index] = inputs[index] with { Role = ModelPreviewTextureRole.Unknown };
+                }
+            }
+        }
+
         return textureIds.Count > 0
             ? new ModelPreviewMaterialTextures(
                 textureIds,
@@ -1604,6 +1631,10 @@ public sealed class PatchResourceInspectionService : IModelPreviewReader, IDispo
         // 材质叠加流光高光层（实测其 Alpha 承载流光强度：未开启流光的同款贴图 Alpha≈0，
         // 开启后为 255，见"油光材质"选项实测）。
         0xFF2C91CC => ModelPreviewTextureRole.Iridescence,
+        // 未登记的自定义球面高光语义：实测 0x53747939、0x52ACFB58 的贴图是球面 MatCap
+        // （中心高光、边缘衰减，部分带色调/星点），既不是颜色贴图也不是线性数据贴图，
+        // 只用于按视图空间法线采样高光，不能进入颜色槽。
+        0x53747939 or 0x52ACFB58 => ModelPreviewTextureRole.MatCap,
         // 保留 Unknown 的输入：EmissiveColor / IlluminateData 疑似调色或照明 LUT，
         // 直接当作自发光贴图叠加会让整块表面发亮；BaseData / DecalSheet / TextureMap02
         // 无法确认可见颜色作用（DecalSheet 若映射为颜色，会在 AQ cutout_scope 中抢先于

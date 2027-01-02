@@ -68,6 +68,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
     private int _normalPackedLayoutLocation;
     private int _metalRoughAoTexturedLocation;
     private int _colorAlphaMetalLocation;
+    private int _matcapTexturedLocation;
     private int _eyeLocation;
     private int _colorLocation;
     private bool _sceneDirty = true;
@@ -257,6 +258,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                 gl.Uniform1i(_alphaPassLocation, 0);
                 gl.Uniform1i(_opaqueOverrideLocation, 0);
                 gl.Uniform1i(_unlitLocation, 1);
+                gl.Uniform1i(_matcapTexturedLocation, 0);
                 api.Uniform3f(_colorLocation, 0.25f, 0.28f, 0.32f);
                 DrawGeometry(gl, _grid, false, Gl.Lines);
             }
@@ -309,6 +311,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                 gl.Uniform1i(_alphaPassLocation, 0);
                 gl.Uniform1i(_opaqueOverrideLocation, 0);
                 gl.Uniform1i(_unlitLocation, 1);
+                gl.Uniform1i(_matcapTexturedLocation, 0);
                 foreach (var overlay in _boneOverlays)
                 {
                     var color = BoneColors[overlay.ColorSlot];
@@ -416,6 +419,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             _normalPackedLayoutLocation = gl.GetUniformLocationString(_program, "uNormalPackedLayout");
             _metalRoughAoTexturedLocation = gl.GetUniformLocationString(_program, "uMetalRoughAoTextured");
             _colorAlphaMetalLocation = gl.GetUniformLocationString(_program, "uColorAlphaMetal");
+            _matcapTexturedLocation = gl.GetUniformLocationString(_program, "uMatcapTextured");
             _eyeLocation = gl.GetUniformLocationString(_program, "uEye");
             _colorLocation = gl.GetUniformLocationString(_program, "uColor");
             gl.UseProgram(_program);
@@ -423,6 +427,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             gl.Uniform1i(gl.GetUniformLocationString(_program, "uEmissive"), 1);
             gl.Uniform1i(gl.GetUniformLocationString(_program, "uNormalAoRough"), 2);
             gl.Uniform1i(gl.GetUniformLocationString(_program, "uMetalRoughAo"), 3);
+            gl.Uniform1i(gl.GetUniformLocationString(_program, "uMatcap"), 4);
             api.ThrowIfError();
         }
         finally
@@ -500,6 +505,12 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                         .Select(textureId => ResolveTexture(gl, api, scene, textureId, maxTextureSize))
                         .FirstOrDefault(static texture => texture is not null);
                     mesh.ColorAlphaIsMetallic = source.MaterialTextures.ColorAlphaIsMetallic;
+                    // 球面 MatCap 高光（合并通道着色器前置的自定义语义）：只在网格有 UV 时解析，
+                    // 与颜色/PBR 贴图独立；没有它的材质完全不受影响。
+                    mesh.MatcapTexture = source.MaterialTextures
+                        .Get(ModelPreviewTextureRole.MatCap)
+                        .Select(textureId => ResolveTexture(gl, api, scene, textureId, maxTextureSize))
+                        .FirstOrDefault(static texture => texture is not null);
                 }
             }
             _meshes.Add(mesh);
@@ -858,6 +869,10 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         gl.ActiveTexture(Gl.Texture3);
         gl.BindTexture(Gl.Texture2D, metalRoughAo ? mesh.MetallicRoughnessOcclusionTexture!.Id : 0);
         gl.Uniform1i(_metalRoughAoTexturedLocation, metalRoughAo ? 1 : 0);
+        var matcap = UseTextures && mesh.MatcapTexture is not null;
+        gl.ActiveTexture(Gl.Texture4);
+        gl.BindTexture(Gl.Texture2D, matcap ? mesh.MatcapTexture!.Id : 0);
+        gl.Uniform1i(_matcapTexturedLocation, matcap ? 1 : 0);
         // 金属度优先取专用打包图；没有时才退到颜色贴图的 Alpha（需确有颜色贴图）。
         var colorAlphaMetal = textured && !metalRoughAo && mesh.ColorAlphaIsMetallic;
         gl.Uniform1i(_colorAlphaMetalLocation, colorAlphaMetal ? 1 : 0);
@@ -1169,6 +1184,9 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         /// <summary>Mra 类打包数据贴图：R 金属度、G 粗糙度、B 遮蔽。</summary>
         public GpuTexture? MetallicRoughnessOcclusionTexture;
 
+        /// <summary>球面 MatCap 高光图（合并通道着色器前置的自定义语义，按视图空间法线采样）。</summary>
+        public GpuTexture? MatcapTexture;
+
         /// <summary>颜色贴图的 Alpha 是金属度（BaseColorMetalMap），不是透明度。</summary>
         public bool ColorAlphaIsMetallic;
         public ModelPreviewMaterialRenderClass RenderClass;
@@ -1385,7 +1403,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         public const int StencilTest = 0x0B90, RasterizerDiscard = 0x8C89, PolygonOffsetFill = 0x8037, Lequal = 0x0203;
         public const int ArrayBuffer = 0x8892, ElementArrayBuffer = 0x8893, PixelUnpackBuffer = 0x88EC, StaticDraw = 0x88E4;
         public const int Float = 0x1406, UnsignedInt = 0x1405, UnsignedByte = 0x1401, Triangles = 4, Lines = 1;
-        public const int Texture0 = 0x84C0, Texture1 = 0x84C1, Texture2 = 0x84C2, Texture3 = 0x84C3, Texture2D = 0x0DE1, Rgba = 0x1908, Rgba8 = 0x8058, MaxTextureSize = 0x0D33;
+        public const int Texture0 = 0x84C0, Texture1 = 0x84C1, Texture2 = 0x84C2, Texture3 = 0x84C3, Texture4 = 0x84C4, Texture2D = 0x0DE1, Rgba = 0x1908, Rgba8 = 0x8058, MaxTextureSize = 0x0D33;
         public const int TextureMinFilter = 0x2801, TextureMagFilter = 0x2800, TextureWrapS = 0x2802, TextureWrapT = 0x2803;
         public const int Linear = 0x2601, LinearMipmapLinear = 0x2703, Repeat = 0x2901, UnpackAlignment = 0x0CF5, UnpackRowLength = 0x0CF2;
         public const int UnpackSkipRows = 0x0CF3, UnpackSkipPixels = 0x0CF4;
@@ -1422,6 +1440,11 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         uniform sampler2D uEmissive;
         uniform sampler2D uNormalAoRough;
         uniform sampler2D uMetalRoughAo;
+        // 球面 MatCap（合并通道着色器前置）：按视图空间法线查表，只作高光/边缘光近似。
+        uniform sampler2D uMatcap;
+        uniform int uMatcapTextured;
+        // MatCap 需要在片元里把世界空间法线转到视图空间（法线矩阵不适用于该用途）。
+        uniform mat4 uView;
         uniform int uTextured;
         uniform int uEmissiveTextured;
         uniform int uNormalPackedLayout;
@@ -1522,8 +1545,20 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             float light = uUnlit != 0 ? 1.0 : 0.32 * occlusion + 0.5 * key + 0.18 * fill;
             // 金属面几乎不产生漫反射，颜色改由高光承载（预览近似，不是游戏的 GGX）。
             vec3 result = albedo * (1.0 - 0.95 * metallic) * light;
+            if (uUnlit == 0 && uMatcapTextured != 0)
+            {
+                // 合并通道着色近似（动漫风格着色器族）：预览不执行游戏着色器，改用三段平涂
+                // 明暗代替连续漫反射，再用视图空间法线采样球面 MatCap 叠加高光/边缘光。
+                // 只对材质带 MatCap 贴图输入的网格生效，其余材质保持原有光照。
+                float band = 0.55 + 0.25 * smoothstep(0.15, 0.25, key) + 0.20 * smoothstep(0.55, 0.65, key);
+                vec3 viewNormal = normalize(mat3(uView) * normal);
+                vec2 matcapUv = vec2(viewNormal.x * 0.5 + 0.5, 0.5 - viewNormal.y * 0.5);
+                vec3 matcap = toLinear(texture(uMatcap, matcapUv).rgb);
+                result = albedo * (1.0 - 0.95 * metallic) * band * mix(0.6, 1.0, occlusion) + matcap * 0.35;
+                // 带 MatCap 的材质用平涂明暗 + 球面高光近似，跳过下方连续高光分支。
+            }
             // 只有拿到真实粗糙度或金属度的材质才加高光：近似目标是"看得出质感差异"。
-            if (uUnlit == 0 && hasShadingParams)
+            if (uUnlit == 0 && uMatcapTextured == 0 && hasShadingParams)
             {
                 vec3 viewDirection = normalize(uEye - vPosition);
                 vec3 halfVector = normalize(keyDirection + viewDirection);
