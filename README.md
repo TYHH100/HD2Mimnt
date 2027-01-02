@@ -34,8 +34,8 @@ dotnet test tests/HD2Mimnt.UITests/HD2Mimnt.UITests.csproj --no-build
 
 Linux 首版以 Steam + Steam Play（Proton）运行《绝地潜兵 2》为前提：
 
-- 支持：模组库管理、导入/导出、部署（复制/符号链接/硬链接）、配置切换、插件安装与运行（沙箱依赖系统 `bwrap`）、Steam 游戏库与 Proton 前缀检测、游戏进程状态识别（读取 `/proc` 校验 `bin/helldivers2.exe`）、`nxm://` 协议注册（`.desktop` + `xdg-mime`）、音频预览（依赖系统 ALSA 运行库 `libasound2t64`/`libasound2`）。
-- 暂不支持（界面或命令会给出明确原因）：插件 Steam 采集权限、HellForge 集成、自动更新自动安装（可手动下载新包）、CPU 核心调度、插件 Web UI、玻璃透明背景。
+- 支持：模组库管理、导入/导出、部署（复制/符号链接/硬链接）、配置切换、插件安装与运行（沙箱依赖系统 `bwrap`）、Steam 游戏库与 Proton 前缀检测、游戏进程状态识别（读取 `/proc` 校验 `bin/helldivers2.exe`）、`nxm://` 协议注册（`.desktop` + `xdg-mime`）、音频预览（依赖系统 ALSA 运行库 `libasound2t64`/`libasound2`）、应用自更新（下载 `tar.gz` 后由 `sh` 脚本替换安装目录并重启，安装目录需可写）。
+- 暂不支持（界面或命令会给出明确原因）：插件 Steam 采集权限、HellForge 集成、CPU 核心调度、插件 Web UI、玻璃透明背景。
 - 构建与本地运行：`dotnet build src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -p:HD2RuntimeIdentifier=linux-x64`，或 `dotnet run --project src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -p:HD2RuntimeIdentifier=linux-x64`。
 - 发布包 `HD2Mimnt-<版本>-linux-x64[-self-contained].tar.gz` 解压后执行 `./install.sh` 注册当前用户的应用菜单与 `nxm://` 处理器（无需 root），详见 [packaging/linux/README.md](packaging/linux/README.md)。框架依赖包需要 .NET 10 运行时；自包含包不需要。
 - 注意事项：需在 Steam 中为《绝地潜兵 2》启用 Steam Play，并至少启动过一次游戏以生成 `steamapps/compatdata/553850/pfx` 前缀。详细约定、验证命令与易错点见 [platform-and-linux.md](docs/agent-guides/platform-and-linux.md)。

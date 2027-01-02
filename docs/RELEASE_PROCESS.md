@@ -29,7 +29,7 @@
    git push origin master V0.2.0-beta
    ```
    `release-notes.md` 是临时文件：首行写版本号（可省略），空一行后写更新内容（Markdown 可用）；打完标签即可删除，不要提交进仓库。注意 `git tag` 默认会丢掉以 `#` 开头的行，Markdown 标题需要配合 `--cleanup=verbatim` 才能保留（见[注意事项](#注意事项)）。
-3. 推送标签后 GitHub Actions 并行构建两种形态并创建 GitHub Release：`HD2Mimnt-<版本>-win-x64.zip`（依赖框架，需装 .NET Desktop Runtime）与 `HD2Mimnt-<版本>-win-x64-self-contained.zip`（自包含，免装 .NET），两者都含 `.pdb`；另有 `HD2Mimnt.PluginSDK.<版本>.nupkg`。不再单独发布调试符号包。管理器自更新按当前安装形态选包：安装根目录有 `System.Private.CoreLib.dll` 则下自包含包，否则下依赖框架包；形态不匹配时只提示手动下载，不误下另一个包。
+3. 推送标签后 GitHub Actions 并行构建两种形态并创建 GitHub Release：`HD2Mimnt-<版本>-win-x64.zip`（依赖框架，需装 .NET Desktop Runtime）与 `HD2Mimnt-<版本>-win-x64-self-contained.zip`（自包含，免装 .NET），两者都含 `.pdb`；Linux 侧产出 `HD2Mimnt-<版本>-linux-x64[-self-contained].tar.gz`；另有 `HD2Mimnt.PluginSDK.<版本>.nupkg`。不再单独发布调试符号包。管理器自更新按平台与当前安装形态选包（Windows `zip`、Linux `tar.gz`）：安装根目录有 `System.Private.CoreLib.dll` 则下自包含包，否则下依赖框架包；形态不匹配时只提示手动下载，不误下另一个包。
 4. 回到 `dev` 继续下一轮开发：`git checkout dev`。
 
 ## CI 发布工作流
@@ -51,7 +51,7 @@
 
 - 与 Windows 同一套布局约定：托管程序集在 `lib/`，入口无 `.exe` 后缀，根目录保留 `libcoreclr.so`/`libhostfxr.so`/`libhostpolicy.so`/`System.Private.CoreLib.dll` 等引导链与原生库（`libSkiaSharp.so`、`libHarfBuzzSharp.so`、`libe_sqlite3.so`），`Tools/7zip/` 只带 `7zz` 与 `License.linux.txt`，不包含 `WebView2Loader.dll`、`7za.exe` 或任何 `.exe`。
 - 发布命令：`dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -p:HD2RuntimeIdentifier=linux-x64 --self-contained <bool> -p:Version=… -o publish/linux`；自包含启用 `-p:GenerateDependencyFile=true` 后用 `scripts/organize-selfcontained-publish.ps1 -RuntimeIdentifier linux-x64` 收拢并改写 5 份 deps.json。
-- 打包步骤把 `packaging/linux/`（`install.sh`、`uninstall.sh`、`hd2mimnt.desktop.in`、`icons/`、`README.md`）复制到包根目录并对安装脚本与五个入口 `chmod +x`，由 `scripts/verify-publish-layout.ps1 -RuntimeIdentifier linux-x64 [-SelfContained]` 校验；产物为 `HD2Mimnt-<版本>-linux-x64[-self-contained].tar.gz`。图标与 Windows `app.ico` 同源，安装脚本为当前用户注册应用菜单与 `nxm://` 处理器。
+- 打包步骤把 `packaging/linux/`（`install.sh`、`uninstall.sh`、`hd2mimnt.desktop.in`、`icons/`、`README.md`）复制到包根目录并对安装脚本与五个入口 `chmod +x`，再由 `scripts/generate-app-manifest.ps1 -PublishDir publish/linux -Version $VERSION -RuntimeIdentifier linux-x64 [-SelfContained]` 生成 `app-manifest.json`（记录每个文件的相对路径、大小与 SHA-256），由 `scripts/verify-publish-layout.ps1 -RuntimeIdentifier linux-x64 [-SelfContained] -Version $VERSION -RequireManifest` 校验布局与清单；产物为 `HD2Mimnt-<版本>-linux-x64[-self-contained].tar.gz`。图标与 Windows `app.ico` 同源，安装脚本为当前用户注册应用菜单与 `nxm://` 处理器。Windows job 在布局整理后同样调用这两个脚本生成并校验清单，包内清单供更新服务校验文件集合、保护安装目录内的用户存储根并精准清理旧版本废弃文件。
 - 本地验证 Linux 产物时用临时目录执行 publish 与脚本，结束后删除临时目录；不要在仓库根遗留 `publish/linux` 或 `.verify-*` 目录。
 
 ## 注意事项

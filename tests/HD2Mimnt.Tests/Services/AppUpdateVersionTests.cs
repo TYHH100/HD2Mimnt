@@ -14,6 +14,10 @@ public sealed class AppUpdateVersionTests
     [InlineData("1.2.3.4", false, 0, 0, 0, "")]
     [InlineData("alpha", false, 0, 0, 0, "")]
     [InlineData("1.-1", false, 0, 0, 0, "")]
+    [InlineData("1.2.3-alpha/../../x", false, 0, 0, 0, "")]
+    [InlineData("1.2.3-alpha..1", false, 0, 0, 0, "")]
+    [InlineData("1.2.3-alpha_1", false, 0, 0, 0, "")]
+    [InlineData("1.2.3-alpha\\beta", false, 0, 0, 0, "")]
     [InlineData("", false, 0, 0, 0, "")]
     [InlineData(null, false, 0, 0, 0, "")]
     public void TryParse_CoversCommonReleaseForms(string? input, bool expected, int major, int minor, int patch, string prerelease)

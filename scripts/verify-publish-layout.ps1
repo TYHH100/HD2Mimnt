@@ -3,13 +3,16 @@ param(
     [string]$PublishDir,
     [ValidateSet('win-x64', 'linux-x64')]
     [string]$RuntimeIdentifier = 'win-x64',
-    [switch]$SelfContained
+    [switch]$SelfContained,
+    [string]$Version = '',
+    [switch]$RequireManifest
 )
 
 # 发布布局回归防护（release.yml / dev-release.yml 共用）：
 # 两种形态都把托管程序集收进 lib/、入口与原生库在根目录、五个入口文件齐全。
 # 框架依赖不生成 deps.json；自包含必须有 5 个 deps.json 且 runtime 路径已指向 lib/。
-# Windows 与 Linux 的入口/原生库/引导链命名不同，按 RuntimeIdentifier 校验；校验不通过直接失败。
+# 若存在 app-manifest.json（构建期生成），逐文件校验清单路径、大小与 SHA-256，并核对文件集合一致；
+# -RequireManifest 时缺失清单直接失败。Windows 与 Linux 的入口/原生库/引导链命名不同，按 RuntimeIdentifier 校验。
 $ErrorActionPreference = 'Stop'
 $isWindowsTarget = $RuntimeIdentifier -eq 'win-x64'
 $publishDir = (Resolve-Path -LiteralPath $PublishDir).Path
@@ -112,6 +115,57 @@ if ($isWindowsTarget) {
             if (($mode -band [System.IO.UnixFileMode]::UserExecute) -eq 0) { throw "Linux 发布脚本缺少执行权限：$script" }
         }
     }
+}
+
+$manifestName = 'app-manifest.json'
+$manifestPath = Join-Path $publishDir $manifestName
+if (Test-Path -LiteralPath $manifestPath) {
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($manifest.schemaVersion -ne 1) { throw "应用清单 schemaVersion 不受支持：$($manifest.schemaVersion)" }
+    if ([string]::IsNullOrWhiteSpace([string]$manifest.appVersion)) { throw '应用清单缺少 appVersion' }
+    if ($Version -and [string]$manifest.appVersion -ne $Version) {
+        throw "应用清单版本与构建版本不一致：$($manifest.appVersion) != $Version"
+    }
+    if ([string]$manifest.runtimeIdentifier -ne $RuntimeIdentifier) {
+        throw "应用清单 RID 与构建目标不一致：$($manifest.runtimeIdentifier) != $RuntimeIdentifier"
+    }
+    if ([bool]$manifest.selfContained -ne [bool]$SelfContained) {
+        throw "应用清单 selfContained 与构建形态不一致：$($manifest.selfContained) != $([bool]$SelfContained)"
+    }
+
+    $comparer = if ($isWindowsTarget) { [System.StringComparer]::OrdinalIgnoreCase } else { [System.StringComparer]::Ordinal }
+    $listed = [System.Collections.Generic.HashSet[string]]::new($comparer)
+    foreach ($entry in @($manifest.files)) {
+        $path = [string]$entry.path
+        if ([string]::IsNullOrEmpty($path) -or $path.StartsWith('/') -or $path.Contains('\') -or
+            $path -match '(^|/)\.\.?(/|$)' -or $path -match '[\x00-\x1f]' -or $path -eq $manifestName) {
+            throw "应用清单包含非法路径：$path"
+        }
+        if (-not $listed.Add($path)) { throw "应用清单路径重复：$path" }
+        if ([string]$entry.sha256 -notmatch '^[0-9a-f]{64}$') { throw "应用清单哈希格式非法：$path" }
+        if ([long]$entry.size -lt 0) { throw "应用清单文件大小非法：$path" }
+        $full = Join-Path $publishDir $path.Replace('/', [System.IO.Path]::DirectorySeparatorChar)
+        if (-not (Test-Path -LiteralPath $full -PathType Leaf)) { throw "应用清单列出的文件不存在：$path" }
+        $file = Get-Item -LiteralPath $full
+        if ([long]$entry.size -ne $file.Length) { throw "应用清单文件大小与实际不一致：$path" }
+        $actualHash = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($actualHash -ne [string]$entry.sha256) { throw "应用清单文件哈希与实际不一致：$path" }
+    }
+
+    $actual = [System.Collections.Generic.HashSet[string]]::new($comparer)
+    foreach ($file in Get-ChildItem -LiteralPath $publishDir -Recurse -File -Force) {
+        $rel = [System.IO.Path]::GetRelativePath($publishDir, $file.FullName).Replace('\', '/')
+        if ($rel -eq $manifestName) { continue }
+        [void]$actual.Add($rel)
+    }
+    foreach ($rel in $actual) {
+        if (-not $listed.Contains($rel)) { throw "发布目录文件未列入应用清单：$rel" }
+    }
+    foreach ($rel in $listed) {
+        if (-not $actual.Contains($rel)) { throw "应用清单列出了发布目录中不存在的文件：$rel" }
+    }
+} elseif ($RequireManifest) {
+    throw "发布目录缺少应用清单：$manifestName"
 }
 
 Write-Output "发布布局校验通过：$RuntimeIdentifier（$(if ($SelfContained) { 'self-contained' } else { 'framework-dependent' })）"

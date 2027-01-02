@@ -77,7 +77,7 @@ public partial class AppUpdateViewModel : ObservableObject
     /// <summary>安装脚本已启动，应用应立即退出，由主窗口订阅执行关闭。</summary>
     public event Action? InstallLaunched;
 
-    /// <summary>Windows 走 PowerShell 安装脚本；Linux 首版只提供手动下载。</summary>
+    /// <summary>Windows/Linux 走各自平台的安装脚本自动替换并重启；其它平台只提供手动下载。</summary>
     public bool CanAutoInstall => AppUpdateConstants.SupportsAutoInstall;
     public bool IsManualDownload => !AppUpdateConstants.SupportsAutoInstall;
 

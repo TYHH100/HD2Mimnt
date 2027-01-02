@@ -6,7 +6,7 @@
 
 - `feat(platform)`：新增 Linux 桌面支持（首版面向 Steam + Steam Play / Proton）：构建与目标平台条件化、凭据 AES-GCM 本地保护、SkiaSharp 缩略图、7z Linux `7zz`、`statx` 文件身份与硬链接同卷判断、分离进程、Linux Steam 库与 Proton 前缀检测、路径大小写比较器 `PathComparer`、`/proc` Proton 进程识别、字体回退与不透明外观降级。
 - `feat(linux)`：Linux 下 `nxm://` 协议通过 `.desktop` + `xdg-mime` 注册（不抢占已有默认处理器）；发布流水线新增 `build-linux`（框架依赖/自包含 `tar.gz`、布局校验、`packaging/linux` 安装脚本与应用图标，图标与 Windows `app.ico` 同源）。
-- `feat(platform)`：Linux 首版明确不支持的能力给出显式提示：插件 Steam 采集权限、HellForge 集成与 CLI 命令、自动更新自动安装（改为手动下载新包）、CPU 核心调度、插件 Web UI、音效预览、玻璃透明背景。
+- `feat(platform)`：Linux 首版明确不支持的能力给出显式提示：插件 Steam 采集权限、HellForge 集成与 CLI 命令、CPU 核心调度、插件 Web UI、音效预览、玻璃透明背景（自动更新自动安装已随后对齐，见上方 `feat(linux)` 条目）。
 - `test(platform)`：新增 `PlatformFactAttribute` 与 `Platform=Windows/Linux` trait，`linux-build.yml` 增加观察期平台无关测试作业（`continue-on-error`）；架构守卫新增 Windows 原生 API（`DllImport`/`Microsoft.Win32.Registry`）白名单。
 - `docs(platform)`：新增[平台适配与 Linux 桌面指南](docs/agent-guides/platform-and-linux.md)；README 增加 Linux 支持范围与已知限制说明。
 - `fix(platform)`：修复 Linux 下 `HD2Mimnt.Cli`（及 Agent 管道探测）启动即因 `PipeProbe` 调用 `kernel32!GetFileAttributesW` 抛出 `DllNotFoundException`；Linux 改为探测运行时命名管道套接字 `CoreFxPipe_<name>`。`CliPipeProtocol.GetScope` 与 `BrowserProtocolHost.GetScope` 合并为同一实现（Linux 不折叠大小写、不加域前缀）。
@@ -17,6 +17,8 @@
 - `fix(preview)`：模型预览片元着色器改用非保留字 `dataSample`（原 `packed` 在 Mesa 下编译失败导致视口空白），Windows 渲染不受影响。
 - `feat(linux)`：音频预览支持 Linux 输出：NAudio 升级到 3.4.0 并按平台拆分包（Windows 保持 `NAudio.Wasapi`/`NAudio.WinMM` 的 WASAPI→WaveOutEvent 路径不变；Linux 目标改用 `NAudio.Alsa` 的 `AlsaOut` 走系统 ALSA，需安装 `libasound2t64`/`libasound2`），音频预览不再在 Linux 显示“平台不支持”，缺少运行库或无可用输出设备时返回明确失败原因；关于页 NAudio 许可证更新为 MIT。
 - `fix(linux)`：音频预览的播放/暂停/停止/音量图标改用 `UtilityIcon`（FluentAvalonia 内置 Fluent 图标字体），替换仅 Windows 存在的 `Segoe MDL2 Assets` 私用区码点；原先在 Linux 上回退到中文字体显示为乱码汉字。
+- `feat(linux)`：Linux 支持应用自更新，与 Windows 体验对齐：按安装形态下载 `linux-x64` 的 `tar.gz`（框架依赖/自包含），解包到暂存目录并生成 POSIX `sh` 安装脚本；应用退出后脚本等待主进程退出、清理安装目录内的残留子进程、覆盖安装目录并校验完整性、重启应用后清理暂存与自身，日志留在暂存版本目录的 `apply-update.log`。安装目录不可写或缺少对应资产时仍提示手动下载。生成的 Linux 脚本统一使用 LF 换行（Windows 检出源码时 raw string 为 CRLF，会让 `/bin/sh` 解析失败）；版本号先做路径段安全校验（拒绝路径分隔符与 `..`），脚本对空路径、根目录与非数字 PID 做防御性退出检查；已在 Ubuntu 虚拟机实测完整替换与重启流程。
+- `feat(update)`：发布包新增程序文件清单 `app-manifest.json`（CI 在布局整理后由 `scripts/generate-app-manifest.ps1` 生成每个文件的相对路径/大小/SHA-256，`verify-publish-layout.ps1` 逐文件复核并校验文件集合一致）；更新时校验清单与包内文件集合、拒绝写入安装目录内的用户存储根（便携布局），并对比已安装旧清单按哈希精准删除旧版本废弃程序文件（用户修改过的文件与存储根内文件保留、清理空目录），新清单仅在覆盖复制与完整性校验成功后换入安装目录；旧版本无清单时跳过清理、仅覆盖复制。
 - `fix(settings)`：设置 → 外观 → 界面字体在语言版本刷新后丢失字体来源下拉、字体族下拉和预览卡片（Linux 启动语言检测时必现，其他平台切换语言也会触发）：`FASettingsExpanderItem` 同时绑定 `Content` 本地化文本与直接子元素，刷新时标题文本把控件块顶掉；界面字体项去掉冲突的 `Content` 绑定（与 Windows 现有布局一致），CPU 调度项同步修正同类隐患。新增切换语言后控件仍在可视树的回归断言。
 
 ## 0.4.0-alpha — 2026-11-27

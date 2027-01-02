@@ -34,7 +34,7 @@
 
 1. 正常构建、启动、显示主窗口，退出后不残留子进程。
 2. 核心流程可用：Steam 游戏目录检测、模组库导入与浏览器下载移交、模组部署（复制 / 符号链接 / 硬链接及增量判定）、配置切换、模组库搜索与缩略图、插件安装与启动（bubblewrap 可用时隔离，不可用时按既有规则降级并提示）、插件管理、CLI 与 MCP Agent。
-3. 平台缺失的能力（Web UI、CPU 调度、HellForge、Steam 采集、自动更新）在 Linux 上以明确的“当前平台不支持”呈现，不静默失败或崩溃（音频预览经 L-43 已支持 Linux 输出）。
+3. 平台缺失的能力（Web UI、CPU 调度、HellForge、Steam 采集）在 Linux 上以明确的“当前平台不支持”呈现，不静默失败或崩溃（音频预览经 L-43 已支持 Linux 输出；自动更新后续已对齐 Windows，见 L-25 实施记录）。
 4. **默认按 Steam Play（Proton）运行 Windows 版游戏**：所有与游戏相关的路径、进程、配置都按 Proton 场景设计和验收（详见 2.6），不假设存在原生 Linux 版《绝地潜兵 2》。
 
 ### 1.2 非目标
@@ -175,7 +175,7 @@ Linux 下游戏由 Steam 通过 Steam Play（Proton）运行 Windows 版《绝�
 | CPU 核心调度 | 支持 | 不支持（隐藏，D6；Proton 下进程模型与原子性需另行研究） |
 | HellForge 集成 | 支持 | 不支持（隐藏，D5；可选后续经 Proton 调起 `HellForge.exe`） |
 | Steam 采集权限（插件 `steam`） | 支持 | 不支持（Linux 原生宿主无法加载 Windows `steam_api64.dll`，见 2.6） |
-| 自动更新 | 支持（PowerShell 脚本） | 不支持首版（提示手动下载新包） |
+| 自动更新 | 支持（PowerShell 脚本 + zip） | 支持（POSIX sh 脚本 + tar.gz，2027-01-02 对齐） |
 | `nxm://` 协议注册 | 注册表 | `.desktop` + `xdg-mime` |
 
 ---
@@ -229,7 +229,7 @@ Linux 下游戏由 Steam 通过 Steam Play（Proton）运行 Windows 版《绝�
 | ✅ L-22 | 部署路径与大小写（S5）：扫描路径性 `OrdinalIgnoreCase`，抽 `PathComparer`；优先修部署/模组库/插件数据 | `Core/IO` 新比较器、`ModService*`、`Deployment*`、`PluginDataBroker.cs` 等 | Linux 同目录含大小写不同文件的模组导入/部署不互相覆盖；Windows 用例回归通过 |
 | ✅ L-23 | Steam 采集（S2，D6）：Linux 下 `AllowSteamAccess` 探测返回不支持原因（原生 Linux 宿主无法加载 Windows `steam_api64.dll`，Proton 不改变这一点）；`SteamAccessResolver` 的路径归一与白名单按平台隔离，不让 Windows 假设泄漏到 Linux | `SteamAccessResolver.cs`、`PluginSandbox.cs`、插件权限页 | Linux 显示“当前平台不支持 Steam 采集权限”，Windows 行为不变 |
 | ✅ L-24 | HellForge（S6，D5）：Linux 隐藏入口或返回“不支持”；`HellForgeSessionService` 现有 `UnsupportedPlatform` 文案接入 UI；D5 若选择经 Proton 调起 `HellForge.exe`，单独立项不在首版 | `HellForge*`、设置页/相关 ViewModel | Linux 无 HellForge 入口；CLI 对应命令返回明确错误 |
-| ✅ L-25 | 自动更新（P0-5）：Linux 下 `AppUpdateService` 检测更新后只提示手动下载，不生成 PowerShell 脚本；资产名按 `HD2TargetOs` 选择 | `AppUpdateService.cs`、`AppUpdateConstants` | Linux 检查更新正常提示，点击更新给出下载地址；Windows 更新路径不变 |
+| ✅ L-25 | 自动更新（P0-5）：Linux 与 Windows 对齐——下载 `tar.gz` 解包、生成 POSIX `sh` 脚本 `apply-update.sh`、替换安装目录并自动重启；资产名按 `HD2TargetOs` 选择（Windows `zip` / Linux `tar.gz`） | `AppUpdateService.cs`、`AppUpdateConstants` | Linux 检查更新、自动下载替换与重启通过实机验证；Windows 更新路径不变 |
 | ✅ L-26 | 字体与外观（S4）：默认字体链按平台；检查 `GlassMaterial`/`LiveBackdrop` 在 Linux 的窗口透明与降级 | `AppFontService.cs`、`GlassMaterialService.cs`、`LiveBackdropService.cs`、主题资源 | Linux 界面无缺字/方框；透明窗口不出现黑底伪影（或自动降级为实色） |
 | ✅ L-27 | 路径与启动器复查：全仓 grep 反斜杠拼接与 `explorer.exe` 打开目录（`DirectDownloadView.axaml.cs:29`、`HellForgeView.axaml.cs:106`）；Linux 改 `xdg-open`；检查 `Path.GetTempPath` 下的子目录权限（bwrap 需要可读）与临时目录清理 | 上述视图、`Core/Platforms` 启动器辅助、全局 | 无硬编码反斜杠；Linux 打开下载目录/日志目录可用；bwrap 下插件可访问 IPC 与私有目录 |
 | ✅ L-28 | Proton 前缀与 Windows 风格路径（2.6）：在 `Core/Platforms` 增加 Proton 路径解析纯函数（`GetCompatDataDir(steamLibraryRoot, appId)`、`GetPrefixDriveC`、`GetWindowsUserAppData`）；`SteamAccessResolver` 的 Arrowhead 配置与外部管理器迁移默认路径按 prefix 解析或改为提示用户手填；`compatdata` 不存在的场景给出“请在 Steam 中启用 Steam Play 并至少启动一次游戏”的提示 | `Core/Platforms/ProtonPaths.cs`、`SteamAccessResolver.cs`、`ManagerMigrationViewModel.cs`、`GameDetectionService.cs` | 单测覆盖 `pfx/drive_c/users/steamuser/AppData/Roaming` 拼接与无前缀时的提示；实机路径存在时结果正确 |
@@ -262,7 +262,7 @@ Linux 下游戏由 Steam 通过 Steam Play（Proton）运行 Windows 版《绝�
   - 路径比较抽为 `Core/IO/PathComparer`（Windows `OrdinalIgnoreCase` / Linux `Ordinal`），部署、模组导入/孤儿清理/版本比较、插件数据、`PathGuard`、`GameInstallationPaths`、`HellForgeModExporter` 统一走它。
   - Linux 协议注册写入 `$XDG_DATA_HOME/applications/hd2mimnt.desktop`，仅当当前默认处理器为空或已是本应用时才执行 `xdg-mime default`（不抢占第三方处理器）；`packaging/linux/install.sh` 同一口径。
   - Steam 采集权限在非 Windows 返回 `IsSupported=false` 与原因，`PluginHostManager` 写告警日志且不向插件透传 Steam 环境变量；HellForge 的 9 条 CLI 命令统一由 `RequireWindows` 拒绝，UI 导航与设置项隐藏/强制 Official。
-  - 自动更新资产按平台命名；Linux 仅提供“下载更新包”（打开当前平台 `tar.gz` 资产，缺失回退发布页），`PrepareAsync`/`LaunchPendingInstaller` 拒绝自动安装。
+  - 自动更新资产按平台命名；首版 Linux 仅提供“下载更新包”（打开当前平台 `tar.gz` 资产，缺失回退发布页），`PrepareAsync`/`LaunchPendingInstaller` 拒绝自动安装。**后续（2027-01-02）已补齐 Linux 自动安装**：`SupportsAutoInstall` 在 Windows/Linux 均为真，Linux 下载 `tar.gz` 后解包（`GZipStream` + `TarFile.ExtractToDirectory`）、生成 POSIX `sh` 脚本 `apply-update.sh` 并在应用退出后替换安装目录与重启，体验与 Windows 对齐；日志写到暂存版本目录的 `apply-update.log`。
   - `LinuxSteamLocator.GetCompatDataDirectory` 修正为 `<Steam库根>/steamapps/compatdata/<appId>`；`ProtonPaths` 提供 `drive_c/users/steamuser/AppData/{Roaming,Local}` 映射，`ManagerMigrationViewModel` 在 Linux 按 `CurrentGameInfo.ProtonPrefixPath` 生成默认路径，无前缀时留空由用户手填。
   - `ProtonGameProcessLocator` 遍历 `/proc/<pid>/cmdline` 归一 Wine 路径后与 `<gameDirectory>/bin/helldivers2.exe`（不区分大小写）比对，只识别不杀进程；UI/Agent 按平台注册。
 - **L-30 / L-31**：`organize-selfcontained-publish.ps1` 支持 `-RuntimeIdentifier`；新增共用 `verify-publish-layout.ps1`；`release.yml`/`dev-release.yml` 增加 `build-linux` 双形态构建并把 `packaging/linux/` 复制进包根目录、`chmod +x` 安装脚本与五个入口后校验并打 `tar.gz`。Linux 图标直接从 Windows `src/HD2Mimnt.UI/Assets/app.ico` 的 256 PNG 提取并缩放为 16/32/48/128/256，SVG 内嵌同一 256 PNG，保持与 Windows 图标一致。Windows 上已实测 `linux-x64` 自包含 publish → organize → verify 通过。
@@ -271,7 +271,7 @@ Linux 下游戏由 Steam 通过 Steam Play（Proton）运行 Windows 版《绝�
 - **L-34**：新增 `docs/agent-guides/platform-and-linux.md`，登记到 `AGENTS.md` 与 `docs/README.md`；README/README.en/CHANGELOG/RELEASE_PROCESS、`project-basics.md`、`testing-and-lifecycle.md` 同步更新。
   - **L-43 音频预览 Linux 输出（2026-12-31）**：解码链不变，仅替换输出层。NAudio 2.2.1 元包在 3.x 已拆分为平台包：Windows 用 `NAudio.Wasapi` + `NAudio.WinMM`，Linux 用 `NAudio.Alsa`（MIT，3.4.0，P/Invoke 系统 `libasound.so.2`，不随包分发）；`Infrastructure.csproj` 按 `HD2TargetOs` 条件引用，并仅在 Linux 定义 `HD2_AUDIO_ALSA` 编译 `AlsaOut` 分支。NAudio 3 的 `ISampleProvider`/`IWaveProvider` 读取接口改为 `Span` 重载（`Read(Span<float>)`，NVorbis 0.10.5 已有 `ReadSamples(Span<float>)`）；`AlsaOut` 内部自带 `SampleChannel`（软件音量）并协商 IEEE float→16-bit→24-bit，因此喂 float `SampleToWaveProvider` 避免二次量化。单测 `Engine_UnsupportedPlatform...` 改为 `isSupported: false` 并断言通用 “not supported”；UI 测试改为对比 `UiLocalization.Current["AudioPreview.PlatformUnsupported"]`。虚拟机 `/proc/asound/cards` 为空但 PipeWire 的 ALSA 默认 PCM 可打开：探针实测 `AlsaOut` 默认设备 48000 Hz 2 声道 float 初始化、播放、暂停、恢复、停止均正常；应用音频预览列出 326 条音频且不显示“平台不支持”横幅（实机无硬件声卡，实际出声未验）。备选未采用：SoundFlow（MiniAudio 原生库随包，需改打包）、BASS（非商业免费限制）。
 - **Phase 4 实机验收（2026-12-31，Ubuntu 26.04.1 GNOME Wayland + XWayland；虚拟机 `/home/awa/.local/share/Steam` 与 `compatdata/553850` 已存在，自包含 `tar.gz` 经 scp 传输）**：
-  - L-40 已验：`install.sh`/`uninstall.sh` 生成与清理桌面入口、图标（`desktop-file-validate` 通过）及 `xdg-mime` 默认 `nxm` 处理器；应用在 XWayland 下启动，中文字体与不透明外观正常，配置文件/模组库/设置页面可切换；模型预览（24 网格 / 49,800 三角形 / 17 贴图）正确渲染出角色、纹理与地面网格；自动检测到游戏目录 `/home/awa/.local/share/Steam/steamapps/common/Helldivers 2`；同一会话内带 `nxm://` 参数的第二次启动转发给主窗口并退出（主窗口日志显示进入协议下载处理）；CLI `--help`、`game detect`、`game version`、`deploy status`、`game scheduling status`（Disabled）、`hellforge status`（当前平台不支持）正常；文件夹 `mod import`、硬链接部署（源/目标 inode 相同）、符号链接部署（`readlink` 指向模组库）、`undeploy` 清理无残留；`app` 设置中游戏来源只显示官方游戏（HellForge 单选框隐藏）、关于页“检查更新”返回最新版本。未验：X11 会话、Steam Deck/Bazzite、Steam Play 未启用/无前缀提示、真实 Steam 启动游戏与 Proton 下加载器、压缩包导入、浏览器下载移交、插件沙箱实机、自动更新“下载更新包”按钮（当前已是最新版本，按钮不显示）。
+  - L-40 已验：`install.sh`/`uninstall.sh` 生成与清理桌面入口、图标（`desktop-file-validate` 通过）及 `xdg-mime` 默认 `nxm` 处理器；应用在 XWayland 下启动，中文字体与不透明外观正常，配置文件/模组库/设置页面可切换；模型预览（24 网格 / 49,800 三角形 / 17 贴图）正确渲染出角色、纹理与地面网格；自动检测到游戏目录 `/home/awa/.local/share/Steam/steamapps/common/Helldivers 2`；同一会话内带 `nxm://` 参数的第二次启动转发给主窗口并退出（主窗口日志显示进入协议下载处理）；CLI `--help`、`game detect`、`game version`、`deploy status`、`game scheduling status`（Disabled）、`hellforge status`（当前平台不支持）正常；文件夹 `mod import`、硬链接部署（源/目标 inode 相同）、符号链接部署（`readlink` 指向模组库）、`undeploy` 清理无残留；`app` 设置中游戏来源只显示官方游戏（HellForge 单选框隐藏）、关于页“检查更新”返回最新版本。未验：X11 会话、Steam Deck/Bazzite、Steam Play 未启用/无前缀提示、真实 Steam 启动游戏与 Proton 下加载器、压缩包导入、浏览器下载移交、插件沙箱实机、自动更新（后续已另行实机验证，见 L-25 与验收清单）。
   - L-41 实机发现并修复（均已回归）：
     1. `PipeProbe.Exists` 在 Linux 仍 P/Invoke `kernel32!GetFileAttributesW`，`HD2Mimnt.Cli`/Agent 启动即 `DllNotFoundException` → Windows 保留原逻辑，Unix 改探测 `CoreFxPipe_<name>` 套接字（`CliPipeProtocolTests.PipeProbe_*` 覆盖）。
     2. `CliPipeProtocol.GetScope` 未平台化且与 `BrowserProtocolHost.GetScope` 重复 → 统一由 `CliPipeProtocol.GetScope()` 提供，后者委托；Linux 不转大写/不加域前缀（UI `BrowserProtocolHostTests` 4 通过）。
@@ -312,7 +312,7 @@ Linux 下游戏由 Steam 通过 Steam Play（Proton）运行 Windows 版《绝�
 - [x] `nxm://`：Linux 注册后从浏览器唤起，已有窗口接收链接。（2026-12-31 虚拟机同一会话 `xdg-open` 转发已验；浏览器直接唤起未验）
 - [ ] CLI：`HD2Mimnt.Cli` 常用命令与 `ui`/`agent` 分离启动；MCP Agent 能连接。
 - [ ] Worker：模型预览打开/关闭不崩溃、内存回收日志正常；音频预览可打开并播放。（2026-12-31 实机已验模型预览渲染（24 网格 / 17 贴图）与纹理/地面网格显示、音频预览打开后列出 326 条音频且无“平台不支持”横幅（L-43）；关闭回收日志与实际出声未验——虚拟机无硬件声卡）
-- [ ] 自动更新：检查更新可提示，点击更新给出手动下载地址（不执行 PowerShell）。
+- [x] 自动更新：检查更新可提示，点击“下载并安装”后下载当前形态的 `tar.gz`、自动替换安装目录并重启（安装目录不可写时提示手动下载）；暂存版本目录的 `apply-update.log` 无错误。（2027-01-02 Ubuntu 26.04 虚拟机实测：用真实 `AppUpdateService` + `LaunchPendingInstaller` 驱动，将 `~/hd2-update-e2e/install` 的 0.4.1-alpha 安装目录更新为 0.4.2-alpha 新包——覆盖标记文件、保留旧版独有文件、清理暂存 `staged` 与 `apply-update.sh`、日志记录 `waiting` → `update complete`、`setsid -f` 重启的新 `HD2Mimnt.UI` 脱离会话运行；二次更新验证了安装目录内残留进程被清理、旧暂存版本目录被回收。期间发现并修复 Windows 构建时模板 CRLF 导致脚本 `set: Illegal option -` 的问题。同日又做真实 GitHub 流程测试：临时将版本降为 0.4.0-alpha、更新源指向预发布 `dev-0.4.2-alpha2`，虚拟机部署 0.4.0-alpha 后 `HD2Mimnt.Cli app update-check` 报 `0.4.2-alpha2`、`app update-apply --yes` 从 GitHub 真实下载 55,675,505 字节 `update.tar.gz` 并暂存；执行生成的脚本替换后安装目录 `HD2Mimnt.UI.dll`/`lib/HD2Mimnt.Application.dll` MD5 与暂存一致、安装目录内残留进程被清理、暂存目录与脚本删除、日志 `waiting for pid` → `update complete: restarted HD2Mimnt.UI`、新 UI 进程 PPID=1。该轮暴露 `AppContext.BaseDirectory` 尾斜杠导致 `target_dir` 结尾 `/`、`case` 模式变 `//*` 无法匹配残留进程的问题，已在 `PrepareAsync` 用 `Path.TrimEndingDirectorySeparator` 修复并补测试；三处临时测试改动已全部恢复，`AppUpdate` 相关测试 64 项通过，虚拟机与本地临时产物已清理。）
 - [ ] 退出应用后 `ps` 无残留的 PluginHost / Worker / Agent 进程。
 
 ---

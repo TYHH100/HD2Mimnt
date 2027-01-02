@@ -40,7 +40,23 @@ public static class AppUpdateVersion
             numbers[i] = number;
         }
 
+        if (prerelease.Length > 0 && !IsValidPrerelease(prerelease)) return false;
+
         parsed = new AppUpdateVersionParts(numbers[0], numbers[1], numbers[2], prerelease);
+        return true;
+    }
+
+    // 预发布标识只允许 semver 规定的 ASCII 字母数字与连字符（点分隔）；避免远端标签把 /、\ 等路径字符带进版本号。
+    private static bool IsValidPrerelease(string prerelease)
+    {
+        foreach (var identifier in prerelease.Split('.'))
+        {
+            if (identifier.Length == 0) return false;
+            foreach (var c in identifier)
+            {
+                if (!char.IsAsciiLetterOrDigit(c) && c != '-') return false;
+            }
+        }
         return true;
     }
 

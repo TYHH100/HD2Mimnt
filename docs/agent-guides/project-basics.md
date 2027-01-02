@@ -98,6 +98,7 @@ dotnet publish src/HD2Mimnt.UI/HD2Mimnt.UI.csproj -c Release -r win-x64 --self-c
 - 启动定位文件 `storage-locations.json` 留在默认 `%LOCALAPPDATA%/HD2Mimnt`；测试通过 `HD2MIMNT_DATA_PATH` 改变该固定定位目录，不能把隔离测试写到真实用户目录。定位文件必须保持独立于可搬迁数据库，否则下次启动无法找到数据。
 - 路径由 `StorageSettingsService` 统一提供并在业务服务创建前迁移。新增临时文件或内部子服务时必须传入当前 `TempPath`，不能继续硬编码系统临时目录；插件子进程通过 `HD2MIMNT_RUNTIME_DATA_PATH` 接收已生效的应用数据目录。已安装插件整包复制到 `<AppData>/InstalledPlugins/<插件 Id>`，与 `<AppData>/Plugins/<插件 Id>` 的私有数据/配置分离；卸载只删除受管安装目录，旧版外部路径记录保留源文件。
 - 搬迁使用 SQLite 快照，并映射库路径、缩略图、部署来源和 SQLite 设置中的受管理路径。模组库/缓存不随仅应用数据根目录的移动而隐式更改；最长根目录匹配要包含未移动根，防止重写仍然有效的路径。游戏部署目标和外部目录保持原引用。符号链接部署先清理，避免搬库后出现断链。
+- 存储根允许放在应用安装目录的子目录内（便携布局），但不能直接选安装根目录或非空已有目录（`StorageMigration.Validate`/`CheckDestination` 会拒绝）。自动更新采用覆盖复制（Windows `Copy-Item`、Linux `cp -a`），不删除安装目录中发布包之外的 `mods`、数据等文件，因此更新不会清理这些数据；即使缓存目录也位于安装目录内、暂存目录落在安装目录下（`Cache/Temp/AppUpdates`），复制仍只覆盖发布包文件。更新还会用 `app-manifest.json` 检测包内路径是否落入安装目录内的存储根并直接拒绝，旧版本废弃文件清理也跳过存储根且要求旧清单版本与当前运行版本一致。注意：不要将存储根指向发布包已有目录（`Config`、`Assets`、`Tools`、`lib` 等，通常因非空被保存校验拦截），否则可能被同名文件覆盖；手动删除安装目录或重装到新目录会连同其中的数据/模组一起丢失（`uninstall.sh` 只移除桌面入口与图标，不删发布目录），卸载或迁移前需备份；缓存放在安装目录内会让在线更新暂存与日志落在安装目录内，建议数据/模组库使用安装目录下的独立子目录、缓存放在安装目录外。
 - 复制期间失败/取消保留源文件，目标只清理带本次搬迁标记的副本；复制完成先持久化提交状态，发布定位后才删除旧文件及 WAL/SHM。中断后的启动按提交状态恢复，不能在提交失败后让业务服务使用半迁移数据库。迁移在后台运行，关闭窗口须等清理完成。
 
 参考：[Microsoft.Data.Sqlite 备份](https://learn.microsoft.com/dotnet/standard/data/sqlite/backup)、[SQLite WAL](https://www.sqlite.org/wal.html)、[Avalonia 文件夹选择器](https://docs.avaloniaui.net/docs/concepts/services/storage-provider)。
