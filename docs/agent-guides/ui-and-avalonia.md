@@ -4,6 +4,8 @@
 
 ## 易错点与正确做法
 
+- 左侧分类/导航列表（设置页 `SettingsCategoryList`、工具页分类、HellForge 左侧按钮列）不能放进纵向 `StackPanel`：StackPanel 以无限高度测量子元素，列表会撑到全部条目高度并溢出页面，最小窗口（960×600）下末尾分类（“关于”“入口自定义”“开发工具”）看不到也滚不到。用 `Grid RowDefinitions="Auto,*"` 把列表约束在 `*` 行（或包一层 `ScrollViewer`）让内部滚动生效；回归在最小窗口下用真实滚轮滚到底并点击末尾项，见 `SideNavigationScrollUiTests`。来源：https://docs.avaloniaui.net/docs/reference/controls/stackpanel 、https://docs.avaloniaui.net/docs/reference/controls/grid
+
 - 多列 `Grid` 的每个子元素必须显式写 `Grid.Column`：漏写的子元素全部落在第 0 列互相重叠（插件管理页统计行「插件 / 总数 / 已启用」曾实测叠在一起）。列数与子元素列号逐一核对；布局回归断言相邻文本 `Bounds` 不相交，见 `PluginManagementLayoutTests`。来源：https://docs.avaloniaui.net/docs/reference/controls/grid
 
 - 模组库、配置页及详情面板点击卡片图片放大时，通过 Application 的 `ModService.ReadOriginalPreviewAsync` 读取清单指定图片或根目录图片，再完整解码；不能把卡片的 `IconBitmap` / `Icon` 或生成的 256px 缩略图直接交给放大层。原图由共享预览持有，关闭时释放；加载期间关闭或打开其它图片后，旧加载结果不能重新打开覆盖层。回归同时断言缩略图为 256px、放大图保持原始尺寸。来源：[Avalonia Bitmap](https://docs.avaloniaui.net/docs/reference/graphics/bitmaps)。

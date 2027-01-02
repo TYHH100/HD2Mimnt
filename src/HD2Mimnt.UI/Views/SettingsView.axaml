@@ -2,12 +2,14 @@
              xmlns:vm="using:HD2Mimnt.UI.ViewModels" xmlns:fa="using:FluentAvalonia.UI.Controls"
              x:Class="HD2Mimnt.UI.Views.SettingsView" x:DataType="vm:SettingsViewModel">
   <Grid ColumnDefinitions="180,*" Margin="24,16,24,20" ColumnSpacing="24">
-    <StackPanel Spacing="12">
+    <!-- 左侧分类列表必须约束高度并允许滚动：放进纵向 StackPanel 会被无限高度测量，小窗口下末尾分类（如“关于”）溢出屏幕且无法到达。 -->
+    <Grid RowDefinitions="Auto,*" RowSpacing="12">
       <TextBlock Text="{loc:Loc Settings.Title}" Classes="page-title"/>
-      <ListBox x:Name="SettingsCategoryList" ItemsSource="{Binding SettingsCategories}" SelectedItem="{Binding SelectedCategory}">
+      <ListBox Grid.Row="1" x:Name="SettingsCategoryList" ItemsSource="{Binding SettingsCategories}" SelectedItem="{Binding SelectedCategory}"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled">
         <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:LocalizedBinding}" Padding="8,9"/></DataTemplate></ListBox.ItemTemplate>
       </ListBox>
-    </StackPanel>
+    </Grid>
     <Grid Grid.Column="1" RowDefinitions="Auto,*,Auto" MaxWidth="880" HorizontalAlignment="Stretch">
       <StackPanel Spacing="4" Margin="0,0,0,20">
         <TextBlock Text="{loc:Loc UI.ApplicationSettings}" Classes="page-title"/>
