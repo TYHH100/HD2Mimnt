@@ -348,6 +348,13 @@ public static class SettingKeys
     // 部署相关
     public const string DefaultDeploymentMethod = "Deployment.DefaultMethod";
     public const string DefaultDeploymentOrder = "Deployment.DefaultOrder";
+    /// <summary>配置页改动（加入/移除模组、启停、排序、模组选项）后延迟自动部署；缺省关闭。</summary>
+    public const string DeploymentAutoDeployAfterChange = "Deployment.AutoDeployAfterChange";
+    /// <summary>自动部署静置秒数（最后一次改动后等待多久再部署）；缺省 3 秒。</summary>
+    public const string DeploymentAutoDeployDelaySeconds = "Deployment.AutoDeployDelaySeconds";
+    public const int DefaultAutoDeployDelaySeconds = 3;
+    public const int MinAutoDeployDelaySeconds = 1;
+    public const int MaxAutoDeployDelaySeconds = 120;
     public const string DeploymentCheckBeforeDeploy = "Deployment.CheckBefore";
     public const string DeploymentAutoBackup = "Deployment.AutoBackup";
     // 部署/重编号目标被未追踪外部文件（如 HD2CharacterLibrary 生成的 Lua 补丁）占用时是否强制覆盖。

@@ -74,6 +74,14 @@ internal static class TaskDeploymentAndSettingsRegistration
             sp.GetRequiredService<DeploymentStateMigrationService>(),
             sp.GetRequiredService<IPluginEventDispatcher>()));
 
+        // 配置变更后的防抖自动部署；与手动部署共用 Worker 进程任务通道。
+        services.AddSingleton(sp => new AutoDeployService(
+            sp.GetRequiredService<SettingsService>(),
+            sp.GetRequiredService<ProfileService>(),
+            new AutoDeployTaskRunner(sp.GetRequiredService<TaskService>()),
+            sp.GetRequiredService<NotificationService>(),
+            sp.GetRequiredService<GameDetectionService>()));
+
         // 新增核心服务
         services.AddSingleton(sp =>
         {

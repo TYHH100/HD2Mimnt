@@ -79,7 +79,8 @@ internal static class UiViewModelRegistration
             sp.GetRequiredService<ModCompatibilityViewModel>(), sp.GetRequiredService<ModelPreviewViewModel>(), sp.GetRequiredService<AudioPreviewViewModel>(),
             sp.GetRequiredService<OptionTranslationService>(),
             sp.GetRequiredService<ModGpuUsageService>(),
-            sp.GetRequiredService<ModResourceRelationshipService>()));
+            sp.GetRequiredService<ModResourceRelationshipService>(),
+            sp.GetRequiredService<AutoDeployService>()));
 
         services.AddTransient(sp => new ConflictsViewModel(
             sp.GetRequiredService<ConflictDetectionService>(),

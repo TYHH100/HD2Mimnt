@@ -864,6 +864,31 @@ public partial class LibraryViewModel : ObservableObject, ITutorialModDetailDemo
     }
 
     /// <summary>
+    /// 仅重读部署状态并同步库页卡片、筛选与统计，再联动配置页卡片；
+    /// 不重建列表、不清除选中。供部署/清理/自动部署任务终态统一刷新，
+    /// 避免因 Worker 子进程写库不触发主进程事件而出现“已部署/未部署”滞后。
+    /// </summary>
+    public async Task RefreshDeploymentStateAsync()
+    {
+        if (_deploymentService == null) return;
+        try
+        {
+            var deployedModIds = await _deploymentService.GetDeployedModIdsAsync();
+            foreach (var modVm in _allMods)
+                modVm.IsDeployed = deployedModIds.Contains(modVm.Id);
+            if (SelectedModDetail != null)
+                SelectedModDetail.IsDeployed = deployedModIds.Contains(SelectedModDetail.Id);
+            DeploymentStateChanged?.Invoke(deployedModIds);
+            await ApplyFiltersAsync();
+            await UpdateStatisticsAsync();
+        }
+        catch (Exception ex)
+        {
+            _notificationService.ShowError($"刷新部署状态失败: {ex.Message}", "部署状态");
+        }
+    }
+
+    /// <summary>
     /// 异步加载图标
     /// </summary>
     private async Task LoadIconsAsync()

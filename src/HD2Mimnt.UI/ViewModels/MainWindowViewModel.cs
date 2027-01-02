@@ -52,6 +52,7 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
     private readonly HellForgeSessionService? _hellForgeSessionService;
     private readonly TutorialDefinitionService? _tutorialDefinitionService;
     private readonly TutorialGuideCoordinator? _tutorialGuideCoordinator;
+    private readonly AutoDeployService? _autoDeployService;
     private string? _pluginUiSignature;
     private Avalonia.Controls.Window? _ownerWindow;
 
@@ -211,10 +212,12 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         PluginWebView2Environment? pluginWebViewEnvironment = null,
         McpSupportViewModel? mcpSupportViewModel = null,
         TutorialDefinitionService? tutorialDefinitionService = null,
-        TutorialGuideCoordinator? tutorialGuideCoordinator = null)
+        TutorialGuideCoordinator? tutorialGuideCoordinator = null,
+        AutoDeployService? autoDeployService = null)
     {
         _tutorialDefinitionService = tutorialDefinitionService;
         _tutorialGuideCoordinator = tutorialGuideCoordinator;
+        _autoDeployService = autoDeployService;
         McpSupportViewModel = mcpSupportViewModel ?? new McpSupportViewModel(new McpSupportService(
             ExecutablePathResolver.Resolve(AppContext.BaseDirectory, "HD2Mimnt.Agent"),
             Environment.GetEnvironmentVariable("HD2MIMNT_DATA_PATH")));
@@ -625,6 +628,13 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         });
     }
 
+    /// <summary>部署/清理/同步任务终态后统一刷新卡片状态与概览，不依赖发起方各自记得重载。</summary>
+    private async Task RefreshDeploymentStateAsync()
+    {
+        await _libraryViewModel.RefreshDeploymentStateAsync();
+        await RefreshDeploymentSummaryAsync();
+    }
+
     private void OnNotificationAdded(object? sender, Notification e)
     {
         ApplyOnUiThread(() => UnreadNotificationCount = _notificationService.GetUnreadCount());
@@ -705,8 +715,9 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
         // 导入/部署/清理由发起浮层提示结果，这里只刷新运行状态，避免重复通知。
         if (e.NotifyUser) QueueUiRefresh(() => HandleTaskCompletedAsync(e.Task));
         else QueueUiRefresh(UpdateRunningTasksAsync);
-        // Worker 的部署服务事件不会跨进程到达主窗口，必须按任务终态补刷导航概览。
-        if (e.Task.Type is "Deployment" or "Cleanup") QueueUiRefresh(RefreshDeploymentSummaryAsync);
+        // Worker 的部署服务事件不会跨进程到达主窗口，必须按任务终态补刷卡片状态与导航概览。
+        if (e.Task.Type is "Deployment" or "Cleanup" or "HellForgeSync")
+            QueueUiRefresh(RefreshDeploymentStateAsync);
     }
 
     private void OnTaskStarted(object? sender, EventArgs e) => QueueUiRefresh(UpdateRunningTasksAsync);
@@ -1251,6 +1262,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             await _conflictsViewModel.StopScanAsync();
             _taskCenterViewModel.StopAutoRefresh();
             await StopPlatformDownloadsAsync();
+            // 先取消静置中的自动部署，避免退出流程里又启动新的部署任务。
+            _autoDeployService?.CancelPending();
             await _taskService.CancelAllAndWaitAsync();
             // 拖放排序是 fire-and-forget：给它一个有限落盘窗口，避免刚调完顺序就退出导致回滚。
             await _profileViewModel.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(3));
@@ -1267,6 +1280,8 @@ public partial class MainWindowViewModel : ObservableObject, IAsyncDisposable
             await _conflictsViewModel.StopScanAsync();
             _taskCenterViewModel.StopAutoRefresh();
             await StopPlatformDownloadsAsync();
+            // 先取消静置中的自动部署，避免退出流程里又启动新的部署任务。
+            _autoDeployService?.CancelPending();
             await _taskService.CancelAllAndWaitAsync();
             // 拖放排序是 fire-and-forget：给它一个有限落盘窗口，避免刚调完顺序就退出导致回滚。
             await _profileViewModel.WaitForLayoutWritesAsync(TimeSpan.FromSeconds(3));

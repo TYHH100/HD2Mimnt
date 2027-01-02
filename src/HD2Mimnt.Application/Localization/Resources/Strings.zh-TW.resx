@@ -3821,6 +3821,10 @@
   <data name="Settings.Profiles.AutoAddImportedModsHelp" xml:space="preserve"><value>匯入後自動加入並啟用模組；沒有啟用的設定檔時，僅保留在模組庫。</value></data>
   <data name="Settings.Deployment.OverwriteConflicts" xml:space="preserve"><value>強制覆蓋衝突的補丁檔案</value></data>
   <data name="Settings.Deployment.OverwriteConflictsHelp" xml:space="preserve"><value>預設開啟。部署或重排編號時，若目標編號已被外部工具（如 HD2CharacterLibrary 產生的 Lua 補丁）佔用，直接覆蓋該檔案；關閉後遇到佔用將中止操作並提示。</value></data>
+  <data name="Settings.Deployment.AutoDeployAfterChange" xml:space="preserve"><value>設定變更後自動部署</value></data>
+  <data name="Settings.Deployment.AutoDeployAfterChangeHelp" xml:space="preserve"><value>預設關閉。開啟後，在目前啟用的設定檔中加入或移除模組、啟停、調整順序或儲存模組選項，停止操作達設定的靜置時長後自動部署，不再彈出確認框；遊戲目錄未就緒或非啟用設定檔的變更不會觸發。</value></data>
+  <data name="Settings.Deployment.AutoDeployDelaySeconds" xml:space="preserve"><value>自動部署靜置時長（秒）</value></data>
+  <data name="Settings.Deployment.AutoDeployDelaySecondsHelp" xml:space="preserve"><value>最後一次設定變更後等待的秒數，期間繼續操作會重新計時。範圍 1–120 秒，預設 3 秒。</value></data>
   <data name="Settings.Deployment.DeleteUnmanagedPatches" xml:space="preserve"><value>自動刪除未託管的補丁檔案</value></data>
   <data name="Settings.Deployment.DeleteUnmanagedPatchesHelp" xml:space="preserve"><value>預設開啟。部署、清理部署或模組自動增量部署收尾後，刪除遊戲 data 目錄中未被部署記錄追蹤的補丁檔案（16 位十六進位前綴 + .patch_N，含 .stream/.gpu_resources）；其他工具或手動放入的補丁也會被刪除且無法復原。</value></data>
   <data name="Settings.Library.ImportAutoClose" xml:space="preserve"><value>匯入完成後自動關閉浮動卡片</value></data>

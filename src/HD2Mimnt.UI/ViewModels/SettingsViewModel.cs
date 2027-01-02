@@ -61,6 +61,8 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     public bool IsHellForgeSourceSupported => OperatingSystem.IsWindows();
     [ObservableProperty] private DeploymentMethod _defaultDeploymentMethod = DeploymentMethod.Copy;
     [ObservableProperty] private bool _deployBottomToTop;
+    [ObservableProperty] private bool _autoDeployAfterChange;
+    [ObservableProperty] private int _autoDeployDelaySeconds = SettingKeys.DefaultAutoDeployDelaySeconds;
     [ObservableProperty] private bool _checkBeforeDeploy = true;
     [ObservableProperty] private bool _overwriteDeploymentConflicts = true;
     [ObservableProperty] private bool _deleteUnmanagedPatches = true;
@@ -414,6 +416,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
             DefaultDeploymentMethod = Enum.TryParse<DeploymentMethod>(method, out var parsed) ? parsed : DeploymentMethod.Copy;
             DeployBottomToTop = await _settingsService.GetSettingAsync(SettingKeys.DefaultDeploymentOrder, DeploymentOrder.TopToBottom.ToString())
                 == DeploymentOrder.BottomToTop.ToString();
+            AutoDeployAfterChange = await _settingsService.GetSettingAsync(SettingKeys.DeploymentAutoDeployAfterChange, false);
+            AutoDeployDelaySeconds = Math.Clamp(
+                await _settingsService.GetSettingAsync(SettingKeys.DeploymentAutoDeployDelaySeconds, SettingKeys.DefaultAutoDeployDelaySeconds),
+                SettingKeys.MinAutoDeployDelaySeconds, SettingKeys.MaxAutoDeployDelaySeconds);
             CheckBeforeDeploy = await _settingsService.GetSettingAsync(SettingKeys.DeploymentCheckBeforeDeploy, true);
             OverwriteDeploymentConflicts = await _settingsService.GetSettingAsync(SettingKeys.DeploymentOverwriteConflicts, true);
             DeleteUnmanagedPatches = await _settingsService.GetSettingAsync(SettingKeys.DeploymentDeleteUnmanagedPatches, true);
@@ -598,6 +604,10 @@ public partial class SettingsViewModel : ObservableObject, IDisposable
     {
         [SettingKeys.DefaultDeploymentMethod] = DefaultDeploymentMethod.ToString(),
         [SettingKeys.DefaultDeploymentOrder] = (DeployBottomToTop ? DeploymentOrder.BottomToTop : DeploymentOrder.TopToBottom).ToString(),
+        [SettingKeys.DeploymentAutoDeployAfterChange] = AutoDeployAfterChange,
+        [SettingKeys.DeploymentAutoDeployDelaySeconds] = Math.Clamp(
+            AutoDeployDelaySeconds,
+            SettingKeys.MinAutoDeployDelaySeconds, SettingKeys.MaxAutoDeployDelaySeconds),
         [SettingKeys.DeploymentCheckBeforeDeploy] = CheckBeforeDeploy,
         [SettingKeys.DeploymentOverwriteConflicts] = OverwriteDeploymentConflicts,
         [SettingKeys.DeploymentDeleteUnmanagedPatches] = DeleteUnmanagedPatches

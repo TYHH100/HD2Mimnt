@@ -26,6 +26,7 @@ public partial class ProfileViewModel : ObservableObject
     private readonly NotificationService _notificationService;
     private readonly IConfirmationService _confirmationService;
     private readonly SettingsService _settingsService;
+    private readonly AutoDeployService? _autoDeployService;
     private readonly OptionTranslationService? _optionTranslation;
     private readonly ImagePreviewService? _imagePreview;
     private readonly ModResourceRelationshipService? _relationshipService;
@@ -56,6 +57,16 @@ public partial class ProfileViewModel : ObservableObject
         // 失败已在写入方法内部提示过用户；关闭等待不应因历史失败再抛一次。
         try { await task; }
         catch (Exception) { }
+    }
+
+    /// <summary>
+    /// 配置改动落库后登记防抖自动部署；仅对当前激活的配置生效。
+    /// 连续操作会不断重置计时器，直到静置后才真正部署。
+    /// </summary>
+    private void ScheduleAutoDeployment()
+    {
+        if (_autoDeployService == null || SelectedProfile is not { IsActive: true } profile) return;
+        _autoDeployService.Schedule(profile.Id, RefreshActiveProfileDeploymentStatusAsync);
     }
 
 
@@ -254,6 +265,7 @@ public partial class ProfileViewModel : ObservableObject
                     foreach (var mod in ProfileMods)
                         if (loaderStates.TryGetValue(mod.ModId, out var savedEnabled)) mod.Enabled = savedEnabled;
             }
+            ScheduleAutoDeployment();
         }
         catch (Exception ex) { _notificationService.ShowError($"批量更新模组状态失败: {ex.Message}", "配置文件"); }
         finally { IsBatchModOperationRunning = false; }
@@ -278,6 +290,7 @@ public partial class ProfileViewModel : ObservableObject
                 ApplyModFilter();
                 UpdateProfileModsEmptyFlag();
             }
+            ScheduleAutoDeployment();
         }
         catch (Exception ex) { _notificationService.ShowError($"批量移除模组失败: {ex.Message}", "配置文件"); }
         finally { IsBatchModOperationRunning = false; }
@@ -497,7 +510,7 @@ public partial class ProfileViewModel : ObservableObject
     public bool IsProfileModsErrorStateVisible => HasSelectedProfile && !IsProfileModsLoading && HasProfileModsError;
     public bool HasNoAvailableMods => AvailableLibraryMods.Count == 0;
 
-    public ProfileViewModel(ProfileService profileService, ModService modService, NotificationService notificationService, IConfirmationService confirmationService, SettingsService settingsService, ImagePreviewService? imagePreview = null, DeploymentService? deploymentService = null, ModCompatibilityViewModel? compatibility = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null, OptionTranslationService? optionTranslation = null, ModGpuUsageService? gpuUsageService = null, ModResourceRelationshipService? relationshipService = null)
+    public ProfileViewModel(ProfileService profileService, ModService modService, NotificationService notificationService, IConfirmationService confirmationService, SettingsService settingsService, ImagePreviewService? imagePreview = null, DeploymentService? deploymentService = null, ModCompatibilityViewModel? compatibility = null, ModelPreviewViewModel? modelPreview = null, AudioPreviewViewModel? audioPreview = null, OptionTranslationService? optionTranslation = null, ModGpuUsageService? gpuUsageService = null, ModResourceRelationshipService? relationshipService = null, AutoDeployService? autoDeployService = null)
     {
         _relationshipService = relationshipService;
         _gpuUsageService = gpuUsageService;
@@ -516,6 +529,7 @@ public partial class ProfileViewModel : ObservableObject
         _notificationService = notificationService;
         _confirmationService = confirmationService;
         _settingsService = settingsService;
+        _autoDeployService = autoDeployService;
         _imagePreview = imagePreview;
         _deploymentService = deploymentService;
         _modSelection = new(() => VisibleProfileMods, () => ProfileMods.Where(mod => mod.IsSelected),
@@ -1528,6 +1542,7 @@ public partial class ProfileViewModel : ObservableObject
             AvailableLibraryMods.Remove(mod);
             ApplyAddModFilter();
             await LoadProfileModsAsync(SelectedProfile.Id);
+            ScheduleAutoDeployment();
             _notificationService.ShowSuccess($"已将“{mod.Name}”添加到当前查看的 Profile", "添加模组");
         }
         catch (Exception ex)
@@ -1816,6 +1831,7 @@ public partial class ProfileViewModel : ObservableObject
                         if (states.TryGetValue(card.ModId, out var value)) card.Enabled = value;
                 }
             }
+            ScheduleAutoDeployment();
         }
         catch (Exception ex)
         {
@@ -1990,6 +2006,7 @@ public partial class ProfileViewModel : ObservableObject
             AddToGroupChoices.Clear();
             SelectedAddToGroup = null;
             await ApplySavedProfileOrderAsync(profile.Id);
+            if (moved > 0) ScheduleAutoDeployment();
             _notificationService.ShowSuccess($"已将 {moved} 个模组加入分组“{group.Name}”", "加入指定分组");
         }
         catch (Exception ex)
@@ -2014,7 +2031,10 @@ public partial class ProfileViewModel : ObservableObject
                 moved = await _profileService.MoveModsToGroupAsync(profile.Id, separator.ModId, modIds));
             await ApplySavedProfileOrderAsync(profile.Id);
             if (moved > 0)
+            {
+                ScheduleAutoDeployment();
                 _notificationService.ShowSuccess($"已将 {moved} 个模组加入分组“{groupName}”", "加入指定分组");
+            }
         }
         catch (Exception ex)
         {
@@ -2112,6 +2132,7 @@ public partial class ProfileViewModel : ObservableObject
         {
             await SuppressLocalChangeAsync(() =>
                 _profileService.SetModOptionsAsync(SelectedProfile.Id, profileMod.ModId, profileMod.StoredOptions));
+            ScheduleAutoDeployment();
         }
         catch (Exception ex)
         {
@@ -2143,6 +2164,7 @@ public partial class ProfileViewModel : ObservableObject
             RenumberProfileMods();
             ApplyModFilter();
             UpdateProfileModsEmptyFlag();
+            ScheduleAutoDeployment();
         }
         catch (Exception ex)
         {
@@ -2259,6 +2281,7 @@ public partial class ProfileViewModel : ObservableObject
             // 更新卡片的持久化位次，切换方向时仍保持依赖模组之间的实际覆盖顺序。
             var canonicalIds = CanonicalModIds();
             for (var i = 0; i < canonicalIds.Count; i++) ProfileMods.First(mod => mod.ModId == canonicalIds[i]).Order = i;
+            ScheduleAutoDeployment();
         }
         catch (Exception ex)
         {

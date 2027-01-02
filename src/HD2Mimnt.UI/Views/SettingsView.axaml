@@ -289,6 +289,12 @@
           <fa:FASettingsExpanderItem Content="{loc:Loc UI.DefaultDeploymentMethod}">
             <fa:FASettingsExpanderItem.Footer><ComboBox x:Name="DeploymentMethodInput" ItemsSource="{Binding DeploymentMethods}" SelectedItem="{Binding DefaultDeploymentMethod}" Width="200"><ComboBox.ItemTemplate><DataTemplate><TextBlock Text="{loc:LocalizedBinding}"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Deployment.AutoDeployAfterChange}" Description="{loc:Loc Settings.Deployment.AutoDeployAfterChangeHelp}">
+            <fa:FASettingsExpanderItem.Footer><ToggleSwitch x:Name="AutoDeployAfterChangeToggle" IsChecked="{Binding AutoDeployAfterChange}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
+          <fa:FASettingsExpanderItem Content="{loc:Loc Settings.Deployment.AutoDeployDelaySeconds}" Description="{loc:Loc Settings.Deployment.AutoDeployDelaySecondsHelp}" IsEnabled="{Binding AutoDeployAfterChange}">
+            <fa:FASettingsExpanderItem.Footer><NumericUpDown x:Name="AutoDeployDelayInput" Minimum="1" Maximum="120" Increment="1" FormatString="0" Value="{Binding AutoDeployDelaySeconds}" Width="160"/></fa:FASettingsExpanderItem.Footer>
+          </fa:FASettingsExpanderItem>
           <fa:FASettingsExpanderItem Content="{loc:Loc UI.CheckTargetDirectoryBeforeDeployment}">
             <fa:FASettingsExpanderItem.Footer><ToggleSwitch IsChecked="{Binding CheckBeforeDeploy}" OnContent="{loc:Loc UI.On}" OffContent="{loc:Loc UI.Off}"/></fa:FASettingsExpanderItem.Footer>
           </fa:FASettingsExpanderItem>
