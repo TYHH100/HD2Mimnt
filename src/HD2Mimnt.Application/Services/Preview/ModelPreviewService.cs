@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace HD2Mimnt.Application.Services;
 
 public sealed class ModelPreviewService(IModRepository mods, IProfileRepository profiles, IModelPreviewReader reader,
-    ILogger<ModelPreviewService>? logger = null, IPreviewWorkerSession? previewSession = null)
+    ILogger<ModelPreviewService>? logger = null, IPreviewWorkerSession? previewSession = null,
+    ModelPreviewMaterialShaderPlugin? pluginShaders = null)
 {
     public const int OriginalTextureResolution = 0;
     private const int TextureBudgetBytes = 64 * 1024 * 1024;
@@ -46,6 +47,7 @@ public sealed class ModelPreviewService(IModRepository mods, IProfileRepository 
             var result = await reader.PreviewModelAsync(new DirectoryInfo(mod.Path), patches,
                 forceDecodeOversizedStreams, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            await AttachMaterialShaderAsync(mod.Id, result, cancellationToken);
             BuildAnimationLibraries(result);
             return result;
         }, cancellationToken);
@@ -63,9 +65,21 @@ public sealed class ModelPreviewService(IModRepository mods, IProfileRepository 
             var result = await reader.PreviewModelAsync(new DirectoryInfo(rootPath),
                 [new FileInfo(modelFilePath)], forceDecodeOversizedStreams, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
+            await AttachMaterialShaderAsync(null, result, cancellationToken);
             BuildAnimationLibraries(result);
             return result;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// 查询插件提供的模型预览材质着色器，并把扩展挂到预览结果上。
+    /// 未注册桥接（如无插件的宿主）、无材质或插件失败时保持空扩展，不影响内置预览着色器。
+    /// </summary>
+    private async Task AttachMaterialShaderAsync(Guid? modId, ModelPreviewResult result, CancellationToken cancellationToken)
+    {
+        if (pluginShaders is null || result.Meshes.Count == 0)
+            return;
+        result.MaterialShader = await pluginShaders.ResolveAsync(modId, result, cancellationToken);
     }
 
     private static void BuildAnimationLibraries(ModelPreviewResult result)

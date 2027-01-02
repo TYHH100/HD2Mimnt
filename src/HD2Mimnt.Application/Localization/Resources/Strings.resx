@@ -4233,6 +4233,7 @@ Missing entries {3} / media {4}; custom entries {5} / media {6}</value></data>
   <data name="ModelPreview.Limits" xml:space="preserve"><value>Previews the selected mod options; missing textures appear gray. Game-specific materials may differ from in-game rendering.</value></data>
   <data name="ModelPreview.MissingTextures" xml:space="preserve"><value>{0} textures unavailable (gray fallback)</value></data>
   <data name="ModelPreview.MatCapApproximation" xml:space="preserve"><value>{0} meshes use shader-family approximation (banded shading + spherical MatCap highlight)</value></data>
+  <data name="ModelPreview.PluginShaderApproximation" xml:space="preserve"><value>{0} meshes use a plugin material shader (static approximation)</value></data>
   <data name="AudioPreview.Title" xml:space="preserve"><value>Audio preview</value></data>
   <data name="AudioPreview.Loading" xml:space="preserve"><value>Loading audio entries…</value></data>
   <data name="AudioPreview.Empty" xml:space="preserve"><value>No previewable audio in the current selection.</value></data>

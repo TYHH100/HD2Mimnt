@@ -40,6 +40,8 @@ internal static class PreviewRegistration
         services.AddSingleton<IModelPreviewReader>(sp =>
             new RemoteModelPreviewReader(sp.GetRequiredService<PreviewWorkerSession>()));
         services.AddSingleton<ModelPreviewService>();
+        // 插件提供的预览材质着色器桥接：未安装对应插件时直接返回空扩展，不产生额外开销。
+        services.AddSingleton<ModelPreviewMaterialShaderPlugin>();
         services.AddSingleton<ModelPreviewViewModel>();
 
         services.AddSingleton<IAudioPreviewReader>(sp =>

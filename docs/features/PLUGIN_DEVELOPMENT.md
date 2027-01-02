@@ -25,6 +25,7 @@
 | 部署与档案只读（1.6.0） | 可用 | `IPluginDeploymentAccess`：档案列表、激活档案、当前部署记录、部署计划预览（不写文件）；需要 `deployment.read` |
 | 归档与资源解析（1.6.0） | 可用 | `IPluginArchiveAccess`：读模组内文件（`mods.files.read`）、哈希（`mods.files.read`）、两模组文件比较（`mods.files.read`）、兼容性摘要（`mods.resources.read`）、资源类型目录（无需权限） |
 | 事件钩子（1.6.0） | 可用 | manifest 声明 `events` 后收到 `mod.imported` / `mod.deleted` / `mod.analyze` / `deployment.pre` / `deployment.post`；通知型，5 秒超时且不阻断主流程 |
+| 模型预览材质着色器（1.7.0） | 可用 | `modelPreview.materialShaderCommand` 指向一条已在 `commands` 中声明的命令；模型预览时宿主把材质与贴图清单交给插件，插件返回 GLSL 与贴图绑定，见 6.3 |
 
 > 为什么界面扩展必须保持数据边界：插件业务程序集运行在独立进程，一旦让插件程序集加载进 UI 进程，它就能读取主程序内存中的 API Key，第 6 节的安全边界将完全失效。WebView2 页面同样只通过受限消息桥调用命令，不暴露宿主对象或密钥。
 
@@ -311,6 +312,7 @@ public sealed class DigestCommand : IPluginCommand
 | `script` | 脚本型必填 | 入口脚本（如 `main.lua`），必须是 `.lua` 文件 |
 | `assembly` / `entryType` | 编译型必填 | 程序集文件名与入口类型全名；脚本型不需要 `entryType`，`assembly` 仅混合插件填 |
 | `events` | 否 | 订阅的宿主事件列表（1.6.0）：`mod.imported`、`mod.deleted`、`mod.analyze`、`deployment.pre`、`deployment.post`；未知事件名会在安装校验时报错 |
+| `modelPreview` | 否 | 模型预览贡献（1.7.0）：`materialShaderCommand` 指定材质着色器命令名，该命令也必须出现在 `commands` 中，见 6.3 |
 
 权限标识（1.6.0 起按能力细化）：
 
@@ -600,6 +602,98 @@ var result = await context.AI.CompleteAsync(
 - **Win32 启动参数易错点**：`CreateProcessW` 启动 AppContainer 时，`STARTF_USESTDHANDLES` 要求 `hStdInput`/`hStdOutput`/`hStdError` 全部有效，`PROC_THREAD_ATTRIBUTE_HANDLE_LIST`（`0x00020002`）只接收**去重后**的可继承句柄；`hStdInput` 留 NULL 且白名单重复写入同一句柄会稳定返回 `ERROR_INVALID_PARAMETER (87)`（`参数错误`）。主程序是 GUI 进程，须显式打开可继承的 `NUL` 作为 stdin，并用 `BuildInheritedHandles` 去重，不能假定 `GetStdHandle` 有效。另：显式传 UTF-16 环境块必须带 `CREATE_UNICODE_ENVIRONMENT`，且包含 `SystemRoot`/`USERPROFILE`/`APPDATA`/`LOCALAPPDATA` 等最小集合，否则可能报 87 或 `ERROR_ENVVAR_NOT_FOUND (203)`。参考：[Launch an AppContainer](https://learn.microsoft.com/windows/win32/secauthz/implementing-an-appcontainer)、[CreateProcessW](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-createprocessw)、[UpdateProcThreadAttribute](https://learn.microsoft.com/windows/win32/api/processthreadsapi/nf-processthreadsapi-updateprocthreadattribute)。
 - **状态可见**：`IPluginHostManager.GetSandboxStatus` / `IPluginService.GetSandboxStatus` 返回隔离方式、是否隔离与降级原因；插件管理页卡片显示“OS 沙箱：已隔离（AppContainer / bubblewrap）”或“OS 沙箱：未隔离（原因）”；宿主启动审计（`host`）的摘要与详情包含 `sandbox`、`sandboxIsolated`、`sandboxReason`。
 - **验证范围**：`PluginSandboxTests` 覆盖策略探测、bubblewrap 参数拼装、Windows 命令行转义、继承句柄白名单去重、进程退出码读取与降级路径；Linux bubblewrap 需在装有 `bwrap` 的 Linux 环境实测。受安全策略限制的会话中未打包 AppContainer 进程仍可能被系统拒绝（如以 `0x5` 退出），此时自动走降级路径并记录原因。
+
+## 6.3 模型预览材质着色器扩展（1.7.0）
+
+模型预览的着色近似需要按游戏着色器族定制时，宿主提供一条**通用的数据驱动扩展点**：插件提交一段 GLSL 片段与「每个材质绑定哪几张预览贴图」，宿主把它拼进预览片元着色器并负责光照与输出。宿主本身只认这份契约，**不包含任何具体着色器族（如外部材质工坊图集）的知识**，因此遵循不同许可证的着色器实现可以作为独立插件分发，由插件自带许可证，不改动主程序的 MIT 许可。
+
+### 清单声明
+
+```json
+{
+  "id": "com.example.materialshader",
+  "name": "示例材质着色器",
+  "version": "1.0.0",
+  "apiVersion": "1.7.0",
+  "commands": [
+    { "name": "material-shader", "displayName": "模型预览材质着色器" }
+  ],
+  "modelPreview": { "materialShaderCommand": "material-shader" }
+}
+```
+
+- `modelPreview.materialShaderCommand` 指向的命令**必须**同时在 `commands` 中声明，否则该插件被忽略（每次预览调用反而会失败）；
+- 纯网页插件（`kind: "web"`）不参与；已禁用、清单与安装时记录的 SHA-256 不一致、或声明了 `requiredPermission` 且未授权的插件不参与；
+- 多个插件同时声明时按插件 `id` 的字典序（Ordinal）固定取第一个，其余忽略并在日志中提示；同一时间只启用一个材质着色器提供者。
+
+### 载荷（命令参数 `context.Arguments`）
+
+宿主在每次加载模型预览时调用一次该命令（`LoadAsync` / `LoadFromFolderAsync`），参数是 camelCase JSON：
+
+```json
+{
+  "modId": "9ab57e10-…",
+  "materials": [
+    { "materialId": 4660, "inputs": [{ "semanticId": 2888117827, "textureId": 10 }] }
+  ],
+  "textures": [{ "id": 10, "width": 512, "height": 512 }]
+}
+```
+
+- `materials` 按 `materialId` 去重，保留首个引用该材质的网格的输入；`inputs` 中的 `textureId == 0` 与重复 `(semanticId, textureId)` 已过滤；最多 2048 个材质；
+- `textures` 只包含被上面 `inputs` 引用到的贴图元数据（`id`/`width`/`height`），**不传贴图像素**；
+- ID 都是 64 位无符号整数（可能超出 JSON 双精度安全范围，解析时优先用 `UInt64` 读取）；
+- 预览里没有任何带 `materialId` 的网格时不会调用命令，直接走内置着色器。
+
+### 响应（`PluginResult.Ok(message, ui: null, data)`）
+
+`data`（`JsonElement`）序列化后由宿主按 `DataJson` 读取，结构：
+
+```json
+{
+  "source": "void hd2PluginMaterial(in vec2 uv, in vec3 position, in vec3 baseNormal, out vec4 color, out vec3 emissive, out vec3 normal, out float roughness, out float metallic, out float occlusion, out float surfaceAlpha, out bool hasShadingParams) { … }",
+  "materials": [{ "materialId": 4660, "textures": [10, 12] }]
+}
+```
+
+- 属性名不区分大小写（`source`/`materials`/`materialId`/`textures`），ID 可写 JSON 数字或十进制字符串；`source` 上限 65536 字符；
+- `materials[].materialId` 不在本次载荷中的条目会被忽略；`textures` 中 `0` 与重复项会被剔除，最多保留 4 张，顺序对应 `uPluginTex0..3`；
+- 没有任何有效材质绑定时，插件可以返回成功但不带 `data`（`PluginResult.Ok("无匹配材质")`），宿主按“无贡献”静默回退内置着色器；`source` 缺失/超长、JSON 损坏、命令失败或超时只记警告并回退内置着色器，**不会阻断模型预览**；
+- 宿主只为自身已解码的预览贴图创建 GL 纹理；某个引用的贴图 Id 越界或解码失败时，该网格本帧关闭插件着色器（`uPluginShader = 0`），其余网格照常使用插件着色器。
+
+### GLSL 内容约定
+
+- 插件源码原样插入预览片元着色器（`#version 130`）里 `toLinear`/`toSrgb` 之后、`main()` 之前；插件源码里**不能写 `#version`**，也不要重复声明宿主已有的 uniform/变量（如 `vUv`、`vPosition`、`uAlphaPass`、`uOpaqueOverride`、`uUnlit`、`uView`、`uEye`、`uMatcapTextured` 等）；
+- 必须实现固定签名的函数（名字、参数顺序与类型必须一致）：
+
+```glsl
+void hd2PluginMaterial(
+    in vec2 uv, in vec3 position, in vec3 baseNormal,
+    out vec4 color, out vec3 emissive, out vec3 normal,
+    out float roughness, out float metallic, out float occlusion,
+    out float surfaceAlpha, out bool hasShadingParams);
+```
+
+| 参数 | 语义 |
+|---|---|
+| `uv` / `position` / `baseNormal` | 网格 UV、世界坐标位置、变换后的基础法线（与内置路径的 `vUv`/`vPosition`/`vNormal` 相同） |
+| `color` | 显示空间（sRGB）基色，与直接采样贴图得到的结果一致；宿主用 `toLinear(color.rgb)` 进线性空间 |
+| `emissive` | **线性空间**自发光（自行对发光贴图调用 `toLinear`） |
+| `normal` | 着色法线（世界空间，已归一化）；不需要扰动时回传 `baseNormal` |
+| `roughness` / `metallic` / `occlusion` | 宿主 PBR 近似参数；`hasShadingParams = false` 时宿主只算漫反射、不叠加高光 |
+| `surfaceAlpha` | 不透明度（0..1）；两趟透明度剔除（`uOpaqueOverride` 强制不透明、`uAlphaPass` 不透明/镂空/混合分趟）由宿主统一按它处理，插件无需也不应自行 `discard` |
+| `hasShadingParams` | 是否提供有效的 `roughness`/`metallic`/`occlusion`，决定宿主是否叠加高光 |
+
+- 可用的全局 sampler：`uPluginTex0`、`uPluginTex1`、`uPluginTex2`、`uPluginTex3`（纹理单元 5..8），由宿主按响应中的 `textures` 顺序绑定；只有绑定了贴图的网格这些单元才有效；
+- 宿主在插件激活时跳过内置的 MatCap 平涂近似，光照、线性/显示色编码与输出仍由宿主完成；
+- 插件着色器编译失败（驱动返回错误）时，宿主回收旧程序、用内置着色器重建程序，并在预览中提示「插件预览着色器编译失败，已回退内置预览着色器」；源码相同且程序已编译时不会重复编译；
+- 着色器诊断（编译日志）包含在失败提示中；插件运行在独立宿主进程，但 GLSL 编译在 UI 进程的 GL 上下文完成，源码长度已受上限约束，仍应只从可信插件启用。
+
+### 边界与许可
+
+- 本扩展点是主程序内的通用钩子（MIT），只做传输、大小/结构校验与回退，不解释 GLSL 语义；
+- 具体着色器实现（含按外部作品源码整理出的图集、通道映射等）若来自 AGPL/其它不兼容许可的工程，必须作为独立插件分发，并随插件附带对应许可证与源码；不能把其代码或按源码复写的实现放回主仓库；
+- 主程序只调用插件命令，不替插件承担其许可证义务；插件包内应自行包含 `LICENSE` 与署名说明。
 
 ## 7. 版本策略：SDK 不单独拉分支
 

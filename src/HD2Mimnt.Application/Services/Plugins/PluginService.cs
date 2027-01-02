@@ -6,6 +6,7 @@ using HD2Mimnt.Core.IPC;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 
 namespace HD2Mimnt.Application.Services;
 
@@ -26,6 +27,7 @@ public class PluginService : IPluginService
     private readonly IArchiveExtractor? _archiveExtractor;
     private readonly string? _tempDirectory;
     private readonly ConcurrentDictionary<string, SemaphoreSlim> _commandGates = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ILogger<PluginService>? _logger;
 
     public PluginService(
         IPluginRepository pluginRepository,
@@ -38,7 +40,8 @@ public class PluginService : IPluginService
         IPluginAuditService? auditService = null,
         PluginAuditContext? auditContext = null,
         IArchiveExtractor? archiveExtractor = null,
-        string? tempDirectory = null)
+        string? tempDirectory = null,
+        ILogger<PluginService>? logger = null)
     {
         _pluginRepository = pluginRepository;
         _pluginPermissionRepository = pluginPermissionRepository;
@@ -53,6 +56,7 @@ public class PluginService : IPluginService
         _auditService = auditService;
         // 未注入审计上下文时使用独立实例，保证命令追踪标识仍可传给宿主管理器（若其共享同一实例则由 DI 注入）
         _auditContext = auditContext ?? new PluginAuditContext();
+        _logger = logger;
     }
 
     /// <summary>压缩包安装临时目录前缀；进程被杀残留由启动清扫（CleanupStaleWorkspaces 同目录约定）处理。</summary>
@@ -1449,6 +1453,56 @@ public class PluginService : IPluginService
         }
 
         return bundles;
+    }
+
+    public async Task<List<PluginModelPreviewContribution>> GetModelPreviewContributionsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        var contributions = new List<PluginModelPreviewContribution>();
+        foreach (var plugin in await _pluginRepository.GetEnabledAsync(cancellationToken))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var manifest = await ReadManifestAsync(plugin.ManifestPath, cancellationToken);
+            var command = manifest?.ModelPreview?.MaterialShaderCommand?.Trim();
+            // 纯网页插件没有命令运行时；材质着色器命令必须同时在 commands 里声明，
+            // 否则 ExecutePluginCommandAsync 会拒绝执行，提前过滤可避免每次预览都白跑一趟。
+            if (manifest is null || string.IsNullOrEmpty(command) || manifest.IsWebPlugin)
+            {
+                continue;
+            }
+
+            var declared = manifest.Commands.FirstOrDefault(c =>
+                string.Equals(c.Name, command, StringComparison.OrdinalIgnoreCase));
+            if (declared is null)
+            {
+                _logger?.LogWarning(
+                    "插件 {PluginId} 声明了模型预览材质着色器命令 '{Command}'，但 commands 中未找到对应声明，已忽略",
+                    plugin.Id, command);
+                continue;
+            }
+
+            // 与声明式界面贡献一致：清单内容被改动（与安装锚点不一致）时不再采信
+            if (!await IsManifestAnchoredAsync(plugin, cancellationToken))
+            {
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(declared.RequiredPermission) &&
+                !await CheckPermissionAsync(plugin.Id, declared.RequiredPermission, cancellationToken))
+            {
+                continue;
+            }
+
+            contributions.Add(new PluginModelPreviewContribution
+            {
+                PluginId = plugin.Id,
+                PluginName = plugin.Name,
+                Command = declared.Name
+            });
+        }
+
+        // 顺序固定，保证多个插件同时声明时由调用方取到的第一个可复现
+        return contributions.OrderBy(static item => item.PluginId, StringComparer.Ordinal).ToList();
     }
 
     /// <summary>

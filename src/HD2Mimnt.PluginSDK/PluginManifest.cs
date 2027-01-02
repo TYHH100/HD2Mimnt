@@ -70,6 +70,9 @@ public class PluginManifest
     /// </summary>
     public PluginUiContributions Ui { get; set; } = new();
 
+    /// <summary>模型预览贡献（1.7.0 新增）：目前只有「材质着色器命令」，见 <see cref="PluginModelPreviewContributions"/>。</summary>
+    public PluginModelPreviewContributions ModelPreview { get; set; } = new();
+
     /// <summary>
     /// Assembly file name (e.g., "MyPlugin.dll")。
     /// 脚本型插件可以留空；填写时为“混合插件”，脚本通过 hd2.dll.call 调用该程序集里的命令。

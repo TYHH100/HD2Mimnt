@@ -4194,6 +4194,7 @@ TOC 有效：{2} · 数据范围有效：{3} · 含 stream：{4} · 含 GPU：{5
   <data name="ModelPreview.Limits" xml:space="preserve"><value>按当前模组选项组合预览；缺失贴图显示灰模。游戏专用材质效果不等同于游戏内画面。</value></data>
   <data name="ModelPreview.MissingTextures" xml:space="preserve"><value>{0} 张贴图不可用（显示灰模）</value></data>
   <data name="ModelPreview.MatCapApproximation" xml:space="preserve"><value>{0} 个网格使用着色器族近似（分带明暗 + 球面高光）</value></data>
+  <data name="ModelPreview.PluginShaderApproximation" xml:space="preserve"><value>{0} 个网格使用插件材质着色器（静态近似）</value></data>
   <data name="AudioPreview.Title" xml:space="preserve"><value>音频预览</value></data>
   <data name="AudioPreview.Loading" xml:space="preserve"><value>正在读取音频条目…</value></data>
   <data name="AudioPreview.Empty" xml:space="preserve"><value>当前选项没有可预览的音频。</value></data>

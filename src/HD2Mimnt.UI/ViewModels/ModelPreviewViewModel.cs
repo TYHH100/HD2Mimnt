@@ -15,7 +15,8 @@ using HD2Mimnt.UI.Services;
 namespace HD2Mimnt.UI.ViewModels;
 
 public sealed record ModelPreviewScene(IReadOnlyList<ModelPreviewMesh> Meshes,
-    IReadOnlyDictionary<ulong, TexturePreviewData> Textures, Matrix4x4 PresentationTransform);
+    IReadOnlyDictionary<ulong, TexturePreviewData> Textures, Matrix4x4 PresentationTransform,
+    ModelPreviewMaterialShaderExtension? MaterialShader = null);
 
 public sealed record ModelPreviewResolutionOption(string Display, int Value);
 
@@ -31,6 +32,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
     private string? _demoRootPath;
     private string? _demoModelPath;
     private Dictionary<ulong, TexturePreviewData> _textures = new();
+    private ModelPreviewMaterialShaderExtension _materialShader = ModelPreviewMaterialShaderExtension.Empty;
     private bool _updatingRows;
     private Matrix4x4 _presentationTransform = Matrix4x4.Identity;
     private int _missingTextureCount;
@@ -111,6 +113,11 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
                 mesh.MaterialTextures.Get(ModelPreviewTextureRole.MatCap).Count > 0) ?? 0;
             if (matcapCount > 0)
                 summary += " · " + UiLocalization.Current.Format("ModelPreview.MatCapApproximation", matcapCount);
+            // 插件材质着色器（插件自行分发渲染逻辑）：只提示数量，具体来源由插件决定。
+            var pluginShaderCount = meshes is null || _materialShader.IsEmpty ? 0 : meshes.Count(mesh =>
+                mesh.MaterialId is { } materialId && _materialShader.MaterialTextures.ContainsKey(materialId));
+            if (pluginShaderCount > 0)
+                summary += " · " + UiLocalization.Current.Format("ModelPreview.PluginShaderApproximation", pluginShaderCount);
             return summary;
         }
     }
@@ -262,6 +269,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         SetArmors(result);
         var partVisible = FilterParts(result, selection.VisibleMeshes);
         var visibleMeshes = ModelPreviewArmorSelection.Filter(partVisible.ToArray(), SelectedArmor?.Ids);
+        _materialShader = result.MaterialShader ?? ModelPreviewMaterialShaderExtension.Empty;
         var (colorAndEmissiveIds, textureIds) = GetTextureIds(visibleMeshes);
         var textures = await LoadTexturesForSourceAsync(result.Textures, textureIds, token);
         var normalized = await Task.Run(() => NormalizeTextures(textures, resolution, token), token);
@@ -334,7 +342,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         return ModelPreviewPartSelection.Filter(scoped.ToArray(), result.Parts, Parts.Select(row => row.SelectedIndex).ToArray());
     }
 
-    private static (ulong[] ColorAndEmissiveIds, ulong[] TextureIds) GetTextureIds(IEnumerable<ModelPreviewMesh> meshes)
+    private (ulong[] ColorAndEmissiveIds, ulong[] TextureIds) GetTextureIds(IEnumerable<ModelPreviewMesh> meshes)
     {
         var visibleMeshes = meshes.ToArray();
         var colorAndEmissiveIds = visibleMeshes
@@ -347,11 +355,17 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
             })
             .Distinct()
             .ToArray();
+        IEnumerable<ulong> pluginTextureIds = _materialShader.IsEmpty
+            ? Enumerable.Empty<ulong>()
+            : visibleMeshes
+                .Where(static mesh => mesh.MaterialId is not null)
+                .SelectMany(mesh => _materialShader.GetTextures(mesh.MaterialId!.Value));
         var dataTextureIds = visibleMeshes
             .SelectMany(static mesh => mesh.MaterialTextures.Get(ModelPreviewTextureRole.NormalOcclusionRoughness)
                 .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.NormalRoughnessOpacity))
                 .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.MetallicRoughnessOcclusion))
                 .Concat(mesh.MaterialTextures.Get(ModelPreviewTextureRole.MatCap)))
+            .Concat(pluginTextureIds)
             .Distinct()
             .ToArray();
         return (colorAndEmissiveIds, colorAndEmissiveIds.Concat(dataTextureIds).Distinct().ToArray());
@@ -444,7 +458,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         var filtered = GetRenderableMeshes();
         if (IsolateSelectedMesh && SelectedMesh is { } selected)
             filtered = filtered.Where(mesh => ReferenceEquals(mesh, selected.Mesh)).ToArray();
-        Scene = new(filtered, _textures, _presentationTransform);
+        Scene = new(filtered, _textures, _presentationTransform, _materialShader);
         RebuildBones(filtered);
         OnPropertyChanged(nameof(Summary));
     }
@@ -591,6 +605,7 @@ public partial class ModelPreviewViewModel : ObservableObject, IAsyncDisposable
         Meshes.Clear();
         ClearBones();
         _textures = new Dictionary<ulong, TexturePreviewData>();
+        _materialShader = ModelPreviewMaterialShaderExtension.Empty;
         OnPropertyChanged(nameof(HasParts)); OnPropertyChanged(nameof(HasArmorSwitch));
         OnPropertyChanged(nameof(HasBodyShapes)); OnPropertyChanged(nameof(Summary));
     }

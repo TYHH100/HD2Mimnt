@@ -117,6 +117,14 @@ public interface IPluginService
     Task<List<PluginUiBundle>> GetUiContributionsAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// 汇总已启用插件声明的模型预览材质着色器贡献（manifest 的
+    /// <c>modelPreview.materialShaderCommand</c>）。只返回清单通过安装锚点校验、
+    /// 非纯网页形态、命令已在 <c>commands</c> 声明且所需权限已授予的插件；
+    /// 结果按插件 Id 升序排列，调用方按需取第一个并执行其命令。
+    /// </summary>
+    Task<List<PluginModelPreviewContribution>> GetModelPreviewContributionsAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Execute a plugin command
     /// </summary>
     Task<PluginOperationResult> ExecutePluginCommandAsync(string pluginId, string command, string? arguments = null, CancellationToken cancellationToken = default);
@@ -241,6 +249,19 @@ public sealed class PluginCommandContribution
 
     /// <summary>所需权限是否已授予；未授权时界面应禁用或隐藏该入口。</summary>
     public bool IsPermissionGranted { get; init; } = true;
+}
+
+/// <summary>
+/// 一条模型预览材质着色器贡献：已启用插件的 manifest 通过
+/// <c>modelPreview.materialShaderCommand</c> 声明了提供预览材质着色器的命令。
+/// </summary>
+public sealed class PluginModelPreviewContribution
+{
+    public string PluginId { get; init; } = string.Empty;
+    public string PluginName { get; init; } = string.Empty;
+
+    /// <summary>提供预览材质着色器的命令名（已在插件 commands 中声明且权限满足）。</summary>
+    public string Command { get; init; } = string.Empty;
 }
 
 /// <summary>

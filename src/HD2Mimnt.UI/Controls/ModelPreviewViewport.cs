@@ -69,6 +69,10 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
     private int _metalRoughAoTexturedLocation;
     private int _colorAlphaMetalLocation;
     private int _matcapTexturedLocation;
+    private int _pluginShaderLocation;
+    private readonly int[] _pluginTextureLocations = new int[ModelPreviewMaterialShaderExtension.MaxTexturesPerMaterial];
+    private string? _programPluginSource;
+    private bool _pluginShaderCompiled;
     private int _eyeLocation;
     private int _colorLocation;
     private bool _sceneDirty = true;
@@ -217,8 +221,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             if (_failed)
                 return;
 
-            if (_program == 0)
-                CreateProgram(gl, api);
+            EnsureProgram(gl, api, scene);
             if (_sceneDirty)
             {
                 UploadScene(gl, api, scene);
@@ -259,6 +262,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                 gl.Uniform1i(_opaqueOverrideLocation, 0);
                 gl.Uniform1i(_unlitLocation, 1);
                 gl.Uniform1i(_matcapTexturedLocation, 0);
+                gl.Uniform1i(_pluginShaderLocation, 0);
                 api.Uniform3f(_colorLocation, 0.25f, 0.28f, 0.32f);
                 DrawGeometry(gl, _grid, false, Gl.Lines);
             }
@@ -312,6 +316,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                 gl.Uniform1i(_opaqueOverrideLocation, 0);
                 gl.Uniform1i(_unlitLocation, 1);
                 gl.Uniform1i(_matcapTexturedLocation, 0);
+                gl.Uniform1i(_pluginShaderLocation, 0);
                 foreach (var overlay in _boneOverlays)
                 {
                     var color = BoneColors[overlay.ColorSlot];
@@ -377,7 +382,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
     private void ReportFailure(Exception exception) =>
         Dispatcher.UIThread.Post(() => RenderFailed?.Invoke(exception.Message));
 
-    private void CreateProgram(GlInterface gl, GlApi api)
+    private void CreateProgram(GlInterface gl, GlApi api, string? pluginSource)
     {
         var header = GlVersion.Type == GlProfileType.OpenGLES
             ? "#version 300 es\nprecision highp float;\nprecision highp int;\n"
@@ -393,7 +398,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             var error = gl.CompileShaderAndGetError(vertex, header + VertexShader);
             if (error is not null)
                 throw new InvalidOperationException(error);
-            error = gl.CompileShaderAndGetError(fragment, header + FragmentShader);
+            error = gl.CompileShaderAndGetError(fragment, header + BuildFragmentShader(pluginSource));
             if (error is not null)
                 throw new InvalidOperationException(error);
             _program = gl.CreateProgram();
@@ -420,6 +425,9 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             _metalRoughAoTexturedLocation = gl.GetUniformLocationString(_program, "uMetalRoughAoTextured");
             _colorAlphaMetalLocation = gl.GetUniformLocationString(_program, "uColorAlphaMetal");
             _matcapTexturedLocation = gl.GetUniformLocationString(_program, "uMatcapTextured");
+            _pluginShaderLocation = gl.GetUniformLocationString(_program, "uPluginShader");
+            for (var index = 0; index < _pluginTextureLocations.Length; index++)
+                _pluginTextureLocations[index] = gl.GetUniformLocationString(_program, $"uPluginTex{index}");
             _eyeLocation = gl.GetUniformLocationString(_program, "uEye");
             _colorLocation = gl.GetUniformLocationString(_program, "uColor");
             gl.UseProgram(_program);
@@ -428,12 +436,74 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             gl.Uniform1i(gl.GetUniformLocationString(_program, "uNormalAoRough"), 2);
             gl.Uniform1i(gl.GetUniformLocationString(_program, "uMetalRoughAo"), 3);
             gl.Uniform1i(gl.GetUniformLocationString(_program, "uMatcap"), 4);
+            gl.Uniform1i(_pluginShaderLocation, 0);
+            for (var index = 0; index < _pluginTextureLocations.Length; index++)
+                gl.Uniform1i(_pluginTextureLocations[index], 5 + index);
             api.ThrowIfError();
         }
         finally
         {
             if (vertex != 0) gl.DeleteShader(vertex);
             if (fragment != 0) gl.DeleteShader(fragment);
+        }
+    }
+
+    /// <summary>
+    /// 按当前场景的插件材质着色器源码拼装片元着色器：源码在全局作用域定义固定签名的入口函数
+    /// <c>hd2PluginMaterial</c>（契约见 docs/features/PLUGIN_DEVELOPMENT.md），宿主只在
+    /// <c>uPluginShader != 0</c> 时调用它；没有插件源码时不插入任何内容。
+    /// </summary>
+    private static string BuildFragmentShader(string? pluginSource)
+    {
+        const string definitionsMarker = "//__PLUGIN_DEFINITIONS__";
+        const string callMarker = "//__PLUGIN_CALL__";
+        var source = string.IsNullOrWhiteSpace(pluginSource) ? null : pluginSource;
+        var definitions = source is null ? string.Empty : "\n" + source + "\n";
+        var call = source is null
+            ? "// uPluginShader is always 0 without plugin shader source."
+            : "hd2PluginMaterial(vUv, vPosition, normal, pluginColor, pluginEmissive, pluginNormal, " +
+              "pluginRoughness, pluginMetallic, pluginOcclusion, pluginSurfaceAlpha, pluginHasShadingParams);";
+        return FragmentShader.Replace(definitionsMarker, definitions).Replace(callMarker, call);
+    }
+
+    /// <summary>
+    /// 按当前场景的插件着色器源码创建或复用 GL 程序。插件源码编译失败时回退到内置预览着色器，
+    /// 并记住源码避免每帧重试；错误交给界面提示，但不阻断模型预览。
+    /// </summary>
+    private void EnsureProgram(GlInterface gl, GlApi api, ModelPreviewScene scene)
+    {
+        var pluginSource = scene.MaterialShader is { IsEmpty: false, HasShader: true } shader ? shader.Source : null;
+        if (_program != 0 && string.Equals(_programPluginSource, pluginSource, StringComparison.Ordinal))
+            return;
+        if (_program != 0)
+        {
+            gl.DeleteProgram(_program);
+            _program = 0;
+        }
+        if (pluginSource is null)
+        {
+            CreateProgram(gl, api, null);
+            _programPluginSource = null;
+            _pluginShaderCompiled = false;
+            return;
+        }
+        try
+        {
+            CreateProgram(gl, api, pluginSource);
+            _programPluginSource = pluginSource;
+            _pluginShaderCompiled = true;
+        }
+        catch (Exception error)
+        {
+            if (_program != 0)
+            {
+                gl.DeleteProgram(_program);
+                _program = 0;
+            }
+            _pluginShaderCompiled = false;
+            _programPluginSource = pluginSource;
+            CreateProgram(gl, api, null);
+            ReportFailure(new InvalidOperationException("插件预览着色器编译失败，已回退内置预览着色器：" + error.Message, error));
         }
     }
 
@@ -511,6 +581,31 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                         .Get(ModelPreviewTextureRole.MatCap)
                         .Select(textureId => ResolveTexture(gl, api, scene, textureId, maxTextureSize))
                         .FirstOrDefault(static texture => texture is not null);
+                    // 插件材质着色器绑定：按网格的材质 Id 取插件声明的贴图列表，依次绑定到
+                    // uPluginTex0..3（纹理单元 5..8）。任一贴图解析失败就对本网格关闭插件着色器，
+                    // 回退内置预览着色器，避免采样到空纹理。
+                    if (scene.MaterialShader is { IsEmpty: false } materialShader &&
+                        source.MaterialId is { } materialId)
+                    {
+                        var pluginTextureIds = materialShader.GetTextures(materialId);
+                        if (pluginTextureIds.Count > 0)
+                        {
+                            var resolvedAll = true;
+                            for (var index = 0;
+                                 index < pluginTextureIds.Count && index < mesh.PluginTextures.Length;
+                                 index++)
+                            {
+                                var texture = ResolveTexture(gl, api, scene, pluginTextureIds[index], maxTextureSize);
+                                if (texture is null)
+                                {
+                                    resolvedAll = false;
+                                    break;
+                                }
+                                mesh.PluginTextures[index] = texture;
+                            }
+                            mesh.PluginShader = resolvedAll;
+                        }
+                    }
                 }
             }
             _meshes.Add(mesh);
@@ -873,6 +968,14 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         gl.ActiveTexture(Gl.Texture4);
         gl.BindTexture(Gl.Texture2D, matcap ? mesh.MatcapTexture!.Id : 0);
         gl.Uniform1i(_matcapTexturedLocation, matcap ? 1 : 0);
+        // 插件材质着色器：关闭贴图显示或插件源码未编译成功时退回内置着色器。
+        var pluginShader = UseTextures && _pluginShaderCompiled && mesh.PluginShader;
+        gl.Uniform1i(_pluginShaderLocation, pluginShader ? 1 : 0);
+        for (var index = 0; index < mesh.PluginTextures.Length; index++)
+        {
+            gl.ActiveTexture(Gl.Texture5 + index);
+            gl.BindTexture(Gl.Texture2D, pluginShader ? mesh.PluginTextures[index]?.Id ?? 0 : 0);
+        }
         // 金属度优先取专用打包图；没有时才退到颜色贴图的 Alpha（需确有颜色贴图）。
         var colorAlphaMetal = textured && !metalRoughAo && mesh.ColorAlphaIsMetallic;
         gl.Uniform1i(_colorAlphaMetalLocation, colorAlphaMetal ? 1 : 0);
@@ -1019,6 +1122,8 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         if (_program != 0) gl.DeleteProgram(_program);
         if (_depthBuffer != 0) gl.DeleteRenderbuffer(_depthBuffer);
         _program = _depthBuffer = _depthWidth = _depthHeight = 0;
+        _programPluginSource = null;
+        _pluginShaderCompiled = false;
     }
 
     private void ForgetGpuResources()
@@ -1033,6 +1138,8 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         _textures.Clear();
         _grid = null;
         _program = _depthBuffer = _depthWidth = _depthHeight = 0;
+        _programPluginSource = null;
+        _pluginShaderCompiled = false;
         _api = null;
     }
 
@@ -1186,6 +1293,12 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
 
         /// <summary>球面 MatCap 高光图（合并通道着色器前置的自定义语义，按视图空间法线采样）。</summary>
         public GpuTexture? MatcapTexture;
+
+        /// <summary>插件材质着色器：为真时片元着色器调用插件提供的 hd2PluginMaterial。</summary>
+        public bool PluginShader;
+
+        /// <summary>插件绑定的贴图，按插件响应顺序对应 uPluginTex0..3（纹理单元 5..8）。</summary>
+        public readonly GpuTexture?[] PluginTextures = new GpuTexture?[ModelPreviewMaterialShaderExtension.MaxTexturesPerMaterial];
 
         /// <summary>颜色贴图的 Alpha 是金属度（BaseColorMetalMap），不是透明度。</summary>
         public bool ColorAlphaIsMetallic;
@@ -1403,7 +1516,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         public const int StencilTest = 0x0B90, RasterizerDiscard = 0x8C89, PolygonOffsetFill = 0x8037, Lequal = 0x0203;
         public const int ArrayBuffer = 0x8892, ElementArrayBuffer = 0x8893, PixelUnpackBuffer = 0x88EC, StaticDraw = 0x88E4;
         public const int Float = 0x1406, UnsignedInt = 0x1405, UnsignedByte = 0x1401, Triangles = 4, Lines = 1;
-        public const int Texture0 = 0x84C0, Texture1 = 0x84C1, Texture2 = 0x84C2, Texture3 = 0x84C3, Texture4 = 0x84C4, Texture2D = 0x0DE1, Rgba = 0x1908, Rgba8 = 0x8058, MaxTextureSize = 0x0D33;
+        public const int Texture0 = 0x84C0, Texture1 = 0x84C1, Texture2 = 0x84C2, Texture3 = 0x84C3, Texture4 = 0x84C4, Texture5 = 0x84C5, Texture2D = 0x0DE1, Rgba = 0x1908, Rgba8 = 0x8058, MaxTextureSize = 0x0D33;
         public const int TextureMinFilter = 0x2801, TextureMagFilter = 0x2800, TextureWrapS = 0x2802, TextureWrapT = 0x2803;
         public const int Linear = 0x2601, LinearMipmapLinear = 0x2703, Repeat = 0x2901, UnpackAlignment = 0x0CF5, UnpackRowLength = 0x0CF2;
         public const int UnpackSkipRows = 0x0CF3, UnpackSkipPixels = 0x0CF4;
@@ -1443,6 +1556,13 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         // 球面 MatCap（合并通道着色器前置）：按视图空间法线查表，只作高光/边缘光近似。
         uniform sampler2D uMatcap;
         uniform int uMatcapTextured;
+        // 插件材质着色器：uPluginShader != 0 时调用插件提供的 hd2PluginMaterial，
+        // 插件贴图绑定在纹理单元 5..8；未启用插件或插件源码编译失败时恒为 0。
+        uniform sampler2D uPluginTex0;
+        uniform sampler2D uPluginTex1;
+        uniform sampler2D uPluginTex2;
+        uniform sampler2D uPluginTex3;
+        uniform int uPluginShader;
         // MatCap 需要在片元里把世界空间法线转到视图空间（法线矩阵不适用于该用途）。
         uniform mat4 uView;
         uniform int uTextured;
@@ -1468,75 +1588,108 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
         {
             return pow(max(value, vec3(0.0)), vec3(1.0 / 2.2));
         }
+        //__PLUGIN_DEFINITIONS__
         void main()
         {
-            vec4 color = uTextured != 0 ? texture(uTexture, vUv) : vec4(uColor, 1.0);
-            // BaseColorMetalMap 的金属度就在颜色贴图的 Alpha 里，必须在透明度覆盖之前取。
-            float colorAlpha = color.a;
-            vec3 albedo = toLinear(color.rgb);
-            vec3 emissive = uEmissiveTextured != 0 ? toLinear(texture(uEmissive, vUv).rgb) : vec3(0.0);
             vec3 normal = vNormal / max(length(vNormal), 0.00001);
             float occlusion = 1.0;
             float roughness = 0.6;
             float metallic = 0.0;
-            // 打包数据贴图先采样：玻璃布局（2）的 A 就是不透明度，透明度剔除必须用它，
-            // 而不是颜色贴图的 Alpha——玻璃材质往往只有这一张贴图。
-            vec4 dataSample = vec4(0.0, 0.0, 1.0, 1.0);
-            if (uNormalPackedLayout != 0)
-                dataSample = texture(uNormalAoRough, vUv);
-            float surfaceAlpha = uNormalPackedLayout == 2 ? dataSample.a : colorAlpha;
-            // "使用贴图透明度"关闭时带 alpha 的网格仍留在不透明基趟，此时用户语义是
-            // "忽略贴图透明度"，半透明像素必须按不透明渲染；否则基趟的 alpha 剔除
-            // 会把蕾丝/刺绣等半透明纹素挖成洞，露出底下的其他网格（实测白点噪斑）。
+            vec4 color;
+            float colorAlpha;
+            float surfaceAlpha;
+            vec3 emissive;
+            bool hasShadingParams = false;
+            if (uPluginShader != 0)
+            {
+                // 插件材质路径：入口函数填写材质输入（可自行采样 uPluginTex0..3、调用
+                // toLinear 并通过 surfaceAlpha 给出不透明度），透明度剔除、光照与输出由宿主统一处理。
+                vec4 pluginColor = vec4(1.0);
+                vec3 pluginEmissive = vec3(0.0);
+                vec3 pluginNormal = normal;
+                float pluginRoughness = 0.6;
+                float pluginMetallic = 0.0;
+                float pluginOcclusion = 1.0;
+                float pluginSurfaceAlpha = 1.0;
+                bool pluginHasShadingParams = false;
+                //__PLUGIN_CALL__
+                color = pluginColor;
+                colorAlpha = pluginColor.a;
+                emissive = pluginEmissive;
+                normal = pluginNormal;
+                roughness = pluginRoughness;
+                metallic = pluginMetallic;
+                occlusion = pluginOcclusion;
+                surfaceAlpha = pluginSurfaceAlpha;
+                hasShadingParams = pluginHasShadingParams;
+            }
+            else
+            {
+                color = uTextured != 0 ? texture(uTexture, vUv) : vec4(uColor, 1.0);
+                // BaseColorMetalMap 的金属度就在颜色贴图的 Alpha 里，必须在透明度覆盖之前取。
+                colorAlpha = color.a;
+                emissive = uEmissiveTextured != 0 ? toLinear(texture(uEmissive, vUv).rgb) : vec3(0.0);
+                // 打包数据贴图先采样：玻璃布局（2）的 A 就是不透明度，透明度剔除必须用它，
+                // 而不是颜色贴图的 Alpha——玻璃材质往往只有这一张贴图。
+                vec4 dataSample = vec4(0.0, 0.0, 1.0, 1.0);
+                if (uNormalPackedLayout != 0)
+                    dataSample = texture(uNormalAoRough, vUv);
+                surfaceAlpha = uNormalPackedLayout == 2 ? dataSample.a : colorAlpha;
+                // "使用贴图透明度"关闭时带 alpha 的网格仍留在不透明基趟，此时用户语义是
+                // "忽略贴图透明度"，半透明像素必须按不透明渲染；否则基趟的 alpha 剔除
+                // 会把蕾丝/刺绣等半透明纹素挖成洞，露出底下的其他网格（实测白点噪斑）。
+                if (uNormalPackedLayout != 0)
+                {
+                    if (uNormalPackedLayout == 2)
+                    {
+                        roughness = dataSample.b;
+                    }
+                    else
+                    {
+                        occlusion = dataSample.b;
+                        roughness = dataSample.a;
+                    }
+                    // RG 是切线空间法线的 xy，Z 按单位长度重建；预览顶点流没有导出切线，
+                    // 所以 TBN 用位置与 UV 的屏幕导数构造（导数退化时保留原法线）。
+                    vec3 dp1 = dFdx(vPosition);
+                    vec3 dp2 = dFdy(vPosition);
+                    vec2 duv1 = dFdx(vUv);
+                    vec2 duv2 = dFdy(vUv);
+                    vec3 tangent = dp1 * duv2.y - dp2 * duv1.y;
+                    vec3 bitangent = dp2 * duv1.x - dp1 * duv2.x;
+                    if (dot(tangent, tangent) > 1e-12 && dot(bitangent, bitangent) > 1e-12)
+                    {
+                        tangent = tangent - normal * dot(tangent, normal);
+                        tangent = normalize(tangent);
+                        bitangent = cross(normal, tangent);
+                        vec2 xy = dataSample.xy * 2.0 - 1.0;
+                        vec3 detail = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+                        normal = normalize(tangent * detail.x + bitangent * detail.y + normal * detail.z);
+                    }
+                }
+                // 金属度有两个来源：专用 Mra 打包图（R 金属、G 粗糙、B 遮蔽）优先，
+                // 否则取 BaseColorMetalMap 存在颜色 Alpha 里的金属度。
+                hasShadingParams = uNormalPackedLayout != 0;
+                if (uMetalRoughAoTextured != 0)
+                {
+                    vec4 mra = texture(uMetalRoughAo, vUv);
+                    metallic = mra.r;
+                    roughness = mra.g;
+                    occlusion = mra.b;
+                    hasShadingParams = true;
+                }
+                else if (uColorAlphaMetal != 0)
+                {
+                    metallic = colorAlpha;
+                    hasShadingParams = true;
+                }
+            }
+            // 两趟透明度剔除对内置与插件材质同一口径：强制不透明覆盖优先，其次按不透明度分趟。
             if (uOpaqueOverride == 1)
                 surfaceAlpha = 1.0;
             if (uAlphaPass == 1 && surfaceAlpha < 0.999) discard;
             if (uAlphaPass == 2 && (surfaceAlpha >= 0.999 || surfaceAlpha <= 0.001)) discard;
-            if (uNormalPackedLayout != 0)
-            {
-                if (uNormalPackedLayout == 2)
-                {
-                    roughness = dataSample.b;
-                }
-                else
-                {
-                    occlusion = dataSample.b;
-                    roughness = dataSample.a;
-                }
-                // RG 是切线空间法线的 xy，Z 按单位长度重建；预览顶点流没有导出切线，
-                // 所以 TBN 用位置与 UV 的屏幕导数构造（导数退化时保留原法线）。
-                vec3 dp1 = dFdx(vPosition);
-                vec3 dp2 = dFdy(vPosition);
-                vec2 duv1 = dFdx(vUv);
-                vec2 duv2 = dFdy(vUv);
-                vec3 tangent = dp1 * duv2.y - dp2 * duv1.y;
-                vec3 bitangent = dp2 * duv1.x - dp1 * duv2.x;
-                if (dot(tangent, tangent) > 1e-12 && dot(bitangent, bitangent) > 1e-12)
-                {
-                    tangent = tangent - normal * dot(tangent, normal);
-                    tangent = normalize(tangent);
-                    bitangent = cross(normal, tangent);
-                    vec2 xy = dataSample.xy * 2.0 - 1.0;
-                    vec3 detail = vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
-                    normal = normalize(tangent * detail.x + bitangent * detail.y + normal * detail.z);
-                }
-            }
-            // 金属度有两个来源：专用 Mra 打包图（R 金属、G 粗糙、B 遮蔽）优先，
-            // 否则取 BaseColorMetalMap 存在颜色 Alpha 里的金属度。
-            bool hasShadingParams = uNormalPackedLayout != 0;
-            if (uMetalRoughAoTextured != 0)
-            {
-                vec4 mra = texture(uMetalRoughAo, vUv);
-                metallic = mra.r;
-                roughness = mra.g;
-                occlusion = mra.b;
-                hasShadingParams = true;
-            }
-            else if (uColorAlphaMetal != 0)
-            {
-                metallic = colorAlpha;
-                hasShadingParams = true;
-            }
+            vec3 albedo = toLinear(color.rgb);
             vec3 keyDirection = normalize(vec3(0.4, 0.8, 0.6));
             vec3 fillDirection = normalize(vec3(-0.7, 0.25, -0.4));
             float key = abs(dot(normal, keyDirection));
@@ -1545,7 +1698,7 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
             float light = uUnlit != 0 ? 1.0 : 0.32 * occlusion + 0.5 * key + 0.18 * fill;
             // 金属面几乎不产生漫反射，颜色改由高光承载（预览近似，不是游戏的 GGX）。
             vec3 result = albedo * (1.0 - 0.95 * metallic) * light;
-            if (uUnlit == 0 && uMatcapTextured != 0)
+            if (uUnlit == 0 && uMatcapTextured != 0 && uPluginShader == 0)
             {
                 // 合并通道着色近似（动漫风格着色器族）：预览不执行游戏着色器，改用三段平涂
                 // 明暗代替连续漫反射，再用视图空间法线采样球面 MatCap 叠加高光/边缘光。
@@ -1558,7 +1711,8 @@ public sealed class ModelPreviewViewport : OpenGlControlBase
                 // 带 MatCap 的材质用平涂明暗 + 球面高光近似，跳过下方连续高光分支。
             }
             // 只有拿到真实粗糙度或金属度的材质才加高光：近似目标是"看得出质感差异"。
-            if (uUnlit == 0 && uMatcapTextured == 0 && hasShadingParams)
+            // 插件材质着色器保留宿主 PBR 高光（该网格同时带独立 MatCap 输入时除外）。
+            if (uUnlit == 0 && (uPluginShader != 0 || uMatcapTextured == 0) && hasShadingParams)
             {
                 vec3 viewDirection = normalize(uEye - vPosition);
                 vec3 halfVector = normalize(keyDirection + viewDirection);

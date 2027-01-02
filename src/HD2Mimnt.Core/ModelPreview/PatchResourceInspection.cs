@@ -43,6 +43,14 @@ public sealed class ModelPreviewResult
     public string? Error { get; set; }
 
     /// <summary>
+    /// 插件提供的预览材质着色器扩展。Worker 只产出原始预览数据，不随打包格式传输；
+    /// Application 层的 <c>ModelPreviewMaterialShaderPlugin</c> 在读取后查询插件并填入，
+    /// 没有插件参与时保持 <see cref="ModelPreviewMaterialShaderExtension.Empty"/>。
+    /// </summary>
+    public ModelPreviewMaterialShaderExtension MaterialShader { get; set; } =
+        ModelPreviewMaterialShaderExtension.Empty;
+
+    /// <summary>
     /// Stores one animation-family resource under the bounded payload budgets. A single
     /// resource larger than <see cref="MaxAnimationResourceBytes"/> is rejected, and the
     /// combined payload size can never exceed <see cref="MaxTotalAnimationResourceBytes"/>
