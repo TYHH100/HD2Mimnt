@@ -21,6 +21,8 @@
 - `feat(update)`：发布包新增程序文件清单 `app-manifest.json`（CI 在布局整理后由 `scripts/generate-app-manifest.ps1` 生成每个文件的相对路径/大小/SHA-256，`verify-publish-layout.ps1` 逐文件复核并校验文件集合一致）；更新时校验清单与包内文件集合、拒绝写入安装目录内的用户存储根（便携布局），并对比已安装旧清单按哈希精准删除旧版本废弃程序文件（用户修改过的文件与存储根内文件保留、清理空目录），新清单仅在覆盖复制与完整性校验成功后换入安装目录；旧版本无清单时跳过清理、仅覆盖复制。
 - `fix(settings)`：设置 → 外观 → 界面字体在语言版本刷新后丢失字体来源下拉、字体族下拉和预览卡片（Linux 启动语言检测时必现，其他平台切换语言也会触发）：`FASettingsExpanderItem` 同时绑定 `Content` 本地化文本与直接子元素，刷新时标题文本把控件块顶掉；界面字体项去掉冲突的 `Content` 绑定（与 Windows 现有布局一致），CPU 调度项同步修正同类隐患。新增切换语言后控件仍在可视树的回归断言。
 
+- `fix(linux)`：加固 Linux 桌面安装/卸载脚本：`install.sh` 从 `HD2Mimnt.UI` 向上检查到 `/` 的属主与写权限（拒绝 `/tmp`、共享目录与组/其他用户可写目录，防止桌面入口 `Exec` 指向的程序被替换）、拒绝含控制字符的路径、字面 `%` 按桌面入口规范转义为 `%%`（运行期 `.desktop` 注册同步）、默认处理器改为精确匹配 `hd2mimnt.desktop`（原 `*hd2mimnt.desktop` 通配会误判第三方 `xxx-hd2mimnt.desktop`）、`.desktop` 改为临时文件原子替换；两脚本忽略非绝对路径的 `XDG_*` 变量；`uninstall.sh` 用 `sed -i --follow-symlinks` 保留软链形式的 `mimeapps.list`。
+
 ## 0.4.0-alpha — 2026-11-27
 
 - `feat(plugins)`：新增纯网页插件与 WebView2 内嵌 UI，完善 Lua、混合插件和声明式界面运行时；已安装插件整包隔离到独立目录，按插件 ID 存储，卸载不影响源文件与私有数据目录。

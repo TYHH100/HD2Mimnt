@@ -47,10 +47,16 @@ public sealed class BrowserProtocolHostTests
         var dotnetExec = WebsiteDownloadLauncher.BuildLinuxDesktopExec("/usr/bin/dotnet", "/opt/HD2 Mimnt/HD2Mimnt.UI.dll");
         Assert.Equal("\"/usr/bin/dotnet\" \"/opt/HD2 Mimnt/HD2Mimnt.UI.dll\" %u", dotnetExec);
 
+        // 字面 % 必须写成 %%，否则桌面启动器会把路径里的 %u 等当作字段码展开。
+        var percentExec = WebsiteDownloadLauncher.BuildLinuxDesktopExec("/opt/100%u/HD2Mimnt.UI", "/opt/HD2Mimnt/HD2Mimnt.UI.dll");
+        Assert.Equal("\"/opt/100%%u/HD2Mimnt.UI\" %u", percentExec);
+        Assert.Throws<ArgumentException>(() => WebsiteDownloadLauncher.BuildLinuxDesktopExec("/opt/bad\npath/HD2Mimnt.UI", ""));
+
         Assert.True(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler(null));
         Assert.True(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("  \n"));
         Assert.True(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("hd2mimnt.desktop\n"));
         Assert.False(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("other-manager.desktop\n"));
+        Assert.False(WebsiteDownloadLauncher.ShouldSetLinuxDefaultHandler("evil-hd2mimnt.desktop\n"));
     }
 
     [PlatformFact("Windows")]

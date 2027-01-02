@@ -43,7 +43,9 @@ public sealed class WebsiteDownloadLauncher : IWebsiteDownloadLauncher
     /// <summary>按 XDG 桌面入口规范生成 Exec 行（含 URL 占位 %u）。</summary>
     public static string BuildLinuxDesktopExec(string executable, string assembly)
     {
-        if (executable.Contains('"') || assembly.Contains('"')) throw new ArgumentException("应用路径无效。");
+        if (executable.Contains('"') || assembly.Contains('"') ||
+            executable.Any(char.IsControl) || assembly.Any(char.IsControl))
+            throw new ArgumentException("应用路径无效。");
         var parts = new List<string> { QuoteDesktopArgument(executable) };
         if (Path.GetFileNameWithoutExtension(executable).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
             parts.Add(QuoteDesktopArgument(assembly));
@@ -118,7 +120,9 @@ public sealed class WebsiteDownloadLauncher : IWebsiteDownloadLauncher
         var builder = new StringBuilder("\"");
         foreach (var ch in value)
         {
+            // 桌面入口规范：引号内转义 "、`、$、\；字面 % 写成 %%（否则会被当作字段码展开）。
             if (ch is '"' or '`' or '$' or '\\') builder.Append('\\');
+            else if (ch == '%') builder.Append('%');
             builder.Append(ch);
         }
         return builder.Append('"').ToString();
